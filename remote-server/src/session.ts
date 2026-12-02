@@ -418,9 +418,10 @@ export class TermSession {
     const cursorRow = buf.baseY + buf.cursorY - buf.viewportY;
     const line = buf.getLine(buf.baseY + buf.cursorY);
     const value = line?.translateToString(true) ?? '';
-    // These native empty-composer suggestions start at the cursor and have DIM cells.
-    // A user can type the same words, so their styling is part of the check.
-    const suggestion = /^(?:❯[ \u00a0]Try ["“]|› Ask Codex to do anything$)/u.test(value) && buf.cursorX === 2 && !!line &&
+    // Native empty-composer suggestions (including Claude Code contextual follow-up suggestions)
+    // start right at cursorX === 2 and render every suggested cell in DIM style.
+    // Real user-typed text moves cursorX past 2 and is not rendered DIM.
+    const suggestion = value.length > 2 && /^(?:❯[ \u00a0]|› )/u.test(value) && buf.cursorX === 2 && !!line &&
       Array.from({ length: value.length - 2 }, (_, i) => line.getCell(i + 2)).every(cell => !!cell?.isDim());
     return { bracketed: this.term.modes.bracketedPasteMode, cursorRow, suggestionRow: suggestion ? cursorRow : null,
       lines: Array.from({length: this.rows}, (_, i) => buf.getLine(buf.viewportY + i)?.translateToString(true) ?? '') };
