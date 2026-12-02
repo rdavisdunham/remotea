@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Hub } from '../src/hub';
 import { Registry } from '../src/registry';
 import { FakeConn, fakeSpawner, ManualTimers, waitFor } from './helpers';
-import type { ClientMsg } from '../../src/shared/remote-host-protocol';
+import { parseClientMsg, type ClientMsg } from '../../src/shared/remote-host-protocol';
 
 const DEV_A = 'device-aaaaaaaa';
 const DEV_B = 'device-bbbbbbbb';
@@ -104,6 +104,47 @@ describe('Hub', () => {
     expect(a.json('size').at(-1)).toMatchObject({ cols: 130, rows: 40, owner: false });
     send(hub, a, { t: 'claim', id: 'surf-1' });
     expect(sp.last().size).toEqual([80, 24]);
+  });
+
+  it('open with claimSize: false receives snapshot/delta output and sessionUpdated without claiming or resizing PTY', async () => {
+    expect(parseClientMsg({ t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, claimSize: false })).toMatchObject({ claimSize: false });
+    expect(parseClientMsg({ t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, claimSize: 'no' })).toBeNull();
+
+    const { hub, sp, connect } = setup();
+    const desktop = connect(DEV_A);
+    const gateway = connect(DEV_B);
+    send(hub, desktop, { t: 'open', rid: 1, id: 'surf-1', cols: 100, rows: 30, create: { cwd: '/tmp' } });
+    expect(desktop.json('opened')[0]).toMatchObject({ owner: true, cols: 100, rows: 30 });
+
+    sp.last().emit('line-1\r\n');
+    hub.sessions.get('surf-1')!.flush();
+    const sinceSeq = hub.sessions.get('surf-1')!.seq;
+
+    send(hub, gateway, { t: 'open', rid: 2, id: 'surf-1', cols: 80, rows: 24, claimSize: false });
+    await waitFor(() => gateway.json('opened').length === 1);
+    expect(gateway.json('opened')[0]).toMatchObject({ rid: 2, mode: 'snapshot', owner: false, cols: 100, rows: 30 });
+    expect(sp.last().size).toEqual([100, 30]);
+
+    // Gateway resize/claim must not resize the PTY or displace desktop ownership.
+    send(hub, gateway, { t: 'resize', id: 'surf-1', cols: 80, rows: 24 });
+    send(hub, gateway, { t: 'claim', id: 'surf-1' });
+    expect(sp.last().size).toEqual([100, 30]);
+    expect(desktop.json('size').every((s) => s.owner)).toBe(true);
+
+    // Gateway receives live output and sessionUpdated broadcasts.
+    gateway.clear();
+    sp.last().emit('line-2\r\n');
+    hub.sessions.get('surf-1')!.flush();
+    expect(gateway.outputs().map((o) => o.data)).toEqual(['line-2\r\n']);
+    send(hub, desktop, { t: 'sessionUpdate', rid: 3, id: 'surf-1', title: 'Renamed' });
+    expect(gateway.json('sessionUpdated').at(-1)?.session.title).toBe('Renamed');
+
+    // Delta re-open with claimSize: false works while preserving desktop size ownership.
+    gateway.clear();
+    send(hub, gateway, { t: 'open', rid: 4, id: 'surf-1', cols: 80, rows: 24, sinceSeq, bootId: 'boot-1', claimSize: false });
+    expect(gateway.json('opened')[0]).toMatchObject({ rid: 4, mode: 'delta', fromSeq: sinceSeq, owner: false, cols: 100, rows: 30 });
+    expect(gateway.outputs().map((o) => o.data)).toEqual(['line-2\r\n']);
+    expect(sp.last().size).toEqual([100, 30]);
   });
 
   it('close is idempotent across devices racing each other, and tombstones block re-creation', () => {
