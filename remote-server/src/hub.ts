@@ -704,7 +704,7 @@ export class Hub {
       conn.sendJson({ t: 'openError', rid: msg.rid, id: msg.id, code: 'hidden', message: 'hidden on this device' });
       return;
     }
-    const attach = { rid: msg.rid, cols: msg.cols, rows: msg.rows, sinceSeq: msg.sinceSeq, bootId: msg.bootId };
+    const attach = { rid: msg.rid, cols: msg.cols, rows: msg.rows, sinceSeq: msg.sinceSeq, bootId: msg.bootId, claimSize: msg.claimSize };
 
     const live = this.sessions.get(msg.id);
     if (live) {
@@ -891,7 +891,7 @@ export class Hub {
     const fresh = this.sessions.get(id);
     if (res.ok && fresh && fresh !== dead) {
       dead?.dispose();
-      for (const v of viewers) fresh.attach(v.conn, { cols: v.cols, rows: v.rows, created: false, wasLost: true });
+      for (const v of viewers) fresh.attach(v.conn, { cols: v.cols, rows: v.rows, created: false, wasLost: true, claimSize: v.claimSize });
       return { ok: true };
     }
     if (fresh && fresh !== dead) {

@@ -86,6 +86,7 @@ interface Sub {
   buf: Array<[number, string]> | null;
   /** Last seq this subscriber was sent (for lag recovery). */
   lastSent: number;
+  claimSize: boolean;
 }
 
 export interface SessionOptions {
@@ -120,6 +121,8 @@ export interface AttachRequest {
   bootId?: string;
   created: boolean;
   wasLost?: boolean;
+  /** Default true when omitted. False attaches passively without claiming or resizing PTY size. */
+  claimSize?: boolean;
 }
 
 export class TermSession {
@@ -295,9 +298,18 @@ export class TermSession {
   // ── Attach / detach ──────────────────────────────────────────────────────
 
   attach(conn: ConnLike, req: AttachRequest): void {
+    const claimSize = req.claimSize !== false;
     this.subs.delete(conn.id);
-    this.desired.set(conn.id, { cols: req.cols, rows: req.rows });
-    if (req.created || req.wasLost) this.sizeOwner = conn.id;
+    if (claimSize) {
+      this.desired.set(conn.id, { cols: req.cols, rows: req.rows });
+      if (req.created || req.wasLost) this.sizeOwner = conn.id;
+    } else {
+      this.desired.delete(conn.id);
+      if (this.sizeOwner === conn.id) {
+        this.sizeOwner = null;
+        this.broadcastSize();
+      }
+    }
 
     const base = {
       t: 'opened' as const,
@@ -317,7 +329,7 @@ export class TermSession {
     // A brand-new process (created, or respawned after a server restart) has no history: nothing to snapshot.
     if (canDelta || ((req.created || req.wasLost) && this.seq === 0)) {
       const mode: OpenMode = canDelta ? 'delta' : 'fresh';
-      const sub: Sub = { conn, phase: 'live', buf: null, lastSent: this.seq };
+      const sub: Sub = { conn, phase: 'live', buf: null, lastSent: this.seq, claimSize };
       this.subs.set(conn.id, sub);
       conn.sendJson({ ...base, mode, seq: this.seq, fromSeq: canDelta ? req.sinceSeq : undefined, cols: this.cols, rows: this.rows, owner: this.sizeOwner === conn.id });
       if (canDelta) for (const [q, c] of this.ring.after(req.sinceSeq!)) this.sendOutput(sub, q, c);
@@ -325,7 +337,7 @@ export class TermSession {
       return;
     }
 
-    const sub: Sub = { conn, phase: 'snapshotting', buf: [], lastSent: this.seq };
+    const sub: Sub = { conn, phase: 'snapshotting', buf: [], lastSent: this.seq, claimSize };
     this.subs.set(conn.id, sub);
     this.snapshotInto(sub, base);
   }
@@ -376,8 +388,8 @@ export class TermSession {
   }
 
   /** The apps attached, at the size each asked for (Hub.reopenExited hands them to the new process). */
-  attachments(): Array<{ conn: ConnLike; cols: number; rows: number }> {
-    return [...this.subs.values()].map((sub) => ({ conn: sub.conn, ...(this.desired.get(sub.conn.id) ?? { cols: this.cols, rows: this.rows }) }));
+  attachments(): Array<{ conn: ConnLike; cols: number; rows: number; claimSize: boolean }> {
+    return [...this.subs.values()].map((sub) => ({ conn: sub.conn, ...(this.desired.get(sub.conn.id) ?? { cols: this.cols, rows: this.rows }), claimSize: sub.claimSize }));
   }
 
   detach(connId: number): void {
@@ -461,12 +473,14 @@ export class TermSession {
   }
 
   resize(connId: number, cols: number, rows: number): void {
+    if (this.subs.get(connId)?.claimSize === false) return;
     this.desired.set(connId, { cols, rows });
     if (this.sizeOwner === connId) this.applySize(cols, rows);
   }
 
   /** Make `connId` the size owner (herdr's model: the last device to interact controls the size). */
   claim(connId: number): void {
+    if (this.subs.get(connId)?.claimSize === false) return;
     if (this.sizeOwner === connId) return;
     this.sizeOwner = connId;
     const d = this.desired.get(connId);

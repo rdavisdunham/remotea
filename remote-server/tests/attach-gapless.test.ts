@@ -198,6 +198,52 @@ describe('gap-free attach (delta mode)', () => {
     expect(late.json('opened')[0].mode).toBe('snapshot');
     session.dispose();
   });
+
+  it('claimSize: false receives snapshot, delta, and live output without claiming or resizing PTY size', async () => {
+    const { session, pty } = makeSession();
+    const desktop = new FakeConn(10);
+    session.attach(desktop, { cols: COLS, rows: ROWS, created: true });
+    pty.emit('first\r\n');
+    session.flush();
+    const sinceSeq = session.seq;
+
+    const passive = new FakeConn(11);
+    session.attach(passive, { cols: 120, rows: 40, created: false, claimSize: false });
+    await waitFor(() => passive.json('opened').length === 1);
+    expect(passive.json('opened')[0]).toMatchObject({ mode: 'snapshot', owner: false, cols: COLS, rows: ROWS });
+    expect(pty.size).toEqual([COLS, ROWS]);
+
+    // Passive client cannot resize or steal ownership via resize/claim/input.
+    session.resize(passive.id, 120, 40);
+    session.claim(passive.id);
+    session.input(passive.id, 'x');
+    expect(pty.size).toEqual([COLS, ROWS]);
+
+    // Delta re-attach with claimSize: false replays missed chunks while desktop stays owner.
+    pty.emit('second\r\n');
+    session.flush();
+    passive.clear();
+    session.attach(passive, { cols: 120, rows: 40, created: false, sinceSeq, bootId: 'boot-1', claimSize: false });
+    expect(passive.json('opened')[0]).toMatchObject({ mode: 'delta', fromSeq: sinceSeq, owner: false, cols: COLS, rows: ROWS });
+    expect(passive.outputs().map((o) => o.data)).toEqual(['second\r\n']);
+
+    // Live output keeps flowing to passive client, and desktop still controls resize.
+    pty.emit('third\r\n');
+    session.flush();
+    expect(passive.outputs().map((o) => o.data)).toEqual(['second\r\n', 'third\r\n']);
+    session.resize(desktop.id, 60, 12);
+    expect(pty.size).toEqual([60, 12]);
+    expect(desktop.json('size').at(-1)).toMatchObject({ cols: 60, rows: 12, owner: true });
+    expect(passive.json('size').at(-1)).toMatchObject({ cols: 60, rows: 12, owner: false });
+
+    // Even when creating/respawning with claimSize: false, ownership is not claimed.
+    const fresh = makeSession();
+    const passive2 = new FakeConn(12);
+    fresh.session.attach(passive2, { cols: 90, rows: 30, created: true, claimSize: false });
+    expect(passive2.json('opened')[0]).toMatchObject({ mode: 'fresh', owner: false, cols: COLS, rows: ROWS });
+    fresh.session.dispose();
+    session.dispose();
+  });
 });
 
 describe('lagging subscribers', () => {

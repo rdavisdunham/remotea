@@ -397,7 +397,7 @@ type AgentMessageEnvelope = { rid: number; id: RemoteSurfaceId; bootId: string; 
 export type ClientMsg =
   /** `features`: what this app understands beyond PROTO (absent from older apps; unknown names are ignored). */
   | { t: 'hello'; proto: number; device: { id: DeviceId; name: string }; app: { name: string; version: string }; features?: ClientFeature[] }
-  | { t: 'open'; rid: number; id: RemoteSurfaceId; cols: number; rows: number; sinceSeq?: number; bootId?: string; create?: CreateSpec }
+  | { t: 'open'; rid: number; id: RemoteSurfaceId; cols: number; rows: number; sinceSeq?: number; bootId?: string; create?: CreateSpec; claimSize?: boolean }
   | { t: 'glassfaceRead'; rid: number; id: RemoteSurfaceId; bootId: string; incarnation: number; conversation: string; maxBytes: number }
   | { t: 'glassfaceClose'; rid: number; id: RemoteSurfaceId; bootId: string; incarnation: number; groupId: GroupId }
   | { t: 'agentMessageTarget'; rid: number; id: RemoteSurfaceId }
@@ -689,6 +689,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
         && (m.sinceSeq === undefined || isInt(m.sinceSeq, 0, Number.MAX_SAFE_INTEGER))
         && isOptStr(m.bootId, 64)
         && (m.create === undefined || isCreateSpec(m.create))
+        && (m.claimSize === undefined || typeof m.claimSize === 'boolean')
         ? (m as unknown as ClientMsg) : null;
     case 'glassfaceRead':
       return isRid(m.rid) && isSurfaceId(m.id) && isStr(m.bootId, 128)
