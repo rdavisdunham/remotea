@@ -23,7 +23,7 @@ function fixture() {
     async composerScreen() { return screen(visible); },
     write(data: string) { this.inputRevision++; writes.push(data); visible = data.slice(6, -6); }
   };
-  const msg: GlassfaceRequest = { t:'glassfaceInput', rid:1, id:record.id, bootId:'boot', incarnation:3,
+  const msg: GlassfaceRequest = { t:'agentMessage', rid:1, id:record.id, bootId:'boot', incarnation:3,
     provider:'claude', conversation:'conversation', operationId:'operation-1', text:'Read the test output.',
     expectedPrompt:promptIdentity(record,9) };
   const submit = () => service.send(msg,'boot',() => authorized, () => ({session,record}), () => isForeground, d => humans.push(d));
@@ -111,14 +111,18 @@ describe('glassface guarded composer', () => {
     const sp=fakeSpawner(), timers=new ManualTimers();
     const hub=new Hub({registry,spawn:sp.spawn,bootId:'boot-1',serverId:'srv-1',timers,
       glassfaceDeviceId:'device-gateway',glassfaceForeground:()=>true});
-    function connect(id:number,name:string) {
+    function connect(id:number,name:string,features?:('glassfaceGateway'|'glassfaceReader')[]) {
       const c=new FakeConn(id); hub.connect(c);
-      hub.handle(c,{t:'hello',proto:1,device:{id:name,name},app:{name:'test',version:'1'}}); return c;
+      hub.handle(c,{t:'hello',proto:1,device:{id:name,name},app:{name:'test',version:'1'},...(features?{features}:{})}); return c;
     }
-    const desk=connect(1,'device-desktop'), gateway=connect(2,'device-gateway');
-    expect(desk.json('welcome')[0].features).not.toContain('glassfaceInput');
-    expect(gateway.json('welcome')[0].features).toContain('glassfaceInput');
+    const desk=connect(1,'device-desktop'), gateway=connect(2,'device-gateway',['glassfaceGateway']);
+    const other=connect(3,'other-desktop'), impostor=connect(4,'other-gateway',['glassfaceGateway']);
+    expect(desk.json('welcome')[0].features).toContain('agentMessage');
+    expect(desk.json('welcome')[0].features).not.toContain('glassfaceClose');
+    expect(gateway.json('welcome')[0].features).toContain('glassfaceClose');
+    expect(impostor.json('welcome')[0].features).not.toContain('glassfaceClose');
     hub.handle(desk,{t:'open',rid:1,id:'surf-one',cols:96,rows:28,create:{}});
+    hub.handle(impostor,{t:'open',rid:1,id:'surf-one',cols:80,rows:24});
     const rec=registry.updateSession('surf-one',{agent:{provider:'claude',sessionId:'conversation',seenAt:1}})!;
     const pty=sp.last();
     const draw=(str:string) => {
@@ -126,14 +130,17 @@ describe('glassface guarded composer', () => {
     };
     draw(''); hub.sessions.get('surf-one')!.flush();
     const msg={...fixture().msg,bootId:'boot-1',incarnation:rec.incarnation!,expectedPrompt:promptIdentity(rec,0)};
-    hub.handle(desk,msg);
-    await waitFor(() => desk.json('glassfaceReceipt').length>0);
-    expect(desk.json('glassfaceReceipt')[0].status).toBe('refused');
+    hub.handle(other,msg);
+    await waitFor(() => other.json('agentMessageReceipt').length>0);
+    expect(other.json('agentMessageReceipt')[0].status).toBe('refused');
+    hub.handle(impostor,msg);
+    await waitFor(() => impostor.json('agentMessageReceipt').length>0);
+    expect(impostor.json('agentMessageReceipt')[0].status).toBe('refused');
     hub.handle(gateway,msg);
     await waitFor(() => pty.written.length > 0);
     draw(msg.text); hub.sessions.get('surf-one')!.flush();
-    await waitFor(() => gateway.json('glassfaceReceipt').length>0);
-    expect(gateway.json('glassfaceReceipt')[0].status).toBe('submitted');
+    await waitFor(() => gateway.json('agentMessageReceipt').length>0);
+    expect(gateway.json('agentMessageReceipt')[0].status).toBe('submitted');
     expect(pty.size).toEqual([96,28]);
     hub.handle(desk,{t:'resize',id:'surf-one',cols:99,rows:35});
     expect(pty.size).toEqual([99,35]);
@@ -193,14 +200,14 @@ it('offers the first-prompt lease only for the same untouched, paired wearable l
   let recognized=true, connection=0;
   const hub=new Hub({registry,spawn:fakeSpawner().spawn,bootId:'boot',serverId:'server',
     glassfaceDeviceId:'glass-gateway',glassfaceSharedGroups:true,glassfaceFirstCodexProcess:()=>recognized});
-  function connect(device='glass-gateway', app='googleglass') {
+  function connect(device='glass-gateway', features:('glassfaceGateway'|'glassfaceReader')[]=['glassfaceGateway'], app='glassface-gateway') {
     const c=new FakeConn(++connection);
     hub.connect(c);
-    hub.handle(c,{t:'hello',proto:1,app:{name:app,version:'1'},device:{id:device,name:device}});
+    hub.handle(c,{t:'hello',proto:1,app:{name:app,version:'1'},device:{id:device,name:device},features});
     return c;
   }
   const glass=connect();
-  const desktop=connect('desktop','remotea');
+  const desktop=connect('desktop',[],'remotea');
   const open=(c:FakeConn,id:`surf-${string}`,env?:Record<string,string>)=>hub.handle(c,
     {t:'open',rid:1,id,cols:80,rows:25,create:{cmd:'exec fixture',env}});
   try {
@@ -209,7 +216,7 @@ it('offers the first-prompt lease only for the same untouched, paired wearable l
     const first=rows();
     expect(first.find(r=>r.id==='surf-glass')?.glassfaceFirstPrompt).toMatch(/^new-codex-/);
     expect(first.filter(r=>r.glassfaceWritable).map(r=>r.id)).toEqual(['surf-glass']);
-    expect(connect('glass-gateway','remotea').json('welcome')[0].sessions.every(r=>!r.glassfaceFirstPrompt)).toBe(true);
+    expect(connect('glass-gateway',[],'googleglass').json('welcome')[0].sessions.every(r=>!r.glassfaceFirstPrompt)).toBe(true);
     recognized=false;
     expect(rows().every(r=>!r.glassfaceFirstPrompt)).toBe(true);
     recognized=true;

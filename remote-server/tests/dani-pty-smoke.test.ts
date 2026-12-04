@@ -49,10 +49,11 @@ os.read(0, 1)
         fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8').split('\0').includes(script);
     }
   });
-  function connect(n: number, id: string, name: string) {
+  function connect(n: number, id: string, name: string, features?: ('glassfaceGateway' | 'glassfaceReader')[]) {
     const conn = new FakeConn(n);
     hub.connect(conn);
-    hub.handle(conn, { t: 'hello', proto: 1, device: { id, name: 'fixture' }, app: { name, version: '1' } });
+    hub.handle(conn, { t: 'hello', proto: 1, device: { id, name: 'fixture' }, app: { name, version: '1' },
+      ...(features ? { features } : {}) });
     return conn;
   }
   try {
@@ -65,17 +66,17 @@ os.read(0, 1)
     registry.updateSession(surf, { groupId: 'fixture-group', agent: { provider: 'claude', sessionId: conversation, seenAt: 100 } });
     hub.relayRpc(surf, 'hook.event', { at: 101, sessionId: conversation, event: 'UserPromptSubmit', prompt: 'Check a fixture.' });
     hub.relayRpc(surf, 'hook.event', { at: 102, sessionId: conversation, event: 'Stop', lastAssistantMessage: 'It passed. Should I continue?' });
-    const glass = connect(2, 'fixture-glass', 'googleglass');
+    const glass = connect(2, 'fixture-glass', 'glassface-gateway', ['glassfaceGateway', 'glassfaceReader']);
     const rec = glass.json('welcome')[0].sessions.find(s => s.id === surf)!;
     const turn = rec.glassfaceDaniTurn!.id;
     hub.handle(glass, { t: 'glassfaceDaniRead', rid: 2, id: surf, turn });
     assert.equal(glass.json('glassfaceDaniReadResult')[0].turn?.question, 'Should I continue?');
     const answer = 'Continue with the fixture.';
-    hub.handle(glass, { t: 'glassfaceDaniInput', rid: 3, id: surf, bootId: 'fixture-boot', incarnation: rec.incarnation!,
+    hub.handle(glass, { t: 'agentMessage', rid: 3, id: surf, bootId: 'fixture-boot', incarnation: rec.incarnation!,
       provider: 'claude', conversation, expectedPrompt: promptIdentity(rec, session.inputRevision), turn,
       operationId: 'fixture-answer-once', text: answer });
-    await waitFor(() => glass.json('glassfaceReceipt').length > 0);
-    assert.equal(glass.json('glassfaceReceipt')[0].status, 'submitted');
+    await waitFor(() => glass.json('agentMessageReceipt').length > 0);
+    assert.equal(glass.json('agentMessageReceipt')[0].status, 'submitted');
     await waitFor(() => fs.existsSync(received));
     assert.equal(fs.readFileSync(received, 'utf8'), answer);
   } finally {

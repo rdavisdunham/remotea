@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { GlassfaceTurns } from './glassface-turns';
 import { fitReader, GlassfaceReader } from './glassface-reader';
 import { codexPane, supportsQueue, type HostCodexResume } from './codex-pane-message';
-import { GlassfaceInput, firstCodexProcess, foregroundAgent, promptIdentity, type GlassfaceRequest, type GlassfaceTarget } from './glassface-input';
+import { GlassfaceInput, firstCodexProcess, foregroundAgent, promptIdentity, type GlassfaceTarget } from './glassface-input';
 import {
   PROTO,
   agentResumeCommand,
@@ -157,7 +157,6 @@ export interface HubConn extends ConnLike {
   device: { id: string; name: string } | null;
   /** What the app said it understands (hello.features); absent for older apps. */
   features?: ReadonlySet<string>;
-  googleGlass?: boolean;
   close(code: number, reason: string): void;
 }
 
@@ -355,7 +354,7 @@ export class Hub {
         return;
       }
       case 'agentMessageTarget': {
-        const candidate = this.messageTarget(conn, msg.id, true);
+        const candidate = this.messageTarget(conn, msg.id);
         const rec = candidate?.record;
         const provider = rec?.agent?.provider;
         const target = candidate && rec?.agent && (provider === 'codex' || provider === 'claude') &&
@@ -364,16 +363,11 @@ export class Hub {
         conn.sendJson({t: 'agentMessageTargetResult', rid: msg.rid, id: msg.id, target});
         return;
       }
-      case 'agentMessage':
-      case 'glassfaceDaniInput':
-      case 'glassfaceInput': {
-        const canonical = msg.t === 'agentMessage';
-        const message: GlassfaceRequest = msg.t !== 'agentMessage' ? msg : msg.turn === undefined
-          ? {...msg, t: 'glassfaceInput'} : {...msg, t: 'glassfaceDaniInput', turn: msg.turn};
+      case 'agentMessage': {
         const authorized = () => !this.shuttingDown && this.conns.get(conn.id) === conn &&
-          (this.isGlassGateway(conn) || (canonical && !conn.googleGlass && !!this.sessions.get(msg.id)?.hasSubscriber(conn.id)));
+          (this.isGlassGateway(conn) || (!this.wantsGlassRole(conn) && !!this.sessions.get(msg.id)?.hasSubscriber(conn.id)));
         const result = authorized()
-          ? this.glassface.send(message, this.deps.bootId, authorized, () => this.messageTarget(conn, msg.id, canonical),
+          ? this.glassface.send(msg, this.deps.bootId, authorized, () => this.messageTarget(conn, msg.id),
               this.deps.glassfaceForeground ?? foregroundAgent, data => {
                 this.noteSelection(msg.id, device);
                 this.agentState.humanInput(msg.id, data);
@@ -384,9 +378,9 @@ export class Hub {
               }, device)
           : Promise.resolve('refused' as const);
         void result.then(status => {
-          if (this.conns.get(conn.id) === conn) conn.sendJson({ t: canonical ? 'agentMessageReceipt' : 'glassfaceReceipt', rid: msg.rid,
-            id: msg.id, operationId: msg.operationId, status: !canonical && status === 'queued' ? 'submitted' : status,
-            ...(canonical && status === 'queued' ? {providerMessageId: this.glassface.providerReceipt(msg.operationId)} : {}) });
+          if (this.conns.get(conn.id) === conn) conn.sendJson({ t: 'agentMessageReceipt', rid: msg.rid,
+            id: msg.id, operationId: msg.operationId, status,
+            ...(status === 'queued' ? {providerMessageId: this.glassface.providerReceipt(msg.operationId)} : {}) });
         });
         return;
       }
@@ -442,9 +436,18 @@ export class Hub {
     }
   }
 
+  private wantsGlassRole(conn: HubConn): boolean {
+    return conn.features?.has('glassfaceGateway') === true || conn.features?.has('glassfaceReader') === true;
+  }
+
   private isGlassGateway(conn: HubConn): boolean {
     return !!this.deps.glassfaceDeviceId && conn.device?.id === this.deps.glassfaceDeviceId &&
-      (!this.deps.glassfaceSharedGroups || conn.googleGlass === true);
+      (!this.deps.glassfaceSharedGroups || conn.features?.has('glassfaceGateway') === true);
+  }
+
+  private isGlassReader(conn: HubConn): boolean {
+    return !!this.deps.glassfaceDeviceId && conn.device?.id === this.deps.glassfaceDeviceId &&
+      conn.features?.has('glassfaceReader') === true && this.glassReaderScope();
   }
 
   private glassReaderScope(): boolean {
@@ -476,13 +479,13 @@ export class Hub {
       ...(pane && supportsQueue(pane) ? {nativeQueue: pane} : {})};
   }
 
-  private messageTarget(conn: HubConn, id: string, canonical: boolean): GlassfaceTarget | null {
+  private messageTarget(conn: HubConn, id: string): GlassfaceTarget | null {
     const rec = this.registry.session(id);
     if (!conn.device || !rec || rec.state !== 'live' || rec.bootId !== this.deps.bootId || rec.eridani ||
         rec.hiddenBy.includes(conn.device.id)) return null;
     if (this.isGlassGateway(conn)) {
       if (!this.glassMayTarget(rec)) return null;
-    } else if (!canonical || conn.googleGlass || !this.sessions.get(id)?.hasSubscriber(conn.id)) return null;
+    } else if (this.wantsGlassRole(conn) || !this.sessions.get(id)?.hasSubscriber(conn.id)) return null;
     return this.boundTarget(rec);
   }
 
@@ -516,8 +519,8 @@ export class Hub {
 
   private daniTurn(conn: HubConn, rec: SessionRecord, revision?: number) {
     const session = this.sessions.get(rec.id);
-    if (!conn.googleGlass || !conn.device || conn.device.id !== this.deps.glassfaceDeviceId || this.shuttingDown ||
-        this.conns.get(conn.id) !== conn || !this.glassReaderScope() || !this.glassMayTarget(rec) || !session?.pid || session.state !== 'live' ||
+    if (!this.isGlassReader(conn) || this.shuttingDown ||
+        this.conns.get(conn.id) !== conn || !this.glassMayTarget(rec) || !session?.pid || session.state !== 'live' ||
         rec.bootId !== this.deps.bootId || !rec.agent) return;
     const turn = this.glassTurns.current(rec, revision ?? session.inputRevision);
     if (turn && this.readerBinding(session, rec)) return turn;
@@ -527,7 +530,7 @@ export class Hub {
     const session = this.sessions.get(msg.id);
     const matching = () => {
       const rec = this.registry.session(msg.id);
-      if (!conn.googleGlass || !this.glassReaderScope() || !conn.device || conn.device.id !== this.deps.glassfaceDeviceId ||
+      if (!this.isGlassReader(conn) ||
         this.shuttingDown || this.conns.get(conn.id) !== conn || this.deps.bootId !== msg.bootId ||
         !session?.pid || session.state !== 'live' || this.sessions.get(msg.id) !== session ||
         !rec || rec.state !== 'live' || rec.bootId !== msg.bootId || !this.glassMayTarget(rec) ||
@@ -543,13 +546,13 @@ export class Hub {
     conn.sendJson({ t: 'glassfaceReadResult', rid: msg.rid, id: msg.id, reader: reader && bound && after?.pid === bound.pid && after.file === bound.file && after.rec.groupId === group ? fitReader(reader, msg.maxBytes) : null });
   }
 
-  private features(device: string, googleGlass = false): ServerFeature[] {
+  private features(conn: HubConn): ServerFeature[] {
     const f: ServerFeature[] = ['rpc', 'chatAttention', 'sessionRecency', 'agentMessage'];
-    if (device === this.deps.glassfaceDeviceId && (!this.deps.glassfaceSharedGroups || googleGlass)) {
-      f.push('glassfaceInput', 'glassfaceClose');
-      if (googleGlass && this.glassReaderScope()) f.push('glassfaceReader', 'glassfaceDani');
+    if (this.isGlassGateway(conn)) {
+      f.push('glassfaceClose');
       if (this.deps.glassfaceSharedGroups) f.push('glassfaceSharedGroups');
     }
+    if (this.isGlassReader(conn)) f.push('glassfaceReader', 'glassfaceDani');
     if (this.deps.diag) f.push('diag');
     if (this.deps.hooks) f.push('hooks');
     if (this.deps.fs) f.push('fs');
@@ -668,7 +671,6 @@ export class Hub {
     }
     conn.device = { id: msg.device.id, name: msg.device.name };
     conn.features = new Set(msg.features ?? []);
-    conn.googleGlass = msg.app.name === 'googleglass';
     this.registry.touchDevice(msg.device.id, msg.device.name);
     conn.sendJson({
       t: 'welcome',
@@ -683,7 +685,7 @@ export class Hub {
         ? this.registry.sessions().filter(r => !r.hiddenBy.includes(msg.device.id)).map(r => ({ ...r, glassfaceInputRevision: this.sessions.get(r.id)?.inputRevision ?? 0,
           ...this.glassInputState(r), glassfaceDaniTurn: this.daniTurn(conn, r)?.summary }))
         : this.registry.sessions(),
-      features: this.features(msg.device.id, conn.googleGlass),
+      features: this.features(conn),
       hooks: this.hookStatus(),
     });
     if (this.tea) conn.sendJson({ t: 'teaChanged', state: this.tea.state() });
@@ -814,7 +816,7 @@ export class Hub {
       this.hostCodexResumes.set(session, {thread: record.agent.sessionId});
     }
     const startupLaunch = !record.cmd && spec.startupCommands?.length === 1 ? spec.startupCommands[0] : undefined;
-    if (!wasLost && this.isGlassGateway(conn) && conn.googleGlass && !spec.env &&
+    if (!wasLost && this.isGlassGateway(conn) && conn.features?.has('glassfaceGateway') === true && !spec.env &&
         ((record.cmd && !spec.startupCommands?.length) || !!startupLaunch) &&
         record.createdBy === this.deps.glassfaceDeviceId) {
       this.newGlassLaunch.set(session, { token: 'new-codex-' + randomUUID(), startupCommand: startupLaunch });

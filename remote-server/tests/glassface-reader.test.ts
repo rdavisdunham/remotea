@@ -63,14 +63,14 @@ describe('Google Glass reply reader', () => {
     const registry = Registry.load({file:null,bootId:'boot'});
     const hub = new Hub({registry,spawn:fakeSpawner().spawn,
       serverId:'server',bootId:'boot',timers:new ManualTimers(),glassfaceForeground:()=>true,glassfaceDeviceId:'device-glass',glassfaceGroupId:'grp-glass'});
-    const login = (id:number, device:string, app:string) => {
+    const login = (id:number, device:string, features:('glassfaceGateway'|'glassfaceReader')[] = [], app = 'glassface-gateway') => {
       const conn=new FakeConn(id); hub.connect(conn);
-      hub.handle(conn,{t:'hello',proto:1,device:{id:device,name:device},app:{name:app,version:'1'}});
+      hub.handle(conn,{t:'hello',proto:1,device:{id:device,name:device},app:{name:app,version:'1'},features});
       return conn;
     };
-    const desktop=login(1,'device-desktop','googleglass');
-    const ordinary=login(2,'device-glass','desktop');
-    const glass=login(3,'device-glass','googleglass');
+    const desktop=login(1,'device-desktop',['glassfaceReader'],'googleglass');
+    const ordinary=login(2,'device-glass',[],'googleglass');
+    const glass=login(3,'device-glass',['glassfaceReader'],'glassface-gateway');
     expect(desktop.json('welcome')[0].features).not.toContain('glassfaceReader');
     expect(ordinary.json('welcome')[0].features).not.toContain('glassfaceReader');
     expect(glass.json('welcome')[0].features).toContain('glassfaceReader');

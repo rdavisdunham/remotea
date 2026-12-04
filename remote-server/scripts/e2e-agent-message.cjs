@@ -29,11 +29,12 @@ let {hub, registry, bootId} = boot();
 let connId = 0;
 let rid = 0;
 
-function client(app, device) {
+function client(app, device, features) {
   const rows = [];
   const conn = {id: ++connId, rows, sendJson: m => rows.push(m), sendBinary() {}, bufferedAmount: () => 0, close() {}};
   hub.connect(conn);
-  hub.handle(conn, {t:'hello', proto:1, device:{id:device, name:device}, app:{name:app, version:'1'}});
+  hub.handle(conn, {t:'hello', proto:1, device:{id:device, name:device}, app:{name:app, version:'1'},
+    ...(features ? {features} : {})});
   assert.ok(rows[0].features.includes('agentMessage'));
   return conn;
 }
@@ -54,7 +55,7 @@ async function request(conn, m, reply) {
 
 (async () => {
   const desktop = client('remotea', 'proof-desktop');
-  const glass = client('googleglass', 'proof-glass');
+  const glass = client('glassface-gateway', 'proof-glass', ['glassfaceGateway', 'glassfaceReader']);
   try {
     hub.handle(desktop, {t:'open', rid:++rid, id, cols:120, rows:34, create:{cwd, title:'Disposable Codex conversation'}});
     let pane = hub.sessions.get(id);
@@ -111,7 +112,7 @@ async function request(conn, m, reply) {
     ({hub, registry, bootId} = boot());
     assert.equal(registry.session(id).state, 'lost');
     const recoveredDesktop = client('remotea', 'proof-desktop');
-    const recoveredGlass = client('googleglass', 'proof-glass');
+    const recoveredGlass = client('glassface-gateway', 'proof-glass', ['glassfaceGateway', 'glassfaceReader']);
     hub.handle(recoveredDesktop, {t:'open', rid:++rid, id, cols:120, rows:34, create:{}});
     pane = hub.sessions.get(id);
     assert.equal(registry.session(id).incarnation, rec.incarnation + 1);
