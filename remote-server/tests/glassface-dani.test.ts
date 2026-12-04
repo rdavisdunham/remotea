@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseClientMsg } from '../../src/shared/remote-host-protocol';
+import { parseClientMsg, type ClientFeature } from '../../src/shared/remote-host-protocol';
 import { promptIdentity } from '../src/glassface-input';
 import { Hub } from '../src/hub';
 import { Registry } from '../src/registry';
@@ -20,13 +20,13 @@ function fixture(sharedGroups = false) {
     now: () => now, timers: new ManualTimers(), glassfaceDeviceId: 'glassface-gw',
     glassfaceGroupId: sharedGroups ? undefined : group, glassfaceSharedGroups: sharedGroups, glassfaceForeground: () => foreground });
   endpoints.push(hub);
-  function login(device = 'glassface-gw', app = 'googleglass') {
+  function login(device = 'glassface-gw', features: ClientFeature[] = ['glassfaceGateway', 'glassfaceReader'], app = 'glassface-gateway') {
     const conn = new FakeConn(++id);
     hub.connect(conn);
-    hub.handle(conn, { t: 'hello', proto: 1, device: { id: device, name: 'test' }, app: { name: app, version: '1' } });
+    hub.handle(conn, { t: 'hello', proto: 1, device: { id: device, name: 'test' }, app: { name: app, version: '1' }, features });
     return conn;
   }
-  const desktop = login('desktop', 'remotea');
+  const desktop = login('desktop', [], 'remotea');
   hub.handle(desktop, { t: 'open', rid: 1, id: surf, cols: 80, rows: 24, create: {} });
   registry.updateSession(surf, { groupId: group, agent: { provider: 'claude', sessionId: conversation, seenAt: now } });
   function hook(event: string, extra = {}) {
@@ -53,7 +53,7 @@ function fixture(sharedGroups = false) {
   }
   function frame(turn: string) {
     const rec = registry.session(surf)!;
-    return { t: 'glassfaceDaniInput' as const, rid: 3, id: surf, bootId: 'boot', incarnation: rec.incarnation!,
+    return { t: 'agentMessage' as const, rid: 3, id: surf, bootId: 'boot', incarnation: rec.incarnation!,
       provider: 'claude' as const, conversation, expectedPrompt: promptIdentity(rec, session.inputRevision),
       operationId: 'glass-action-one', text: 'Retry once after ten seconds.', turn };
   }
@@ -70,7 +70,7 @@ describe('Dani on a paired Glass', () => {
     expect(stamp.kind).toBe('question');
     expect(f.read(glass, stamp.id)).toEqual({ ...stamp, task: 'Implement reconnect and run the tests.',
       reply: 'Tests pass. Should I retry in ten seconds?', question: 'Should I retry in ten seconds?' });
-    for (const other of [f.login('other-gw'), f.login('glassface-gw', 'desktop')]) {
+    for (const other of [f.login('other-gw'), f.login('glassface-gw', [], 'googleglass')]) {
       expect(f.stamp(other)).toBeUndefined();
       expect(other.json('welcome')[0].features).not.toContain('glassfaceDani');
       expect(f.read(other, stamp.id)).toBeNull();
@@ -92,8 +92,9 @@ describe('Dani on a paired Glass', () => {
     const welcome = glass.json('welcome')[0];
     expect(welcome.features).toContain('glassfaceSharedGroups');
     expect(welcome.sessions.find(r => r.id === surf)?.glassfaceWritable).toBe(true);
-    const otherApp = f.login('glassface-gw', 'desktop');
-    expect(otherApp.json('welcome')[0].features).not.toContain('glassfaceInput');
+    const otherApp = f.login('glassface-gw', [], 'googleglass');
+    expect(otherApp.json('welcome')[0].features).not.toContain('glassfaceClose');
+    expect(otherApp.json('welcome')[0].features).not.toContain('glassfaceSharedGroups');
     const turn = f.stamp(glass)!.id;
     expect(f.read(glass, turn)?.kind).toBe('question');
     const req = f.frame(turn);
@@ -103,8 +104,8 @@ describe('Dani on a paired Glass', () => {
     expect(f.registry.session(surf)?.lastInteractedAt).toBeGreaterThan(0);
     f.registry.updateSession(surf, { hiddenBy: ['glassface-gw'] });
     f.draw(req.text);
-    await waitFor(() => glass.json('glassfaceReceipt').length > 0);
-    expect(glass.json('glassfaceReceipt')[0].status).toBe('partial');
+    await waitFor(() => glass.json('agentMessageReceipt').length > 0);
+    expect(glass.json('agentMessageReceipt')[0].status).toBe('partial');
     expect(f.pty.written).toHaveLength(1);
     expect(f.login().json('welcome')[0].sessions.some(r => r.id === surf)).toBe(false);
     const close = { t:'glassfaceClose' as const, rid:4, id:surf, bootId: 'boot',
@@ -126,24 +127,25 @@ describe('Dani on a paired Glass', () => {
     f.finish();
     const conn = f.login(), turn = f.stamp(conn)!.id, req = f.frame(turn);
     expect(parseClientMsg(req)).toEqual(req);
-    expect(parseClientMsg({ ...req, turn: undefined })).toBeNull();
+    expect(parseClientMsg({ ...req, turn: undefined })).toEqual({ ...req, turn: undefined });
+    expect(parseClientMsg({ ...req, t: 'glassfaceDaniInput' })).toBeNull();
     expect(parseClientMsg({ ...req, turn: 'forged' })).toBeNull();
     f.draw('');
     f.hub.handle(conn, req);
     await waitFor(() => f.pty.written.length === 1);
     expect(f.pty.written[0]).toContain('\x1b[200~Retry once');
     f.draw(req.text);
-    await waitFor(() => conn.json('glassfaceReceipt').length > 0);
-    expect(conn.json('glassfaceReceipt')[0].status).toBe('submitted');
+    await waitFor(() => conn.json('agentMessageReceipt').length > 0);
+    expect(conn.json('agentMessageReceipt')[0].status).toBe('submitted');
     expect(f.pty.written[1]).toBe('\r');
     expect(f.stamp()).toBeUndefined();
     f.hub.handle(conn, req);
-    await waitFor(() => conn.json('glassfaceReceipt').length === 2);
+    await waitFor(() => conn.json('agentMessageReceipt').length === 2);
     expect(f.pty.written).toHaveLength(2);
-    expect(conn.json('glassfaceReceipt')[1].status).toBe('submitted');
+    expect(conn.json('agentMessageReceipt')[1].status).toBe('submitted');
     f.hub.handle(conn, { ...f.frame(turn), operationId: 'another-action' });
-    await waitFor(() => conn.json('glassfaceReceipt').length === 3);
-    expect(conn.json('glassfaceReceipt')[2].status).toBe('refused');
+    await waitFor(() => conn.json('agentMessageReceipt').length === 3);
+    expect(conn.json('agentMessageReceipt')[2].status).toBe('refused');
   });
 
   it('never sends when the active question was replaced, a protected notification took over, or a composer contains edits', async () => {
@@ -152,19 +154,19 @@ describe('Dani on a paired Glass', () => {
     const conn = f.login(), turn = f.stamp(conn)!.id;
     f.draw('desktop draft');
     f.hub.handle(conn, f.frame(turn));
-    await waitFor(() => conn.json('glassfaceReceipt').length === 1);
-    expect(conn.json('glassfaceReceipt')[0].status).toBe('refused');
+    await waitFor(() => conn.json('agentMessageReceipt').length === 1);
+    expect(conn.json('agentMessageReceipt')[0].status).toBe('refused');
     f.draw('');
     f.hook('Notification', { notificationType: 'permission_prompt', message: 'Allow this action?' });
     expect(f.stamp()).toBeUndefined();
     f.hub.handle(conn, { ...f.frame(turn), operationId: 'permission-guard' });
-    await waitFor(() => conn.json('glassfaceReceipt').length === 2);
-    expect(conn.json('glassfaceReceipt')[1].status).toBe('refused');
+    await waitFor(() => conn.json('agentMessageReceipt').length === 2);
+    expect(conn.json('agentMessageReceipt')[1].status).toBe('refused');
     f.finish('Which branch should I use?');
     expect(f.stamp()!.id).not.toBe(turn);
     f.hub.handle(conn, { ...f.frame(turn), operationId: 'obsolete-question' });
-    await waitFor(() => conn.json('glassfaceReceipt').length === 3);
-    expect(conn.json('glassfaceReceipt')[2].status).toBe('refused');
+    await waitFor(() => conn.json('agentMessageReceipt').length === 3);
+    expect(conn.json('agentMessageReceipt')[2].status).toBe('refused');
     expect(f.pty.written).toEqual([]);
   });
 
@@ -175,8 +177,8 @@ describe('Dani on a paired Glass', () => {
     f.pty.emit('\x1b[?2004h\x1b[2J\x1b[HAllow this action?\r\n❯ 1. Yes\r\n  2. No\r\nEnter to select, Esc to cancel');
     f.hub.sessions.get(surf)!.flush();
     f.hub.handle(conn, req);
-    await waitFor(() => conn.json('glassfaceReceipt').length === 1);
-    expect(conn.json('glassfaceReceipt')[0].status).toBe('refused');
+    await waitFor(() => conn.json('agentMessageReceipt').length === 1);
+    expect(conn.json('agentMessageReceipt')[0].status).toBe('refused');
     expect(f.pty.written).toEqual([]);
   });
 
@@ -189,8 +191,8 @@ describe('Dani on a paired Glass', () => {
     await waitFor(() => f.pty.written.length === 1);
     f.finish('Use another timeout?');
     f.draw(req.text);
-    await waitFor(() => conn.json('glassfaceReceipt').length === 1);
-    expect(conn.json('glassfaceReceipt')[0].status).toBe('partial');
+    await waitFor(() => conn.json('agentMessageReceipt').length === 1);
+    expect(conn.json('agentMessageReceipt')[0].status).toBe('partial');
     expect(f.pty.written).toHaveLength(1);
   });
 

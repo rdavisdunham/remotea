@@ -3,15 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { ClientMsg, ServerMsg, SessionRecord } from '../../src/shared/remote-host-protocol';
+import type { AgentMessageStatus, ClientMsg, SessionRecord } from '../../src/shared/remote-host-protocol';
 import { buildComposerWrites, sanitizeComposerText } from '../../src/shared/remote-input';
 import { readClaudeSession, isCodexCli, codexThreadFromFds } from './agent-probe';
 import { queuePaneMessage, type CodexPane } from './codex-pane-message';
 import { paneForegroundPid, readStat } from './proc';
 import type { TermSession } from './session';
 
-export type GlassfaceRequest = Extract<ClientMsg, { t: 'glassfaceInput' | 'glassfaceDaniInput' }>;
-type Status = Extract<ServerMsg, { t: 'glassfaceReceipt' }>['status'];
+export type GlassfaceRequest = Extract<ClientMsg, { t: 'agentMessage' }>;
+type Status = AgentMessageStatus;
 export interface GlassfaceTarget {
   session: Pick<TermSession, 'pid' | 'state' | 'composerScreen' | 'write' | 'inputRevision'> & { rawInputSeen?: boolean };
   record: SessionRecord;
@@ -155,7 +155,7 @@ export class GlassfaceInput {
       || sanitizeComposerText(m.text) !== m.text || /[\n\t\r]/.test(m.text) || /^[!/]/.test(m.text)
       || Buffer.byteLength(m.text) > 4000) return 'refused';
     const signature = createHash('sha256').update(JSON.stringify([device, m.id, m.bootId, m.incarnation,
-      m.provider, m.conversation, m.expectedPrompt, m.text, m.t, m.t === 'glassfaceDaniInput' ? m.turn : null])).digest('hex');
+      m.provider, m.conversation, m.expectedPrompt, m.text, m.t, m.turn ?? null])).digest('hex');
     const previous = this.receipts.get(m.operationId);
     if (previous) return previous.signature === signature ? previous.status : 'refused';
     // Keep the whole boot's replay fence. At capacity require a new gateway/host boot.
@@ -180,10 +180,10 @@ export class GlassfaceInput {
       return authorized() && current?.session === session && session.state === 'live' && !!session.pid &&
         rec?.state === 'live' && rec.bootId === bootId && rec.groupId === group && rec.incarnation === m.incarnation && !rec.eridani &&
         ((rec.agent?.provider === m.provider && rec.agent.sessionId === m.conversation && sameProvider(current))
-          || (!rec.agent && m.t === 'glassfaceInput' && m.provider === 'codex' && validFirstRev && sameFgOwner() &&
+          || (!rec.agent && m.turn === undefined && m.provider === 'codex' && validFirstRev && sameFgOwner() &&
             !!current.firstPrompt && current.firstPrompt === m.conversation)) &&
         (!rec.agentState || rec.agentState.state === 'idle') && !rec.agentState?.trouble &&
-        (m.t !== 'glassfaceDaniInput' || questionCurrent?.(rec, revision, m.turn) === true) &&
+        (m.turn === undefined || questionCurrent?.(rec, revision, m.turn) === true) &&
         session.inputRevision === revision + Number(pasted) && promptIdentity(rec, revision) === m.expectedPrompt;
     };
     const receipt: { signature: string; status: Status; providerMessageId?: string } = { signature, status: 'uncertain' };
