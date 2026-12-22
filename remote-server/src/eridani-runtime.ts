@@ -111,10 +111,11 @@ import { runPrepare, templateStatus, withTemplate } from './target-template';
 import type { HelloTarget } from '../../src/shared/eridani-link-protocol';
 import { defaultProbe, harnessMatrix, helloTargets, launchersToProbe, probeKey, type LauncherProbe, type ProbeFn, type ProbeHarness } from './launch-caps';
 import { hookVersion, loadBuildInfo, readServerInfo, type BuildInfo } from './build-info';
-import { doctorSummary, runDoctor, type GatherOptions } from './doctor';
+import { doctorSummary, runDoctor, wasLinkedBefore, type GatherOptions } from './doctor';
 import type { CollectorLinkStatus } from './eridani-link';
 import type { DeviceStore } from './devices';
 import { getTailscaleSelf, type TailscaleSelf } from './tailscale';
+import type { EridaniLinkSummary } from '../../src/shared/remote-host-protocol';
 import { adapterHooks, defaultHookPaths } from './hooks-install';
 import type { AdapterHooks } from './harness-adapters';
 
@@ -146,6 +147,8 @@ export interface EridaniRuntimeDeps {
   listenPort?: number;
   /** Simple Connections: called after `devices.sync` updates `devices.json`. */
   onDevicesChanged?: (allowedNodeIds: ReadonlySet<string>) => void;
+  /** Simple Connections: called when the server -> Eridani link summary changes. */
+  onSummary?: (summary: EridaniLinkSummary) => void;
   /** Tests: override Tailscale self identity lookup. */
   tailscaleSelf?: () => Promise<TailscaleSelf | null>;
   /** Tests: replace the link's socket and timers. */
@@ -265,6 +268,7 @@ export class EridaniRuntime {
   /** Who waits for the next run to finish (a forced report starts after its request, never joins one in flight). */
   private worktreesWaiters: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
   private tsSelf: TailscaleSelf | null = null;
+  private lastSummarySig = '';
   private readonly worktrees: WorktreeManager;
   /** The last worktrees report built (the doctor's recovery check reads it instead of running git again). */
   private lastWorktrees: WorktreeReport[] | null = null;
@@ -418,6 +422,7 @@ export class EridaniRuntime {
     // `remotea launcher probe` wrote new results.
     if (this.conformance.reload()) this.conformanceChanged('launcher conformance results changed on disk');
     if (this.link && Date.now() - this.doctorAt >= (this.deps.doctorMs ?? DOCTOR_MS)) void this.runDoctor();
+    this.emitSummary();
     const req = path.join(this.deps.dir, ERIDANI_COLLECT_REQUEST);
     if (fs.existsSync(req)) {
       fs.rmSync(req, { force: true });
@@ -435,12 +440,14 @@ export class EridaniRuntime {
     if (this.link) this.teardown('reconfigured');
     if (!want) {
       if (cfg?.enabled && !key) this.deps.log('eridani: enabled but no link key; not connecting');
+      this.emitSummary();
       return;
     }
     const urlError = linkUrlError(cfg!.url);
     if (urlError) {
       // Checked again here: eridani.json can be edited by hand, and the key must never go out in cleartext.
       this.deps.log(`eridani: not connecting: ${urlError}`);
+      this.emitSummary();
       return;
     }
     this.cfg = cfg;
@@ -497,6 +504,7 @@ export class EridaniRuntime {
         this.scan();
         this.worktreesSent = '';
         void this.reportWorktrees();
+        this.emitSummary();
         if (this.replayTimer) clearTimeout(this.replayTimer);
         this.replayTimer = setTimeout(() => this.replay(), REPLAY_FALLBACK_MS);
         this.replayTimer.unref?.();
@@ -1019,6 +1027,56 @@ export class EridaniRuntime {
     return this.doctor;
   }
 
+  /** Ask the active link to resend hello (e.g., after repo targets changed from the app). */
+  rehelloTargets(reason: string): void {
+    this.link?.rehello(reason);
+    this.emitSummary();
+  }
+
+  /** Compact server -> Eridani link status pushed to connected desktop apps. */
+  summary(): EridaniLinkSummary {
+    const cfg = loadEridaniConfig(this.deps.dir);
+    const webUrl = resolveWebUrl(this.deps.dir) ?? undefined;
+    const everLinked = wasLinkedBefore(this.deps.dir);
+    const targetCount = loadTargets(this.deps.dir).length;
+    if (!cfg || !cfg.enabled) {
+      return {
+        state: everLinked ? 'lost' : 'off',
+        detail: everLinked ? 'Eridani link is off (this server was linked before)' : 'Not linked to Eridani',
+        webUrl,
+        everLinked,
+        targetCount,
+      };
+    }
+    const key = readEridaniToken(this.deps.dir);
+    if (!key) {
+      return { state: 'auth-failed', detail: 'Link key missing', webUrl, everLinked, targetCount };
+    }
+    if (!this.link) {
+      return { state: 'connecting', detail: 'Starting Eridani link', webUrl, everLinked, targetCount };
+    }
+    const st = this.link.status();
+    if (st.state === 'ready') {
+      return { state: 'ready', detail: st.hostId ? `Linked as ${st.machine}` : 'Connected', webUrl, everLinked, targetCount };
+    }
+    if (st.state === 'auth-failed') {
+      return { state: 'auth-failed', detail: st.error ?? 'Eridani refused the link key', webUrl, everLinked, targetCount };
+    }
+    if (st.state === 'backoff' || st.state === 'reconnecting') {
+      return { state: 'backoff', detail: st.error ?? 'Retrying connection to Eridani', webUrl, everLinked, targetCount };
+    }
+    return { state: 'connecting', detail: st.error ?? 'Connecting to Eridani', webUrl, everLinked, targetCount };
+  }
+
+  private emitSummary(): void {
+    if (!this.deps.onSummary) return;
+    const s = this.summary();
+    const sig = JSON.stringify(s);
+    if (sig === this.lastSummarySig) return;
+    this.lastSummarySig = sig;
+    this.deps.onSummary(s);
+  }
+
   private teardown(reason: string): void {
     if (this.replayTimer) clearTimeout(this.replayTimer);
     this.replayTimer = null;
@@ -1030,6 +1088,7 @@ export class EridaniRuntime {
     this.collector = null;
     this.state = null;
     this.cfg = null;
+    this.emitSummary();
   }
 }
 

@@ -147,7 +147,7 @@ describe('RemoteHostHealth (render)', () => {
     expect(run.className).toContain('remote-host-chip--error');
     expect(byId('surf-r').textContent).toContain('run run-0123 · gen 3');
     // Three separate kinds of label, never one badge.
-    expect(el.textContent).toContain('Host connection');
+    expect(el.textContent).toContain('App → server');
     expect(el.textContent).toContain('Terminal process');
     expect(el.textContent).toContain('Eridani run');
   });

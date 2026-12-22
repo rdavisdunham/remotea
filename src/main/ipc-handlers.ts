@@ -881,6 +881,12 @@ export function registerIpcHandlers(windowManager: WindowManager, cdpProxyInstan
     typeof oldHostId === 'string' && typeof newHostId === 'string'
       ? remoteHosts.switchDefaultHost(oldHostId, newHostId)
       : { ok: false, hosts: remoteHosts.list() });
+  ipcMain.handle(IPC_CHANNELS.RHOST_REPOS_LIST, (_event, hostId: unknown) =>
+    typeof hostId === 'string' ? remoteHosts.listRepos(hostId) : { ok: false, error: 'Invalid host' });
+  ipcMain.handle(IPC_CHANNELS.RHOST_REPO_TOGGLE, (_event, hostId: unknown, repoPath: unknown, enabled: unknown) =>
+    typeof hostId === 'string' && typeof repoPath === 'string' && typeof enabled === 'boolean'
+      ? remoteHosts.toggleRepo(hostId, repoPath, enabled)
+      : { ok: false, error: 'Invalid repository toggle request' });
   ipcMain.handle(IPC_CHANNELS.RSESS_VIEWS, () => remoteHosts.views());
   ipcMain.handle(IPC_CHANNELS.RSESS_TAKEOVER, (_event, hostId: unknown, surfaceId: unknown) =>
     typeof hostId === 'string' && typeof surfaceId === 'string'

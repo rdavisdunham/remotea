@@ -163,7 +163,7 @@ describe('doctor: evaluate', () => {
   });
 
   it('eridani: refused key fails, outbox degraded fails, nearly full warns, journal degraded fails, refusals warn', () => {
-    expect(byId(evaluate(facts({ eridani: { ...facts().eridani, link: link({ state: 'auth-failed' }) } })), 'eridani.link')).toMatchObject({ level: 'fail', fix: expect.stringContaining('remotea eridani setup') });
+    expect(byId(evaluate(facts({ eridani: { ...facts().eridani, link: link({ state: 'auth-failed' }) } })), 'eridani.link')).toMatchObject({ level: 'fail', fix: expect.stringContaining('remotea login') });
     expect(byId(evaluate(facts({ eridani: { ...facts().eridani, keyPresent: false } })), 'eridani.link')).toMatchObject({ level: 'fail', summary: 'link enabled but the link key is missing' });
     const degraded = evaluate(facts({ eridani: { ...facts().eridani, link: link({ spool: { entries: 3, bytes: 10, fill: 0.1, evicted: 0, degraded: 'disk-full' }, journal: { degraded: 'write failed: ENOSPC', unrecorded: 1, refused: 2 }, rejected: 2, lastRejection: 'INVALID_ARGUMENT' }) } }));
     expect(byId(degraded, 'eridani.backlog')).toMatchObject({ level: 'fail', summary: expect.stringContaining('disk-full') });
