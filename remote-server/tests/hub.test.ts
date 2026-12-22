@@ -1,8 +1,11 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Hub } from '../src/hub';
 import { Registry } from '../src/registry';
 import { FakeConn, fakeSpawner, ManualTimers, waitFor } from './helpers';
-import type { ClientMsg } from '../../src/shared/remote-host-protocol';
+import { parseClientMsg, type ClientMsg } from '../../src/shared/remote-host-protocol';
 
 const DEV_A = 'device-aaaaaaaa';
 const DEV_B = 'device-bbbbbbbb';
@@ -101,6 +104,47 @@ describe('Hub', () => {
     expect(a.json('size').at(-1)).toMatchObject({ cols: 130, rows: 40, owner: false });
     send(hub, a, { t: 'claim', id: 'surf-1' });
     expect(sp.last().size).toEqual([80, 24]);
+  });
+
+  it('open with claimSize: false receives snapshot/delta output and sessionUpdated without claiming or resizing PTY', async () => {
+    expect(parseClientMsg({ t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, claimSize: false })).toMatchObject({ claimSize: false });
+    expect(parseClientMsg({ t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, claimSize: 'no' })).toBeNull();
+
+    const { hub, sp, connect } = setup();
+    const desktop = connect(DEV_A);
+    const gateway = connect(DEV_B);
+    send(hub, desktop, { t: 'open', rid: 1, id: 'surf-1', cols: 100, rows: 30, create: { cwd: '/tmp' } });
+    expect(desktop.json('opened')[0]).toMatchObject({ owner: true, cols: 100, rows: 30 });
+
+    sp.last().emit('line-1\r\n');
+    hub.sessions.get('surf-1')!.flush();
+    const sinceSeq = hub.sessions.get('surf-1')!.seq;
+
+    send(hub, gateway, { t: 'open', rid: 2, id: 'surf-1', cols: 80, rows: 24, claimSize: false });
+    await waitFor(() => gateway.json('opened').length === 1);
+    expect(gateway.json('opened')[0]).toMatchObject({ rid: 2, mode: 'snapshot', owner: false, cols: 100, rows: 30 });
+    expect(sp.last().size).toEqual([100, 30]);
+
+    // Gateway resize/claim must not resize the PTY or displace desktop ownership.
+    send(hub, gateway, { t: 'resize', id: 'surf-1', cols: 80, rows: 24 });
+    send(hub, gateway, { t: 'claim', id: 'surf-1' });
+    expect(sp.last().size).toEqual([100, 30]);
+    expect(desktop.json('size').every((s) => s.owner)).toBe(true);
+
+    // Gateway receives live output and sessionUpdated broadcasts.
+    gateway.clear();
+    sp.last().emit('line-2\r\n');
+    hub.sessions.get('surf-1')!.flush();
+    expect(gateway.outputs().map((o) => o.data)).toEqual(['line-2\r\n']);
+    send(hub, desktop, { t: 'sessionUpdate', rid: 3, id: 'surf-1', title: 'Renamed' });
+    expect(gateway.json('sessionUpdated').at(-1)?.session.title).toBe('Renamed');
+
+    // Delta re-open with claimSize: false works while preserving desktop size ownership.
+    gateway.clear();
+    send(hub, gateway, { t: 'open', rid: 4, id: 'surf-1', cols: 80, rows: 24, sinceSeq, bootId: 'boot-1', claimSize: false });
+    expect(gateway.json('opened')[0]).toMatchObject({ rid: 4, mode: 'delta', fromSeq: sinceSeq, owner: false, cols: 100, rows: 30 });
+    expect(gateway.outputs().map((o) => o.data)).toEqual(['line-2\r\n']);
+    expect(sp.last().size).toEqual([100, 30]);
   });
 
   it('close is idempotent across devices racing each other, and tombstones block re-creation', () => {
@@ -204,6 +248,38 @@ describe('Hub', () => {
     expect(b.json('sessionUpdated').at(-1)!.session).toMatchObject({ state: 'live', groupId: 'grp-w' });
   });
 
+  it.each([
+    { source: 'claude:conversation', sessionId: 'conversation', keep: true },
+    { source: 'claude:previous', sessionId: 'conversation', keep: false },
+    { source: 'codex:conversation', sessionId: 'conversation', keep: false },
+    { source: 'claude:conversation', sessionId: undefined, keep: false },
+    { source: 'claude:invalid id', sessionId: 'invalid id', keep: false },
+  ])('restores Tea from $source only when respawning its conversation ($sessionId)', async ({ source, sessionId, keep }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'remotea-respawn-'));
+    const file = join(dir, 'registry.json');
+    const tea = { source, title: 'Published title', summary: 'Published summary', version: 'v1', sourceAt: 1, generatedAt: 2 };
+    try {
+      const first = setup(Registry.load({ file, bootId: 'boot-1' }));
+      send(first.hub, first.connect(DEV_A), { t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, create: {} });
+      first.registry.updateSession('surf-1', {
+        agent: sessionId ? { provider: 'claude', sessionId, seenAt: 1 } : undefined,
+        tea, teaSourceVersion: 'v2',
+      });
+      await first.hub.shutdown();
+
+      const second = setup(Registry.load({ file, bootId: 'boot-2' }), 'boot-2');
+      const client = second.connect(DEV_A);
+      expect(second.registry.session('surf-1')?.state).toBe('lost');
+      send(second.hub, client, { t: 'open', rid: 2, id: 'surf-1', cols: 80, rows: 24, create: {} });
+      const published = client.json('sessionUpdated').at(-1)!.session;
+      await second.hub.shutdown();
+      expect(published.tea).toEqual(keep ? tea : undefined);
+      expect(published.teaSourceVersion).toBe(keep ? 'v2' : undefined);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('disconnect is a detach: the process keeps running', () => {
     const { hub, sp, connect } = setup();
     const a = connect(DEV_A);
@@ -230,4 +306,26 @@ describe('Hub', () => {
     expect(a.json('meta')[0]).toMatchObject({ cwd: '/work', fg: 'claude', agent: { sessionId: 'abc' } });
     expect(registry.session('surf-1')).toMatchObject({ lastCwd: '/work', agent: { sessionId: 'abc' } });
   });
+});
+
+it('orders visits by human activity, independently of host output and passive attach', async () => {
+  const { hub, connect, sp, registry } = setup();
+  const a = connect(DEV_A), b = connect(DEV_B);
+  const id = 'surf-11111111-1111-4111-8111-111111111111';
+  send(hub, a, { t: 'open', rid: 1, id, cols: 110, rows: 32, create: { cwd: '/tmp' } });
+  await waitFor(() => !!a.json('opened').length);
+  send(hub, b, { t: 'open', rid: 1, id, cols: 80, rows: 23 });
+  sp.ptys[0].emit('background progress');
+  expect(registry.session(id)?.lastInteractedAt).toBeUndefined();
+  const dimensions = [...sp.ptys[0].size];
+  send(hub, b, { t: 'sessionSelected', rid: 2, id });
+  expect(b.json('ack').at(-1)).toMatchObject({ rid: 2, ok: true });
+  const visit = registry.session(id)?.lastInteractedAt;
+  expect(visit).toBeGreaterThan(0);
+  expect([...sp.ptys[0].size]).toEqual(dimensions);
+  sp.ptys[0].emit('more background progress');
+  expect(registry.session(id)?.lastInteractedAt).toBe(visit);
+  send(hub, b, { t: 'hide', rid: 3, id });
+  send(hub, b, { t: 'sessionSelected', rid: 4, id });
+  expect(b.json('ack').at(-1)).toMatchObject({ rid: 4, ok: false });
 });
