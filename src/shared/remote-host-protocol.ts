@@ -124,6 +124,8 @@ export interface SessionRecord {
   agent?: AgentHandle;
   /** Last PTY output or input, persisted at most every ~30 s. */
   lastActivityAt?: number;
+  /** Last deliberate selection or human input. Agent output never advances this. */
+  lastInteractedAt?: number;
   /** Devices that chose "Hide on this device" for this session. */
   hiddenBy: DeviceId[];
   /**
@@ -134,6 +136,14 @@ export interface SessionRecord {
   incarnation?: number;
   /** The agent's state as the server derives it from hooks and input (remote-server/src/agent-state.ts). */
   agentState?: AgentStateInfo;
+  /** Ephemeral on paired gateway snapshots. */
+  glassfaceInputRevision?: number;
+  /** Fresh foreground identity check for this viewer. Submission checks again. */
+  glassfaceWritable?: boolean;
+  /** Device-scoped first message on a newly spawned native Codex composer, before Codex creates a thread. */
+  glassfaceFirstPrompt?: string;
+  /** Paired Glass welcome only. Opaque identity of one captured root turn. */
+  glassfaceDaniTurn?: GlassfaceTurn;
   /** Agent turns captured in this session so far (turn-capture.ts). */
   turnSeq?: number;
   /** Durable attention and one local, server-scheduled reminder. */
@@ -380,16 +390,26 @@ export function isChatAttentionAction(raw: unknown): raw is ChatAttentionAction 
 
 // ── Messages ───────────────────────────────────────────────────────────────
 
+export interface GlassfaceTurn { id: string; kind: 'question' | 'finished'; endedAt: number }
+type AgentMessageEnvelope = { rid: number; id: RemoteSurfaceId; bootId: string; incarnation: number;
+  provider: 'claude' | 'codex'; conversation: string; operationId: string; text: string; expectedPrompt: string };
+
 export type ClientMsg =
   /** `features`: what this app understands beyond PROTO (absent from older apps; unknown names are ignored). */
   | { t: 'hello'; proto: number; device: { id: DeviceId; name: string }; app: { name: string; version: string }; features?: ClientFeature[] }
-  | { t: 'open'; rid: number; id: RemoteSurfaceId; cols: number; rows: number; sinceSeq?: number; bootId?: string; create?: CreateSpec }
+  | { t: 'open'; rid: number; id: RemoteSurfaceId; cols: number; rows: number; sinceSeq?: number; bootId?: string; create?: CreateSpec; claimSize?: boolean }
+  | { t: 'glassfaceRead'; rid: number; id: RemoteSurfaceId; bootId: string; incarnation: number; conversation: string; maxBytes: number }
+  | { t: 'glassfaceClose'; rid: number; id: RemoteSurfaceId; bootId: string; incarnation: number; groupId: GroupId }
+  | { t: 'agentMessageTarget'; rid: number; id: RemoteSurfaceId }
+  | ({ t: 'agentMessage'; turn?: string } & AgentMessageEnvelope)
+  | { t: 'glassfaceDaniRead'; rid: number; id: RemoteSurfaceId; turn: string }
   | { t: 'detach'; ids: RemoteSurfaceId[] }
   | { t: 'close'; rid: number; id: RemoteSurfaceId }
   | { t: 'takeover'; rid: number; id: RemoteSurfaceId }
   | ({ t: 'chatAttention'; rid: number; id: RemoteSurfaceId } & ChatAttentionAction)
   | { t: 'resize'; id: RemoteSurfaceId; cols: number; rows: number }
   | { t: 'claim'; id: RemoteSurfaceId }
+  | { t: 'sessionSelected'; rid: number; id: RemoteSurfaceId }
   | { t: 'deliver'; id: RemoteSurfaceId; commands: string[] }
   | { t: 'probe'; rid: number; ids: RemoteSurfaceId[]; groups?: GroupId[] }
   | { t: 'groupUpsert'; rid: number; group: { id: GroupId; name: string; color?: string } }
@@ -429,14 +449,15 @@ export interface DiagEvent {
  * hook files). A server without it predates the rename: it still connects, but
  * its agents' status hooks won't match this app until it is upgraded.
  */
-export type ServerFeature = 'rpc' | 'diag' | 'hooks' | 'fs' | 'focus' | 'managedSessions' | 'chatAttention' | 'tea' | 'remoteaNames';
+export type ServerFeature = 'agentMessage' | 'glassfaceDani' | 'glassfaceReader' | 'glassfaceClose' | 'rpc' | 'diag' | 'hooks' | 'fs' | 'focus' | 'managedSessions' | 'chatAttention' | 'tea' | 'remoteaNames' | 'sessionRecency' | 'glassfaceSharedGroups';
 
 /**
- * Features an app announces in `hello`. `focus`: it brings a session's tab to
- * the front on a server `focus` message (Eridani's `terminal.focus`). The
- * server sends `focus` only to apps that listed it.
+ * Features an app announces in `hello`.
+ * - `focus`: brings a session's tab to the front on server `focus` messages.
+ * - `glassfaceGateway`: authorizes paired Glass gateway targeting, launch-lease, close, and `agentMessage`.
+ * - `glassfaceReader`: authorizes paired Glass reply/Dani turn reading (`glassfaceRead`, `glassfaceDaniRead`).
  */
-export type ClientFeature = 'focus';
+export type ClientFeature = 'focus' | 'glassfaceGateway' | 'glassfaceReader';
 const MAX_CLIENT_FEATURES = 16;
 
 /** Whether an agent CLI on the server reports its status to remotea (see `remotea hooks`). */
@@ -468,7 +489,20 @@ export const RELAYED_RPC_METHODS: ReadonlySet<string> = new Set([
 
 export type OpenMode = 'fresh' | 'delta' | 'snapshot';
 
+export interface GlassfaceReaderView {
+  replies: Array<{ id: string; text: string }>;
+  model?: string;
+}
+
+export type AgentMessageStatus = 'submitted' | 'queued' | 'refused' | 'uncertain' | 'partial';
+
 export type ServerMsg =
+  | { t: 'glassfaceDaniReadResult'; rid: number; id: RemoteSurfaceId;
+      turn: (GlassfaceTurn & { task: string; reply: string; question: string }) | null }
+  | { t: 'glassfaceReadResult'; rid: number; id: RemoteSurfaceId; reader: GlassfaceReaderView | null }
+  | { t: 'agentMessageTargetResult'; rid: number; id: RemoteSurfaceId;
+      target: Pick<AgentMessageEnvelope, 'bootId' | 'incarnation' | 'conversation' | 'provider' | 'expectedPrompt'> | null }
+  | { t: 'agentMessageReceipt'; rid: number; id: RemoteSurfaceId; operationId: string; status: AgentMessageStatus; providerMessageId?: string }
   | {
       t: 'welcome'; proto: number; serverId: string; bootId: string; epoch: string;
       hostname: string; you: DeviceId; groups: GroupRecord[]; sessions: SessionRecord[];
@@ -653,11 +687,30 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
         && (m.sinceSeq === undefined || isInt(m.sinceSeq, 0, Number.MAX_SAFE_INTEGER))
         && isOptStr(m.bootId, 64)
         && (m.create === undefined || isCreateSpec(m.create))
+        && (m.claimSize === undefined || typeof m.claimSize === 'boolean')
         ? (m as unknown as ClientMsg) : null;
+    case 'glassfaceRead':
+      return isRid(m.rid) && isSurfaceId(m.id) && isStr(m.bootId, 128)
+        && isInt(m.incarnation, 1, Number.MAX_SAFE_INTEGER) && isStr(m.conversation, 128) && isInt(m.maxBytes, 512, 384 * 1024)
+        ? (m as unknown as ClientMsg) : null;
+    case 'glassfaceClose':
+      return isRid(m.rid) && isSurfaceId(m.id) && isStr(m.bootId, 128)
+        && isInt(m.incarnation, 1, Number.MAX_SAFE_INTEGER) && isGroupId(m.groupId) ? (m as unknown as ClientMsg) : null;
+    case 'glassfaceDaniRead':
+      return isRid(m.rid) && isSurfaceId(m.id) && typeof m.turn === 'string' && /^[0-9a-f-]{36}$/.test(m.turn)
+        ? (m as unknown as ClientMsg) : null;
+    case 'agentMessage':
+      return (m.turn === undefined || (typeof m.turn === 'string' && /^[0-9a-f-]{36}$/.test(m.turn)))
+        && isRid(m.rid) && isSurfaceId(m.id) && isStr(m.bootId, 128)
+        && isInt(m.incarnation, 1, Number.MAX_SAFE_INTEGER) && (m.provider === 'claude' || m.provider === 'codex')
+        && isStr(m.conversation, 128) && isStr(m.operationId, 96) && /^[a-zA-Z0-9_-]{8,96}$/.test(m.operationId)
+        && isStr(m.text, 4000) && isStr(m.expectedPrompt, 512) ? (m as unknown as ClientMsg) : null;
     case 'detach':
       return isSurfaceIdList(m.ids) ? (m as unknown as ClientMsg) : null;
     case 'close':
     case 'takeover':
+    case 'agentMessageTarget':
+    case 'sessionSelected':
     case 'hide':
     case 'unhide':
       return isRid(m.rid) && isSurfaceId(m.id) ? (m as unknown as ClientMsg) : null;
@@ -711,7 +764,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
 }
 
 const SERVER_TYPES = new Set([
-  'welcome', 'opened', 'openError', 'probed', 'ack', 'exit', 'size', 'meta',
+  'agentMessageTargetResult', 'agentMessageReceipt', 'glassfaceDaniReadResult', 'glassfaceReadResult', 'welcome', 'opened', 'openError', 'probed', 'ack', 'exit', 'size', 'meta',
   'sessionAdded', 'sessionUpdated', 'sessionClosed', 'groupUpserted', 'groupClosed',
   'goingAway', 'pong', 'error', 'rpc', 'hooksStatus', 'fsResult', 'focus', 'teaResult', 'teaChanged', 'teaStream',
 ]);
