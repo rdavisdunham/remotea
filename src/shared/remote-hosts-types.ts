@@ -2,7 +2,7 @@
  * Remote-host data that crosses main <-> renderer. The token never does:
  * the renderer can set one (write-only) and learn whether one is stored.
  */
-import type { GroupRecord, HookAgentStatus, LostInfo, SessionRecord } from './remote-host-protocol';
+import type { EridaniLinkSummary, GroupRecord, HookAgentStatus, LostInfo, RemoteRepoItem, SessionRecord } from './remote-host-protocol';
 import type { TeaState } from './tea';
 
 export type HostConnState =
@@ -42,7 +42,13 @@ export interface HostStatus {
    * rename, so its agents won't report status until `remotea upgrade` runs there.
    */
   serverPredatesRename?: boolean;
+  /** Simple Connections PR 4: live server -> Eridani link summary. */
+  eridani?: EridaniLinkSummary;
+  /** Simple Connections PR 4: whether the server supports the repository picker. */
+  reposAvailable?: boolean;
 }
+
+export type ReposResult = { ok: boolean; repos?: RemoteRepoItem[]; error?: string };
 
 /** A host's outbox as the UI sees it. */
 export interface OutboxSummary {

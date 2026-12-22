@@ -758,6 +758,8 @@ export const IPC_CHANNELS = {
   RHOST_WANTED_APPROVE: 'rhost:wanted-approve',
   RHOST_WANTED_DISMISS: 'rhost:wanted-dismiss',
   RHOST_SWITCH_DEFAULT: 'rhost:switch-default',
+  RHOST_REPOS_LIST: 'rhost:repos-list',
+  RHOST_REPO_TOGGLE: 'rhost:repo-toggle',
   RSESS_VIEWS: 'rsess:views',
   RSESS_REGISTRY: 'rsess:registry',
   RSESS_REPORT: 'rsess:report',

@@ -33,9 +33,11 @@ import {
   type ClientMsg,
   type CreateSpec,
   type DiagEvent,
+  type EridaniLinkSummary,
   type FsOp,
   type HookAgentStatus,
   type GroupRecord,
+  type RemoteRepoItem,
   type RemoteSurfaceId,
   type ServerMsg,
   type SessionRecord,
@@ -216,7 +218,9 @@ export class RemoteHostClient {
   /** Epoch ms of the current connection's welcome. */
   private connectedAt: number | undefined;
   private readonly fsWaiters = new Map<number, (result: unknown) => void>();
+  private readonly reposWaiters = new Map<number, (result: { ok: boolean; repos?: RemoteRepoItem[]; error?: string }) => void>();
   private readonly teaWaiters = new Map<number, (result: TeaReply) => void>();
+  private eridaniSummary: EridaniLinkSummary | undefined;
   teaState?: TeaState;
   get teaAvailable(): boolean { return this.features.has('tea'); }
   private readonly timers: ClientTimers;
@@ -272,6 +276,8 @@ export class RemoteHostClient {
       },
       outbox: this.deps.intents.summary(this.hostId),
       serverPredatesRename: this.ready && !this.features.has('remoteaNames') ? true : undefined,
+      eridani: this.ready ? this.eridaniSummary : undefined,
+      reposAvailable: this.ready && this.features.has('repos') ? true : undefined,
     };
   }
 
@@ -328,6 +334,33 @@ export class RemoteHostClient {
   installHooks(): Promise<RequestResult> {
     if (!this.features.has('hooks')) return Promise.resolve({ ok: false, error: 'this server cannot install hooks; update it, or run `remotea hooks install` there' });
     return this.request((rid) => ({ t: 'hooksInstall', rid }));
+  }
+
+  private reposRequest(make: (rid: number) => ClientMsg): Promise<{ ok: boolean; repos?: RemoteRepoItem[]; error?: string }> {
+    if (!this.features.has('repos')) return Promise.resolve({ ok: false, error: 'Update the remotea server to manage repositories from the app.' });
+    const rid = this.nextRid++;
+    return new Promise((resolve) => {
+      if (!this.sendJson(make(rid))) {
+        resolve({ ok: false, error: 'Not connected to the remote host' });
+        return;
+      }
+      const timer = this.timers.setTimeout(() => {
+        this.reposWaiters.delete(rid);
+        resolve({ ok: false, error: 'The remote host did not answer' });
+      }, FS_TIMEOUT_MS);
+      this.reposWaiters.set(rid, (result) => {
+        this.timers.clearTimeout(timer);
+        resolve(result);
+      });
+    });
+  }
+
+  listRepos(): Promise<{ ok: boolean; repos?: RemoteRepoItem[]; error?: string }> {
+    return this.reposRequest((rid) => ({ t: 'reposList', rid }));
+  }
+
+  toggleRepo(repoPath: string, enabled: boolean): Promise<{ ok: boolean; repos?: RemoteRepoItem[]; error?: string }> {
+    return this.reposRequest((rid) => ({ t: 'repoToggle', rid, path: repoPath, enabled }));
   }
 
   tea(command: TeaCommand): Promise<TeaReply> {
@@ -577,6 +610,10 @@ export class RemoteHostClient {
     for (const [rid, w] of this.fsWaiters) {
       this.fsWaiters.delete(rid);
       w({ error: 'Disconnected from the remote host', code: 'read_failed' });
+    }
+    for (const [rid, w] of this.reposWaiters) {
+      this.reposWaiters.delete(rid);
+      w({ ok: false, error: 'Disconnected from the remote host' });
     }
     for (const [rid, waiter] of this.teaWaiters) {
       this.teaWaiters.delete(rid);
@@ -871,6 +908,16 @@ export class RemoteHostClient {
       case 'wantedDevices':
         this.deps.onWantedDevices?.(msg.devices);
         return;
+      case 'eridaniStatus':
+        this.eridaniSummary = msg.eridani;
+        this.deps.onStatus(this.status());
+        return;
+      case 'reposResult': {
+        const w = this.reposWaiters.get(msg.rid);
+        this.reposWaiters.delete(msg.rid);
+        w?.({ ok: msg.ok, repos: msg.repos, error: msg.error });
+        return;
+      }
       case 'size': {
         const surf = this.surfs.get(msg.id);
         if (surf) this.setSize(surf, { cols: msg.cols, rows: msg.rows, owner: msg.owner, ownerName: msg.ownerName });
@@ -957,6 +1004,7 @@ export class RemoteHostClient {
     this.features = new Set(msg.features ?? []);
     this.teaState = undefined;
     this.hooks = msg.features?.includes('hooks') ? msg.hooks : undefined;
+    this.eridaniSummary = msg.features?.includes('eridaniStatus') ? msg.eridani : undefined;
     diag('conn.welcome', { host: this.hostId, boot: msg.bootId.slice(0, 8), sessions: msg.sessions.length, features: (msg.features ?? []).join(',') });
     this.groups.clear();
     for (const g of msg.groups) this.groups.set(g.id, g);

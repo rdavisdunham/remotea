@@ -11,8 +11,10 @@ import type {
   HostTestRequest,
   HostTestResult,
   RemoteRegistryView,
+  ReposResult,
   WantedDeviceDTO,
 } from '../../../shared/remote-hosts-types';
+import type { RemoteRepoItem } from '../../../shared/remote-host-protocol';
 import { classifyHostUrl } from '../../../shared/host-url';
 import { closeRemoteSession, unhideRemoteSession } from '../../remote-sessions/sync';
 import RemoteHostHealth from './RemoteHostHealth';
@@ -39,6 +41,8 @@ type Bridge = {
   approveWanted?(wantedId: string): Promise<{ ok: boolean; error?: string; wanted: WantedDeviceDTO[] }>;
   dismissWanted?(wantedId: string): Promise<{ ok: boolean; error?: string; wanted: WantedDeviceDTO[] }>;
   switchDefaultHost?(oldHostId: string, newHostId: string): Promise<{ ok: boolean; hosts: HostDTO[] }>;
+  listRepos?(hostId: string): Promise<ReposResult>;
+  toggleRepo?(hostId: string, repoPath: string, enabled: boolean): Promise<ReposResult>;
 };
 
 const bridge = (): Bridge | null => (window as unknown as { remotea?: { remoteHosts?: Bridge } }).remotea?.remoteHosts ?? null;
@@ -182,6 +186,64 @@ function HostEditor({ initial, hasToken, onDone }: { initial: Draft; hasToken: b
         <button className="settings-button" disabled={busy} onClick={onDone}>{t('remote.host.cancel')}</button>
       </div>
       {message && <div className={`remote-host-message remote-host-message--${message.ok ? 'ok' : 'error'}`}>{message.text}</div>}
+    </div>
+  );
+}
+
+function HostRepositories({ hostId }: { hostId: string }) {
+  const [repos, setRepos] = useState<RemoteRepoItem[] | null>(null);
+  const [busyPath, setBusyPath] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    const b = bridge();
+    if (!b?.listRepos) return;
+    setError(null);
+    const res = await b.listRepos(hostId);
+    if (res.ok && res.repos) setRepos(res.repos);
+    else setError(res.error ?? 'Could not list repositories');
+  };
+
+  useEffect(() => {
+    void load();
+  }, [hostId]);
+
+  const toggle = async (repo: RemoteRepoItem, enabled: boolean) => {
+    const b = bridge();
+    if (!b?.toggleRepo) return;
+    setBusyPath(repo.path);
+    setError(null);
+    const res = await b.toggleRepo(hostId, repo.path, enabled);
+    setBusyPath(null);
+    if (res.ok && res.repos) setRepos(res.repos);
+    else setError(res.error ?? 'Could not update repository');
+  };
+
+  return (
+    <div className="remote-host-card__section" data-section="repos">
+      <div className="settings-row">
+        <span className="settings-label">Repositories for Eridani</span>
+        <button type="button" className="settings-button" onClick={() => void load()}>Rescan</button>
+      </div>
+      {error && <div className="remote-host-message remote-host-message--error">{error}</div>}
+      {repos === null && !error && <p className="settings-hint">Scanning git repositories…</p>}
+      {repos && repos.length === 0 && <p className="settings-hint">No git repositories found in the server home folder.</p>}
+      {repos && repos.map((repo) => (
+        <div key={repo.path} className="settings-row">
+          <label className="settings-label" htmlFor={`repo-${hostId}-${repo.id}`}>
+            {repo.name}
+            <span className="settings-hint">{repo.path} · base {repo.base}</span>
+          </label>
+          <input
+            id={`repo-${hostId}-${repo.id}`}
+            type="checkbox"
+            className="settings-toggle"
+            checked={repo.enabled}
+            disabled={busyPath === repo.path}
+            onChange={(e) => void toggle(repo, e.target.checked)}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -448,6 +510,9 @@ export default function RemoteHostsSettings() {
                   onChange={(e) => setWorkspacePrefs({ defaultShell: e.target.checked ? remoteShellSpec(h.id) : '' })} />
               </div>
             </div>
+            {st === 'ready' && hostStatus?.reposAvailable && (
+              <HostRepositories hostId={h.id} />
+            )}
             <div className="remote-host-card__section">
               <TeaSettings hostId={h.id} connected={st === 'ready'}/>
             </div>

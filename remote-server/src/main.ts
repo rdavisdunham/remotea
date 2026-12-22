@@ -3,6 +3,7 @@
  * remotea-server entry point. Normally run by the `remotea` systemd user
  * service (see systemd/remotea.service and scripts/install.sh).
  */
+import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
@@ -22,6 +23,9 @@ import { UPLOADS_STATUS_FILE, UploadStore } from './upload';
 import { Tea } from './tea';
 import { DeviceStore, watchDevicesFile } from './devices';
 import { TailscaleIdentity } from './tailscale';
+import { detectBase, detectVerify, findRepos, targetId } from './eridani-setup';
+import { loadTargets, removeTarget, saveTarget } from './eridani-targets';
+import type { RemoteRepoItem } from '../../src/shared/remote-host-protocol';
 
 const DAY = 24 * 60 * 60 * 1000;
 const BIND_RETRY_MS = 5_000;
@@ -75,10 +79,71 @@ async function main(): Promise<void> {
     diag: (device, events) => diag.write(device, events),
     hooks: { status: () => toAgentStatus(hooksStatus()), install: () => toAgentStatus(installHooks()) },
     fs: runFsOp,
+    eridaniSummary: () => eridaniRt?.summary() ?? { state: 'off', detail: 'Starting…' },
+    repos: {
+      list: async () => listServerRepos(),
+      toggle: async (repoPath, enabled) => toggleServerRepo(repoPath, enabled),
+    },
   });
   let tea: Tea | undefined;
   // The Eridani runtime is created below; until then (and while unlinked) a lookup answers "not linked".
   let eridaniRt: EridaniRuntime | null = null;
+  const listServerRepos = (): RemoteRepoItem[] => {
+    const home = os.homedir();
+    const targets = loadTargets(dir);
+    const byPath = new Map(targets.map((t) => [path.resolve(t.repo), t]));
+    const roots = [home, ...targets.map((t) => path.dirname(path.resolve(t.repo)))];
+    const discovered = findRepos([...new Set(roots)], (p) => {
+      const base = path.basename(p);
+      return base.startsWith('.') || base === 'node_modules' || base === 'worktrees';
+    }, 2);
+    const allPaths = new Set([...byPath.keys(), ...discovered.map((p) => path.resolve(p))]);
+    const items: RemoteRepoItem[] = [];
+    for (const repoPath of [...allPaths].sort()) {
+      const t = byPath.get(repoPath);
+      items.push({
+        id: t?.id ?? path.basename(repoPath),
+        path: repoPath,
+        name: path.basename(repoPath),
+        base: t?.base ?? detectBase(repoPath),
+        enabled: !!t,
+        verifyCount: t?.verify.length ?? 0,
+      });
+    }
+    return items;
+  };
+  const toggleServerRepo = (repoPath: string, enabled: boolean): RemoteRepoItem[] => {
+    const resolved = path.resolve(repoPath);
+    const targets = loadTargets(dir);
+    if (!enabled) {
+      const match = targets.find((t) => path.resolve(t.repo) === resolved);
+      if (match) {
+        removeTarget(dir, match.id);
+        eridaniRt?.rehelloTargets(`target ${match.id} removed from app`);
+      }
+      return listServerRepos();
+    }
+    if (!fs.existsSync(path.join(resolved, '.git'))) {
+      throw new Error(`not a git repository: ${resolved}`);
+    }
+    const existing = targets.find((t) => path.resolve(t.repo) === resolved);
+    if (!existing) {
+      const taken = new Set(targets.map((t) => t.id));
+      const id = targetId(resolved, taken);
+      const base = detectBase(resolved);
+      const verify = detectVerify(resolved);
+      saveTarget(dir, {
+        id,
+        repo: resolved,
+        worktreeRoot: path.join(os.homedir(), '.local', 'share', 'remotea', 'worktrees', id),
+        base,
+        launch: { claude: {}, codex: {} },
+        verify: verify ? [verify] : [],
+      });
+      eridaniRt?.rehelloTargets(`target ${id} added from app`);
+    }
+    return listServerRepos();
+  };
   try {
     tea = new Tea({
       dir,
@@ -159,6 +224,7 @@ async function main(): Promise<void> {
       hub.syncWanted(allowed);
       server.checkDevices();
     },
+    onSummary: (summary) => hub.broadcastEridaniStatus(summary),
   });
   eridaniRt = eridani;
 

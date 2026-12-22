@@ -50,7 +50,7 @@ import os from 'os';
 import path from 'path';
 import { ERIDANI_CAPS_VERSION, ERIDANI_LIMITS, ERIDANI_PROTO, type DoctorSummary, type DoctorWireItem, type HelloTarget, type WorktreeReport } from '../../src/shared/eridani-link-protocol';
 import type { RegistryData } from './registry';
-import { DEFAULT_CONFIG, loadEridaniConfig, readEridaniToken, type CollectorMode } from './config';
+import { DEFAULT_CONFIG, ERIDANI_TOKEN_FILE, loadEridaniConfig, readEridaniFile, readEridaniToken, type CollectorMode } from './config';
 import { hookVersion, loadBuildInfo, readServerInfo, type BuildInfo, type HookVersion, type ServerInfo } from './build-info';
 import { agentHookChecks, defaultHookPaths, type AgentHookCheck, type HookPaths } from './hooks-install';
 import { readLinkStatus, type CollectorLinkStatus, type LinkStatus } from './eridani-link';
@@ -155,6 +155,7 @@ export interface DoctorFacts {
     configured: boolean;
     enabled: boolean;
     keyPresent: boolean;
+    everLinked?: boolean;
     mode: CollectorMode;
     /** The link as the running server reports it (null: none running it). */
     link: LinkStatus | null;
@@ -322,16 +323,20 @@ export function evaluate(f: DoctorFacts): DoctorItem[] {
   }
 
   // eridani
-  if (!e.configured) add('eridani', 'eridani.link', 'ok', 'Eridani link not set up (optional)');
-  else if (!e.enabled) add('eridani', 'eridani.link', 'ok', 'Eridani link disabled');
-  else if (!e.keyPresent) add('eridani', 'eridani.link', 'fail', 'link enabled but the link key is missing', 'remotea eridani setup (paste the setup code from Eridani)');
+  if (!e.configured) {
+    if (e.everLinked) add('eridani', 'eridani.link', 'warn', 'Eridani link is off (this server was linked before)', 'run remotea login');
+    else add('eridani', 'eridani.link', 'ok', 'Eridani link not set up (optional)');
+  } else if (!e.enabled) {
+    if (e.everLinked) add('eridani', 'eridani.link', 'warn', 'Eridani link is off (this server was linked before)', 'run remotea login');
+    else add('eridani', 'eridani.link', 'ok', 'Eridani link disabled');
+  } else if (!e.keyPresent) add('eridani', 'eridani.link', 'fail', 'link enabled but the link key is missing', 'run remotea login');
   else if (!serverUp) add('eridani', 'eridani.link', 'warn', 'link enabled; the server is not running', 'systemctl --user start remotea');
   else if (!e.link) add('eridani', 'eridani.link', 'warn', 'link enabled but the running server reports no link (just started, or an older build)', 'wait 30 s and run remotea eridani status; else systemctl --user restart remotea');
   else {
     const k = e.link;
     const welcome = k.lastConnectedAt ? `last welcome ${fmtAgo(f.now - k.lastConnectedAt)} ago` : 'never welcomed';
     if (k.state === 'ready') add('eridani', 'eridani.link', 'ok', `ready: host ${k.hostId ?? '-'}, ${welcome}`);
-    else if (k.state === 'auth-failed') add('eridani', 'eridani.link', 'fail', `Eridani refused the link key (retried every 5 min); ${welcome}`, 'remotea eridani setup (paste a new setup code)');
+    else if (k.state === 'auth-failed') add('eridani', 'eridani.link', 'fail', `Eridani refused the link key (retried every 5 min); ${welcome}`, 'run remotea login');
     else add('eridani', 'eridani.link', 'warn', `link ${k.state}${k.error ? `: ${k.error}` : ''}; ${welcome}`, 'remotea eridani status; journalctl --user -u remotea | grep eridani');
     const outbox = `${k.unacked} unacked, ${k.spool.entries} in the outbox (${Math.round(k.spool.fill * 100)}% full)`;
     const spoolDegraded = k.journal ? k.spool.degraded ?? null : k.degraded;
@@ -678,6 +683,22 @@ function noFetch(git: GitRunner): GitRunner {
   return (args, cwd, o) => (args[0] === 'fetch' ? Promise.resolve({ code: 1, stdout: '', stderr: 'fetch skipped by remotea doctor' }) : git(args, cwd, o));
 }
 
+/** True when this config dir shows evidence the server was linked to Eridani before. */
+export function wasLinkedBefore(dir: string): boolean {
+  const file = readEridaniFile(dir);
+  if (file.everLinked === true) return true;
+  if (file.enabled === false) return true;
+  if (Array.isArray(file.targets) && file.targets.length > 0) return true;
+  for (const name of ['eridani-status.json', 'eridani-outbox.jsonl', 'eridani-journal.jsonl', ERIDANI_TOKEN_FILE]) {
+    try {
+      if (fs.existsSync(path.join(dir, name))) return true;
+    } catch {
+      /* ignore */
+    }
+  }
+  return false;
+}
+
 export async function gatherFacts(o: GatherOptions): Promise<DoctorFacts> {
   const dir = o.dir;
   const home = o.home ?? os.homedir();
@@ -811,7 +832,7 @@ export async function gatherFacts(o: GatherOptions): Promise<DoctorFacts> {
     diskBuild,
     helper: hookVersion(hookPaths),
     agentHooks: agentHookChecks(hookPaths),
-    eridani: { configured: !!ecfg, enabled: !!ecfg?.enabled, keyPresent: readEridaniToken(dir) !== null, mode, link },
+    eridani: { configured: !!ecfg, enabled: !!ecfg?.enabled, keyPresent: readEridaniToken(dir) !== null, everLinked: wasLinkedBefore(dir), mode, link },
     collector: { sqlite: probeSqlite(), stateMtime, scan: o.collector !== undefined ? o.collector : link?.collector ?? null },
     targets,
     invalidTargets,

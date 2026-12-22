@@ -134,6 +134,8 @@ contextBridge.exposeInMainWorld('remotea', {
       return () => ipcRenderer.removeListener(IPC_CHANNELS.RHOST_WANTED, handler);
     },
     switchDefaultHost: (oldHostId: string, newHostId: string) => ipcRenderer.invoke(IPC_CHANNELS.RHOST_SWITCH_DEFAULT, oldHostId, newHostId) as Promise<{ ok: boolean; hosts: HostDTO[] }>,
+    listRepos: (hostId: string) => ipcRenderer.invoke(IPC_CHANNELS.RHOST_REPOS_LIST, hostId) as Promise<import('../shared/remote-hosts-types').ReposResult>,
+    toggleRepo: (hostId: string, repoPath: string, enabled: boolean) => ipcRenderer.invoke(IPC_CHANNELS.RHOST_REPO_TOGGLE, hostId, repoPath, enabled) as Promise<import('../shared/remote-hosts-types').ReposResult>,
   },
   remoteSessions: {
     views: () => ipcRenderer.invoke(IPC_CHANNELS.RSESS_VIEWS) as Promise<RemoteRegistryView[]>,

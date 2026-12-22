@@ -20,11 +20,13 @@ import {
   type ClientMsg,
   type DiagEvent,
   type DeviceId,
+  type EridaniLinkSummary,
   type GroupId,
   type HookAgentStatus,
   type ServerFeature,
   type LostInfo,
   type ProbeStatus,
+  type RemoteRepoItem,
   type RemoteSurfaceId,
   type ServerMsg,
   type SessionRecord,
@@ -117,6 +119,13 @@ export interface HubDeps {
   fs?: (cwd: string | undefined, req: FsRequest) => Promise<unknown>;
   /** The agents' status hooks (hooks-install.ts); absent = the server does not offer 'hooks'. */
   hooks?: { status(): HookAgentStatus[]; install(): HookAgentStatus[] };
+  /** Simple Connections PR 4: live summary of the server -> Eridani link. */
+  eridaniSummary?: () => EridaniLinkSummary;
+  /** Simple Connections PR 4: list/toggle git repositories as Eridani execution targets. */
+  repos?: {
+    list(): Promise<RemoteRepoItem[]>;
+    toggle(repoPath: string, enabled: boolean): Promise<RemoteRepoItem[]>;
+  };
   /** Upward agent events (status, turns, exits); absent = nobody listens. Settable later via setSink. */
   sink?: HubEventSink | null;
 }
@@ -434,6 +443,10 @@ export class Hub {
         return;
       case 'hooksInstall':
         return this.installHooks(conn, msg.rid);
+      case 'reposList':
+        return void this.handleReposList(conn, msg.rid);
+      case 'repoToggle':
+        return void this.handleRepoToggle(conn, msg.rid, msg.path, msg.enabled);
       case 'fs':
         return void this.fsOp(conn, msg);
     }
@@ -560,6 +573,8 @@ export class Hub {
     if (this.deps.hooks) f.push('hooks');
     if (this.deps.fs) f.push('fs');
     if (this.tea) f.push('tea');
+    if (!this.isGlassGateway(conn) && this.deps.eridaniSummary) f.push('eridaniStatus');
+    if (!this.isGlassGateway(conn) && this.deps.repos) f.push('repos');
     // This server may send `focus` (Eridani's terminal.focus) to apps whose hello listed it.
     f.push('focus');
     if (this.eridani.takeover) f.push('managedSessions');
@@ -690,6 +705,7 @@ export class Hub {
         : this.registry.sessions(),
       features: this.features(conn),
       hooks: this.hookStatus(),
+      ...(!this.isGlassGateway(conn) && this.deps.eridaniSummary ? { eridani: this.deps.eridaniSummary() } : {}),
     });
     if (this.tea) conn.sendJson({ t: 'teaChanged', state: this.tea.state() });
     if (!this.isGlassGateway(conn)) {
@@ -736,6 +752,49 @@ export class Hub {
     for (const conn of this.conns.values()) {
       if (!conn.device || this.isGlassGateway(conn)) continue;
       conn.sendJson(msg);
+    }
+  }
+
+  /** Push an updated server -> Eridani link summary to connected non-Glassface apps. */
+  broadcastEridaniStatus(eridani: EridaniLinkSummary): void {
+    const msg: ServerMsg = { t: 'eridaniStatus', eridani };
+    for (const conn of this.conns.values()) {
+      if (!conn.device || this.isGlassGateway(conn)) continue;
+      conn.sendJson(msg);
+    }
+  }
+
+  private async handleReposList(conn: HubConn, rid: number): Promise<void> {
+    if (this.isGlassGateway(conn)) {
+      conn.sendJson({ t: 'reposResult', rid, ok: false, error: 'not permitted' });
+      return;
+    }
+    if (!this.deps.repos) {
+      conn.sendJson({ t: 'reposResult', rid, ok: false, error: 'repository picker not available on this server' });
+      return;
+    }
+    try {
+      const repos = await this.deps.repos.list();
+      conn.sendJson({ t: 'reposResult', rid, ok: true, repos });
+    } catch (err) {
+      conn.sendJson({ t: 'reposResult', rid, ok: false, error: (err as Error).message });
+    }
+  }
+
+  private async handleRepoToggle(conn: HubConn, rid: number, repoPath: string, enabled: boolean): Promise<void> {
+    if (this.isGlassGateway(conn)) {
+      conn.sendJson({ t: 'reposResult', rid, ok: false, error: 'not permitted' });
+      return;
+    }
+    if (!this.deps.repos) {
+      conn.sendJson({ t: 'reposResult', rid, ok: false, error: 'repository picker not available on this server' });
+      return;
+    }
+    try {
+      const repos = await this.deps.repos.toggle(repoPath, enabled);
+      conn.sendJson({ t: 'reposResult', rid, ok: true, repos });
+    } catch (err) {
+      conn.sendJson({ t: 'reposResult', rid, ok: false, error: (err as Error).message });
     }
   }
 

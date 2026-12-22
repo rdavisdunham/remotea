@@ -424,6 +424,10 @@ export type ClientMsg =
   | { t: 'diag'; events: DiagEvent[] }
   /** Register remotea's status hooks with the server's agents (welcome lists 'hooks'). The user asked for it in the app. */
   | { t: 'hooksInstall'; rid: number }
+  /** List git repositories on the server that Eridani may work in (welcome lists 'repos'). */
+  | { t: 'reposList'; rid: number }
+  /** Enable or disable a repository as an Eridani execution target (welcome lists 'repos'). */
+  | { t: 'repoToggle'; rid: number; path: string; enabled: boolean }
   /** The explorer / code viewer on a remote pane, inside that session's folder (welcome lists 'fs'). */
   | { t: 'fs'; rid: number; id: RemoteSurfaceId; op: FsOp; path?: string; showHidden?: boolean; content?: string; expectedMtimeMs?: number };
 
@@ -449,7 +453,24 @@ export interface DiagEvent {
  * hook files). A server without it predates the rename: it still connects, but
  * its agents' status hooks won't match this app until it is upgraded.
  */
-export type ServerFeature = 'agentMessage' | 'glassfaceDani' | 'glassfaceReader' | 'glassfaceClose' | 'rpc' | 'diag' | 'hooks' | 'fs' | 'focus' | 'managedSessions' | 'chatAttention' | 'tea' | 'remoteaNames' | 'sessionRecency' | 'glassfaceSharedGroups';
+export type ServerFeature = 'agentMessage' | 'glassfaceDani' | 'glassfaceReader' | 'glassfaceClose' | 'rpc' | 'diag' | 'hooks' | 'fs' | 'focus' | 'managedSessions' | 'chatAttention' | 'tea' | 'remoteaNames' | 'sessionRecency' | 'glassfaceSharedGroups' | 'eridaniStatus' | 'repos';
+
+export interface EridaniLinkSummary {
+  state: 'ready' | 'connecting' | 'backoff' | 'auth-failed' | 'off' | 'lost';
+  detail?: string;
+  webUrl?: string;
+  everLinked?: boolean;
+  targetCount?: number;
+}
+
+export interface RemoteRepoItem {
+  id: string;
+  path: string;
+  name: string;
+  base: string;
+  enabled: boolean;
+  verifyCount: number;
+}
 
 /**
  * Features an app announces in `hello`.
@@ -516,6 +537,8 @@ export type ServerMsg =
       features?: ServerFeature[];
       /** With feature 'hooks': which agents on the server report their status. */
       hooks?: HookAgentStatus[];
+      /** With feature 'eridaniStatus': summary of the server -> Eridani link. */
+      eridani?: EridaniLinkSummary;
     }
   | {
       t: 'opened'; rid?: number; id: RemoteSurfaceId; mode: OpenMode; seq: number; fromSeq?: number;
@@ -554,6 +577,10 @@ export type ServerMsg =
   | { t: 'focus'; id: RemoteSurfaceId; runId?: string; highlight?: boolean }
   /** Simple Connections: unapproved Tailscale nodes of the owner's that tried to connect. */
   | { t: 'wantedDevices'; devices: WantedDeviceInfo[] }
+  /** Simple Connections: live summary of the server -> Eridani link. */
+  | { t: 'eridaniStatus'; eridani: EridaniLinkSummary }
+  /** Simple Connections: result of `reposList` / `repoToggle`. */
+  | { t: 'reposResult'; rid: number; ok: boolean; repos?: RemoteRepoItem[]; error?: string }
   | { t: 'goingAway' }
   | { t: 'pong'; n: number; serverAt: number }
   | { t: 'error'; code: string; message: string };
@@ -759,7 +786,11 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     case 'tea':
       return isRid(m.rid) && isTeaCommand(m.command) ? (m as unknown as ClientMsg) : null;
     case 'hooksInstall':
+    case 'reposList':
       return isRid(m.rid) ? (m as unknown as ClientMsg) : null;
+    case 'repoToggle':
+      return isRid(m.rid) && isStr(m.path, LIMITS.maxPath) && typeof m.enabled === 'boolean'
+        ? (m as unknown as ClientMsg) : null;
     case 'fs':
       return isRid(m.rid) && isSurfaceId(m.id) && typeof m.op === 'string' && FS_OPS.has(m.op)
         && (m.path === undefined || isStr(m.path, LIMITS.maxPath))
@@ -775,7 +806,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
 const SERVER_TYPES = new Set([
   'agentMessageTargetResult', 'agentMessageReceipt', 'glassfaceDaniReadResult', 'glassfaceReadResult', 'welcome', 'opened', 'openError', 'probed', 'ack', 'exit', 'size', 'meta',
   'sessionAdded', 'sessionUpdated', 'sessionClosed', 'groupUpserted', 'groupClosed',
-  'goingAway', 'pong', 'error', 'rpc', 'hooksStatus', 'fsResult', 'focus', 'teaResult', 'teaChanged', 'teaStream', 'wantedDevices',
+  'goingAway', 'pong', 'error', 'rpc', 'hooksStatus', 'fsResult', 'focus', 'teaResult', 'teaChanged', 'teaStream', 'wantedDevices', 'eridaniStatus', 'reposResult',
 ]);
 
 /**
@@ -815,6 +846,10 @@ export function parseServerMsg(raw: unknown): ServerMsg | null {
       return isGroupId(m.id) && isSurfaceIdList(m.sessionIds) ? (m as unknown as ServerMsg) : null;
     case 'wantedDevices':
       return Array.isArray(m.devices) ? (m as unknown as ServerMsg) : null;
+    case 'eridaniStatus':
+      return isObj(m.eridani) && typeof m.eridani.state === 'string' ? (m as unknown as ServerMsg) : null;
+    case 'reposResult':
+      return isRid(m.rid) && typeof m.ok === 'boolean' ? (m as unknown as ServerMsg) : null;
     case 'rpc':
       return isSurfaceId(m.id) && typeof m.method === 'string' && RELAYED_RPC_METHODS.has(m.method) && isObj(m.params)
         ? (m as unknown as ServerMsg) : null;

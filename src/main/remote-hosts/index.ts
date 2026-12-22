@@ -371,6 +371,18 @@ export class RemoteHosts {
     return res;
   }
 
+  listRepos(hostId: string) {
+    const client = this.clients.get(hostId);
+    if (!client?.ready) return Promise.resolve({ ok: false, error: 'not connected' });
+    return client.listRepos();
+  }
+
+  toggleRepo(hostId: string, repoPath: string, enabled: boolean) {
+    const client = this.clients.get(hostId);
+    if (!client?.ready) return Promise.resolve({ ok: false, error: 'not connected' });
+    return client.toggleRepo(repoPath, enabled);
+  }
+
   /** "Not now" (this run) or "Don't ask again" (remembered for this host). */
   dismissHooksPrompt(hostId: string, forever: boolean): void {
     if (forever) this.store.declineHooksPrompt(hostId);
