@@ -86,6 +86,7 @@ interface Sub {
   buf: Array<[number, string]> | null;
   /** Last seq this subscriber was sent (for lag recovery). */
   lastSent: number;
+  claimSize: boolean;
 }
 
 export interface SessionOptions {
@@ -120,6 +121,8 @@ export interface AttachRequest {
   bootId?: string;
   created: boolean;
   wasLost?: boolean;
+  /** Default true when omitted. False attaches passively without claiming or resizing PTY size. */
+  claimSize?: boolean;
 }
 
 export class TermSession {
@@ -196,7 +199,7 @@ export class TermSession {
       this.alive = true;
       this.pty.onData((d) => this.onPtyData(d));
       this.pty.onExit(({ exitCode, signal }) => this.onPtyExit(exitCode, signal));
-      if (opts.startupCommands?.length) this.deliver(opts.startupCommands);
+      if (opts.startupCommands?.length) this.scheduleStartup(opts.startupCommands, true);
     }
   }
 
@@ -295,9 +298,18 @@ export class TermSession {
   // ── Attach / detach ──────────────────────────────────────────────────────
 
   attach(conn: ConnLike, req: AttachRequest): void {
+    const claimSize = req.claimSize !== false;
     this.subs.delete(conn.id);
-    this.desired.set(conn.id, { cols: req.cols, rows: req.rows });
-    if (req.created || req.wasLost) this.sizeOwner = conn.id;
+    if (claimSize) {
+      this.desired.set(conn.id, { cols: req.cols, rows: req.rows });
+      if (req.created || req.wasLost) this.sizeOwner = conn.id;
+    } else {
+      this.desired.delete(conn.id);
+      if (this.sizeOwner === conn.id) {
+        this.sizeOwner = null;
+        this.broadcastSize();
+      }
+    }
 
     const base = {
       t: 'opened' as const,
@@ -317,7 +329,7 @@ export class TermSession {
     // A brand-new process (created, or respawned after a server restart) has no history: nothing to snapshot.
     if (canDelta || ((req.created || req.wasLost) && this.seq === 0)) {
       const mode: OpenMode = canDelta ? 'delta' : 'fresh';
-      const sub: Sub = { conn, phase: 'live', buf: null, lastSent: this.seq };
+      const sub: Sub = { conn, phase: 'live', buf: null, lastSent: this.seq, claimSize };
       this.subs.set(conn.id, sub);
       conn.sendJson({ ...base, mode, seq: this.seq, fromSeq: canDelta ? req.sinceSeq : undefined, cols: this.cols, rows: this.rows, owner: this.sizeOwner === conn.id });
       if (canDelta) for (const [q, c] of this.ring.after(req.sinceSeq!)) this.sendOutput(sub, q, c);
@@ -325,7 +337,7 @@ export class TermSession {
       return;
     }
 
-    const sub: Sub = { conn, phase: 'snapshotting', buf: [], lastSent: this.seq };
+    const sub: Sub = { conn, phase: 'snapshotting', buf: [], lastSent: this.seq, claimSize };
     this.subs.set(conn.id, sub);
     this.snapshotInto(sub, base);
   }
@@ -376,8 +388,8 @@ export class TermSession {
   }
 
   /** The apps attached, at the size each asked for (Hub.reopenExited hands them to the new process). */
-  attachments(): Array<{ conn: ConnLike; cols: number; rows: number }> {
-    return [...this.subs.values()].map((sub) => ({ conn: sub.conn, ...(this.desired.get(sub.conn.id) ?? { cols: this.cols, rows: this.rows }) }));
+  attachments(): Array<{ conn: ConnLike; cols: number; rows: number; claimSize: boolean }> {
+    return [...this.subs.values()].map((sub) => ({ conn: sub.conn, ...(this.desired.get(sub.conn.id) ?? { cols: this.cols, rows: this.rows }), claimSize: sub.claimSize }));
   }
 
   detach(connId: number): void {
@@ -401,6 +413,32 @@ export class TermSession {
 
   // ── Input & size ─────────────────────────────────────────────────────────
 
+  /** Input from any human/device or automation since spawn; query replies do not count. */
+  inputRevision = 0;
+  /** Any PTY input after host startup can replace the TUI's selected conversation. */
+  rawInputSeen = false;
+
+  /** Read the current visible screen only once xterm has parsed buffered PTY output. */
+  async composerScreen(): Promise<{ lines: string[]; bracketed: boolean; cursorRow: number; suggestionRow: number | null } | null> {
+    this.flush();
+    const parsed = await new Promise<boolean>(resolve => {
+      const timeout = setTimeout(() => resolve(false), 1000);
+      this.term.write('', () => { clearTimeout(timeout); resolve(true); });
+    });
+    if (!parsed || !this.alive || this.released || this.disposed || this.muted || this.pending || this.parseBacklog) return null;
+    const buf = this.term.buffer.active;
+    const cursorRow = buf.baseY + buf.cursorY - buf.viewportY;
+    const line = buf.getLine(buf.baseY + buf.cursorY);
+    const value = line?.translateToString(true) ?? '';
+    // Native empty-composer suggestions (including Claude Code contextual follow-up suggestions)
+    // start right at cursorX === 2 and render every suggested cell in DIM style.
+    // Real user-typed text moves cursorX past 2 and is not rendered DIM.
+    const suggestion = value.length > 2 && /^(?:❯[ \u00a0]|› )/u.test(value) && buf.cursorX === 2 && !!line &&
+      Array.from({ length: value.length - 2 }, (_, i) => line.getCell(i + 2)).every(cell => !!cell?.isDim());
+    return { bracketed: this.term.modes.bracketedPasteMode, cursorRow, suggestionRow: suggestion ? cursorRow : null,
+      lines: Array.from({length: this.rows}, (_, i) => buf.getLine(buf.viewportY + i)?.translateToString(true) ?? '') };
+  }
+
   private writePty(data: string): void {
     if (this.alive && this.pty) this.pty.write(data);
   }
@@ -413,7 +451,13 @@ export class TermSession {
   /** Bytes for the process that come from no client (Eridani's input). */
   write(data: string): void {
     if (!this.alive) return;
+    this.rawInputSeen = true;
+    this.recordWrite(data);
+  }
+
+  private recordWrite(data: string): void {
     this.lastActivityAt = Date.now();
+    this.inputRevision++;
     this.writePty(data);
   }
 
@@ -421,16 +465,22 @@ export class TermSession {
     if (!this.alive) return;
     this.lastActivityAt = Date.now();
     this.claim(connId);
+    // A newly attached desktop can report focus before anyone types. Forward
+    // the report, but keep the reviewed draft valid if the app requested it.
+    const focusReport = this.term.modes.sendFocusMode && (data === '\x1b[I' || data === '\x1b[O');
+    if (!focusReport) { this.inputRevision++; this.rawInputSeen = true; }
     this.writePty(data);
   }
 
   resize(connId: number, cols: number, rows: number): void {
+    if (this.subs.get(connId)?.claimSize === false) return;
     this.desired.set(connId, { cols, rows });
     if (this.sizeOwner === connId) this.applySize(cols, rows);
   }
 
   /** Make `connId` the size owner (herdr's model: the last device to interact controls the size). */
   claim(connId: number): void {
+    if (this.subs.get(connId)?.claimSize === false) return;
     if (this.sizeOwner === connId) return;
     this.sizeOwner = connId;
     const d = this.desired.get(connId);
@@ -467,6 +517,10 @@ export class TermSession {
 
   /** Type commands once the shell looks ready (shared gate with the app, src/main/startup-commands.ts). */
   deliver(commands: string[]): void {
+    this.scheduleStartup(commands, false);
+  }
+
+  private scheduleStartup(commands: string[], initial: boolean): void {
     if (!this.alive || !commands.length) return;
     this.cancelStartup?.();
     this.cancelStartup = deliverStartupCommandsWhenReady({
@@ -474,7 +528,7 @@ export class TermSession {
         this.dataListeners.add(cb);
         return () => this.dataListeners.delete(cb);
       },
-      write: (d) => this.writePty(d),
+      write: (d) => initial ? this.recordWrite(d) : this.write(d),
       isAlive: () => this.alive,
       setTimeout: (fn, ms) => this.timers.setTimeout(fn, ms),
       clearTimeout: (h) => this.timers.clearTimeout(h),
