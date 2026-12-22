@@ -27,6 +27,7 @@ import { WebSocketServer, type WebSocket, type RawData } from 'ws';
 import { BIN_INPUT, decodeFrame, parseClientMsg, LIMITS, type ServerMsg } from '../../src/shared/remote-host-protocol';
 import type { Hub, HubConn } from './hub';
 import { MAX_UPLOAD_BYTES, receiveUpload, type UploadStore } from './upload';
+import { isLoopbackIp, type TailscaleSelf, type TailscaleWhois } from './tailscale';
 
 export const MAX_PAYLOAD = 16 * 1024 * 1024;
 const HELLO_TIMEOUT_MS = 10_000;
@@ -37,8 +38,23 @@ const BAN_THRESHOLD = 10;
 /** Close code for a socket whose token was rotated away (4001 is the hello timeout, 4002/4003 the hub's). */
 export const TOKEN_ROTATED_CODE = 4401;
 export const TOKEN_ROTATED_REASON = 'token rotated';
+/** Close code for a Tailscale-authenticated socket whose device was removed from the approved list. */
+export const DEVICE_REMOVED_CODE = 4403;
+export const DEVICE_REMOVED_REASON = 'device removed';
+export const DEVICE_NOT_ADDED_HEADER = 'X-Remotea-Auth';
+export const DEVICE_NOT_ADDED_VALUE = 'device-not-added';
 /** A revoked client that never answers the close handshake is cut off after this long. */
 const REVOKE_GRACE_MS = 2_000;
+
+export interface WantedPeer {
+  tailscaleNodeId: string;
+  name: string;
+  tailscaleDnsName?: string;
+}
+
+export type ConnAuth =
+  | { kind: 'token'; credential: Buffer }
+  | { kind: 'tailscale'; tailscaleNodeId: string };
 
 const digest = (s: string) => crypto.createHash('sha256').update(s).digest();
 
@@ -74,14 +90,17 @@ export class FailureTracker {
 
 class WsConn implements HubConn {
   device: { id: string; name: string } | null = null;
-  /** Set when the token this socket was admitted with stops being the token in effect. */
+  /** Set when the token or approved device this socket was admitted with is revoked. */
   revoked = false;
   constructor(
     readonly id: number,
     private readonly ws: WebSocket,
-    /** SHA-256 of the token this socket presented. */
-    readonly credential: Buffer,
+    /** How this socket authenticated (bearer token digest or Tailscale stable node ID). */
+    readonly auth: ConnAuth,
   ) {}
+  get credential(): Buffer | null {
+    return this.auth.kind === 'token' ? this.auth.credential : null;
+  }
   get deviceId(): string {
     return this.device?.id ?? '';
   }
@@ -98,10 +117,10 @@ class WsConn implements HubConn {
     this.ws.close(code, reason);
   }
   /** Stop all traffic now and close; a client that does not complete the close handshake is cut off. */
-  revoke(): void {
+  revoke(code = TOKEN_ROTATED_CODE, reason = TOKEN_ROTATED_REASON): void {
     if (this.revoked) return;
     this.revoked = true;
-    this.ws.close(TOKEN_ROTATED_CODE, TOKEN_ROTATED_REASON);
+    this.ws.close(code, reason);
     const cutoff = setTimeout(() => this.ws.terminate(), REVOKE_GRACE_MS);
     cutoff.unref?.();
     this.ws.once('close', () => clearTimeout(cutoff));
@@ -115,6 +134,15 @@ export interface RemoteaServerOptions {
   log?: (msg: string) => void;
   /** S-S3: the uploads' budget, age limit and references. Absent: uploads are only capped one by one. */
   uploads?: UploadStore;
+  /** Simple Connections: returns true when this Tailscale stable node ID is on the approved list. */
+  isDeviceAllowed?: (stableNodeId: string) => boolean;
+  /** Simple Connections: Tailscale identity lookup for tokenless non-loopback connections. */
+  tailscale?: {
+    self(): Promise<TailscaleSelf | null>;
+    whois(ip: string): Promise<TailscaleWhois | null>;
+  };
+  /** Simple Connections: called when a non-added untagged node of the same Tailscale user tries to connect. */
+  onWanted?: (peer: WantedPeer) => void;
 }
 
 export class RemoteaServer {
@@ -153,7 +181,9 @@ export class RemoteaServer {
       if (req.method === 'POST' && req.url?.startsWith('/upload?')) void this.onUpload(req, res, true);
       else server.emit('request', req, res);
     });
-    server.on('upgrade', (req, socket, head) => this.onUpgrade(req, socket, head));
+    server.on('upgrade', (req, socket, head) => {
+      void this.onUpgrade(req, socket, head);
+    });
     return new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(port, host, () => {
@@ -178,6 +208,20 @@ export class RemoteaServer {
     return this.noteToken(this.opts.token());
   }
 
+  /** Close any open Tailscale-authenticated socket whose node is no longer on the approved list. */
+  checkDevices(): number {
+    if (!this.opts.isDeviceAllowed) return 0;
+    let revoked = 0;
+    for (const conn of this.conns) {
+      if (conn.revoked || conn.auth.kind !== 'tailscale') continue;
+      if (this.opts.isDeviceAllowed(conn.auth.tailscaleNodeId)) continue;
+      conn.revoke(DEVICE_REMOVED_CODE, DEVICE_REMOVED_REASON);
+      revoked++;
+    }
+    if (revoked) this.log(`device removed: closed ${revoked} Tailscale connection(s)`);
+    return revoked;
+  }
+
   private noteToken(token: string): number {
     const now = digest(token);
     if (this.current && this.current.equals(now)) return 0;
@@ -185,7 +229,7 @@ export class RemoteaServer {
     this.current = now;
     let revoked = 0;
     for (const conn of this.conns) {
-      if (conn.revoked || conn.credential.equals(now)) continue;
+      if (conn.revoked || conn.auth.kind !== 'token' || conn.auth.credential.equals(now)) continue;
       conn.revoke();
       revoked++;
     }
@@ -193,37 +237,89 @@ export class RemoteaServer {
     return revoked;
   }
 
-  /** Who may call: the same rules as the WebSocket handshake (see the header). */
-  private admit(req: http.IncomingMessage): { ok: true; credential: Buffer } | { ok: false; status: number; text: string } {
+  /** Who may call: Bearer token first (loopback/Glassface/CLI/Advanced), else Tailscale whois against approved devices. */
+  private async admit(
+    req: http.IncomingMessage,
+  ): Promise<{ ok: true; auth: ConnAuth } | { ok: false; status: number; text: string; headers?: Record<string, string> }> {
     const ip = req.socket.remoteAddress ?? 'unknown';
     if (this.failures.banned(ip)) return { ok: false, status: 429, text: 'Too Many Requests' };
     if (req.headers.origin !== undefined) {
       this.log(`rejected ${ip}: browser origin ${String(req.headers.origin).slice(0, 80)}`);
       return { ok: false, status: 403, text: 'Forbidden' };
     }
-    const token = this.opts.token();
-    this.noteToken(token);
-    if (!tokenMatches(req.headers.authorization, token)) {
+    // Path 1: explicit Authorization header (loopback Glassface gateway, local CLI, Advanced token clients).
+    if (req.headers.authorization !== undefined) {
+      const token = this.opts.token();
+      this.noteToken(token);
+      if (!tokenMatches(req.headers.authorization, token)) {
+        this.failures.fail(ip);
+        this.log(`rejected ${ip}: bad token`);
+        return { ok: false, status: 401, text: 'Unauthorized' };
+      }
+      return { ok: true, auth: { kind: 'token', credential: digest(token) } };
+    }
+    // Path 2: tokenless non-loopback caller verified via `tailscale whois` + locally saved approved-devices list.
+    if (isLoopbackIp(ip) || !this.opts.tailscale || !this.opts.isDeviceAllowed) {
       this.failures.fail(ip);
       this.log(`rejected ${ip}: bad token`);
       return { ok: false, status: 401, text: 'Unauthorized' };
     }
-    return { ok: true, credential: digest(token) };
+    let self: TailscaleSelf | null = null;
+    let who: TailscaleWhois | null = null;
+    try {
+      [self, who] = await Promise.all([this.opts.tailscale.self(), this.opts.tailscale.whois(ip)]);
+    } catch {
+      self = null;
+      who = null;
+    }
+    if (!self || !who) {
+      this.log(`rejected ${ip}: tailscale whois failed`);
+      return { ok: false, status: 403, text: 'Forbidden' };
+    }
+    if (who.userId !== self.userId) {
+      this.log(`rejected ${ip}: different tailscale user (${who.name})`);
+      return { ok: false, status: 403, text: 'Forbidden' };
+    }
+    if (who.tags.length > 0) {
+      this.log(`rejected ${ip}: tagged tailscale node (${who.name})`);
+      return { ok: false, status: 403, text: 'Forbidden' };
+    }
+    if (this.opts.isDeviceAllowed(who.nodeId)) {
+      return { ok: true, auth: { kind: 'tailscale', tailscaleNodeId: who.nodeId } };
+    }
+    this.log(`rejected ${ip}: tailscale device not added (${who.name}, ${who.nodeId})`);
+    try {
+      this.opts.onWanted?.({
+        tailscaleNodeId: who.nodeId,
+        name: who.name,
+        ...(who.dnsName ? { tailscaleDnsName: who.dnsName } : {}),
+      });
+    } catch {
+      /* never fail the HTTP refusal */
+    }
+    return {
+      ok: false,
+      status: 403,
+      text: 'Forbidden',
+      headers: { [DEVICE_NOT_ADDED_HEADER]: DEVICE_NOT_ADDED_VALUE },
+    };
   }
 
   /** A file pasted or dropped onto a remote pane (see upload.ts). */
   private async onUpload(req: http.IncomingMessage, res: http.ServerResponse, expectsContinue = false): Promise<void> {
-    const reply = (status: number, body: object) => {
-      res.writeHead(status, { 'content-type': 'application/json', connection: 'close' });
+    const reply = (status: number, body: object, extraHeaders?: Record<string, string>) => {
+      if (res.writableEnded || res.destroyed) return;
+      res.writeHead(status, { 'content-type': 'application/json', connection: 'close', ...extraHeaders });
       res.end(JSON.stringify(body));
     };
-    const refuse = (status: number, error: string) => {
+    const refuse = (status: number, error: string, extraHeaders?: Record<string, string>) => {
       // A client waiting for 100 Continue sends no body, so there is nothing to read.
       if (!expectsContinue) req.resume();
-      reply(status, { error });
+      reply(status, { error }, extraHeaders);
     };
-    const admitted = this.admit(req);
-    if (!admitted.ok) return refuse(admitted.status, admitted.text);
+    const admitted = await this.admit(req);
+    if (!admitted.ok) return refuse(admitted.status, admitted.text, admitted.headers);
+    if (res.writableEnded || res.destroyed) return;
     const q = new URL(req.url ?? '', 'http://x').searchParams;
     const surf = q.get('surf') ?? '';
     const name = q.get('name') ?? '';
@@ -247,24 +343,35 @@ export class RemoteaServer {
     reply(200, { path: r.path });
   }
 
-  private onUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer): void {
+  private async onUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
     const ip = req.socket.remoteAddress ?? 'unknown';
-    const reject = (status: number, text: string) => {
-      socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    const onErr = () => {};
+    socket.on('error', onErr);
+    const reject = (status: number, text: string, extraHeaders?: Record<string, string>) => {
+      if (socket.destroyed) return;
+      const extra = extraHeaders
+        ? Object.entries(extraHeaders).map(([k, v]) => `${k}: ${v}\r\n`).join('')
+        : '';
+      socket.write(`HTTP/1.1 ${status} ${text}\r\n${extra}Connection: close\r\nContent-Length: 0\r\n\r\n`);
       socket.destroy();
     };
-    const admitted = this.admit(req);
-    if (!admitted.ok) return reject(admitted.status, admitted.text);
-    const { credential } = admitted;
-    this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, ip, credential));
+    const admitted = await this.admit(req);
+    socket.off('error', onErr);
+    if (socket.destroyed) return;
+    if (!admitted.ok) return reject(admitted.status, admitted.text, admitted.headers);
+    const { auth } = admitted;
+    this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, ip, auth));
   }
 
-  private onConnection(ws: WebSocket, ip: string, credential: Buffer): void {
-    const conn = new WsConn(this.nextConnId++, ws, credential);
+  private onConnection(ws: WebSocket, ip: string, auth: ConnAuth): void {
+    const conn = new WsConn(this.nextConnId++, ws, auth);
     const hub = this.opts.hub;
     this.conns.add(conn);
-    // The token may have changed during the upgrade.
-    if (this.current && !this.current.equals(credential)) conn.revoke();
+    // The token or device list may have changed during the upgrade.
+    if (auth.kind === 'token' && this.current && !this.current.equals(auth.credential)) conn.revoke();
+    else if (auth.kind === 'tailscale' && this.opts.isDeviceAllowed && !this.opts.isDeviceAllowed(auth.tailscaleNodeId)) {
+      conn.revoke(DEVICE_REMOVED_CODE, DEVICE_REMOVED_REASON);
+    }
     hub.connect(conn);
     this.log(`connection #${conn.id} from ${ip}`);
 

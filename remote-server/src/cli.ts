@@ -60,6 +60,7 @@ import { hookVersion, loadBuildInfo, readServerInfo, type BuildInfo, type HookVe
 import { ERIDANI_CAPS_VERSION, ERIDANI_PROTO } from '../../src/shared/eridani-link-protocol';
 import type { RegistryData } from './registry';
 import { eridaniCommand, statusBlock } from './eridani-cli';
+import { devicesCommand, loginCommand } from './eridani-login';
 import { doctorCommand } from './doctor';
 import { launcherCommand } from './launcher-cli';
 import { fmtKeeper, observeKeeperStatus, type KeeperObservation } from './pty-backend';
@@ -611,7 +612,7 @@ usage:
 
 /** The verbs this CLI runs itself. `token` is also the desktop CLI's (see hostRoute). */
 export const HOST_VERBS: ReadonlySet<string> = new Set([
-  'doctor', 'upgrade', 'status', 'open', 'close', 'token', 'hooks', 'logs', 'screen', 'eridani', 'launcher', 'rotate-token', 'move',
+  'doctor', 'upgrade', 'status', 'open', 'close', 'token', 'hooks', 'logs', 'screen', 'eridani', 'login', 'devices', 'launcher', 'rotate-token', 'move',
 ]);
 
 export type HostRoute = 'host' | 'delegate' | 'outside-terminal' | 'unknown';
@@ -736,6 +737,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     }
     case 'eridani':
       return eridaniCommand(dir, rest, () => healthy(loadConfig(dir).port));
+    case 'login':
+      return loginCommand(dir, rest);
+    case 'devices':
+      return devicesCommand(dir, rest);
     case 'launcher':
       return launcherCommand(dir, rest);
     case 'move': {

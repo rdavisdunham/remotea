@@ -496,6 +496,13 @@ export interface GlassfaceReaderView {
 
 export type AgentMessageStatus = 'submitted' | 'queued' | 'refused' | 'uncertain' | 'partial';
 
+export interface WantedDeviceInfo {
+  tailscaleNodeId: string;
+  name: string;
+  tailscaleDnsName?: string;
+  lastSeenAt: number;
+}
+
 export type ServerMsg =
   | { t: 'glassfaceDaniReadResult'; rid: number; id: RemoteSurfaceId;
       turn: (GlassfaceTurn & { task: string; reply: string; question: string }) | null }
@@ -545,6 +552,8 @@ export type ServerMsg =
    * remotea"). Sent only to apps whose hello listed the `focus` feature.
    */
   | { t: 'focus'; id: RemoteSurfaceId; runId?: string; highlight?: boolean }
+  /** Simple Connections: unapproved Tailscale nodes of the owner's that tried to connect. */
+  | { t: 'wantedDevices'; devices: WantedDeviceInfo[] }
   | { t: 'goingAway' }
   | { t: 'pong'; n: number; serverAt: number }
   | { t: 'error'; code: string; message: string };

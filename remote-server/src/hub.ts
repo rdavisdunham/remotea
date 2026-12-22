@@ -28,6 +28,7 @@ import {
   type RemoteSurfaceId,
   type ServerMsg,
   type SessionRecord,
+  type WantedDeviceInfo,
 } from '../../src/shared/remote-host-protocol';
 import { ChatAttentionService } from './chat-attention';
 import { Registry } from './registry';
@@ -191,6 +192,8 @@ export class Hub {
   private eridani: HubEridaniHooks = {};
   /** The last `permission_mode` a hook reported, per surface (effective_permission_mode). */
   private readonly permissionMode = new Map<string, string>();
+  /** Simple Connections: unapproved owner Tailscale nodes that recently tried to connect (expires after 10 min). */
+  private readonly wanted = new Map<string, WantedDeviceInfo>();
   /** Status revisions: monotonic across restarts (seeded from the clock), so a spooled older one never wins. */
   private statusRev: number;
 
@@ -689,7 +692,51 @@ export class Hub {
       hooks: this.hookStatus(),
     });
     if (this.tea) conn.sendJson({ t: 'teaChanged', state: this.tea.state() });
+    if (!this.isGlassGateway(conn)) {
+      const list = this.wantedDevices();
+      if (list.length) conn.sendJson({ t: 'wantedDevices', devices: list });
+    }
     this.log(`hello from ${msg.device.name} (${msg.device.id}) ${msg.app.name} ${msg.app.version}`);
+  }
+
+  /** Current non-expired unapproved owner Tailscale nodes. */
+  wantedDevices(): WantedDeviceInfo[] {
+    const cutoff = this.now() - 10 * 60_000;
+    for (const [id, item] of this.wanted) {
+      if (item.lastSeenAt < cutoff) this.wanted.delete(id);
+    }
+    return [...this.wanted.values()].sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+  }
+
+  /** Record a refused owner Tailscale node and notify connected desktop apps. */
+  reportWanted(peer: { tailscaleNodeId: string; name: string; tailscaleDnsName?: string }): void {
+    this.wanted.set(peer.tailscaleNodeId, {
+      tailscaleNodeId: peer.tailscaleNodeId,
+      name: peer.name,
+      ...(peer.tailscaleDnsName ? { tailscaleDnsName: peer.tailscaleDnsName } : {}),
+      lastSeenAt: this.now(),
+    });
+    this.broadcastWanted();
+  }
+
+  /** Drop any wanted entries whose node IDs are now on the approved device list. */
+  syncWanted(allowedNodeIds: ReadonlySet<string>): void {
+    let changed = false;
+    for (const id of [...this.wanted.keys()]) {
+      if (allowedNodeIds.has(id)) {
+        this.wanted.delete(id);
+        changed = true;
+      }
+    }
+    if (changed) this.broadcastWanted();
+  }
+
+  private broadcastWanted(): void {
+    const msg: ServerMsg = { t: 'wantedDevices', devices: this.wantedDevices() };
+    for (const conn of this.conns.values()) {
+      if (!conn.device || this.isGlassGateway(conn)) continue;
+      conn.sendJson(msg);
+    }
   }
 
   // ── Sessions ─────────────────────────────────────────────────────────────
