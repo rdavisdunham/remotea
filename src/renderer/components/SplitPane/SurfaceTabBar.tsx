@@ -60,7 +60,7 @@ interface SurfaceTabBarProps {
 
 /** remotea: open an Eridani run's page in the system browser (main allows only http/https). */
 function openEridani(link: EridaniTabLink): void {
-  window.wmux?.system?.openExternal?.(link.url);
+  window.remotea?.system?.openExternal?.(link.url);
 }
 
 function surfaceIcon(type: string, isAgent: boolean): string {
@@ -455,7 +455,7 @@ export default function SurfaceTabBar({
               title={[tabLabel, `${surface.type === 'browser' ? t('execution.browser') : executionLocationText(t, tabLocation, hostRecords)}${surface.currentCwd || surface.cwd ? ` · ${surface.currentCwd || surface.cwd}` : ''}`].join('\n')}
               role="tab"
               aria-selected={isActive}
-              onClick={() => { if (surface.type === 'terminal') window.wmux.pty.selected(surface.id); markChatRead(surface.id); onSelect(index); }}
+              onClick={() => { if (surface.type === 'terminal') window.remotea.pty.selected(surface.id); markChatRead(surface.id); onSelect(index); }}
               onMouseDown={(e) => {
                 // Autoscroll starts on press, before the middle-button auxclick.
                 if (e.button === 1) e.preventDefault();
@@ -759,7 +759,7 @@ export default function SurfaceTabBar({
               tabIndex={0}
               title={ctxFilePath}
               onClick={() => {
-                window.wmux?.clipboard?.writeText?.(ctxFilePath)?.catch(() => { /* ignore, as in CodePane */ });
+                window.remotea?.clipboard?.writeText?.(ctxFilePath)?.catch(() => { /* ignore, as in CodePane */ });
                 setCtxMenu(null);
               }}
               onKeyDown={(e) => {
@@ -796,7 +796,7 @@ export default function SurfaceTabBar({
                 role="menuitem"
                 title={ctxEridani.url}
                 onClick={() => {
-                  window.wmux?.clipboard?.writeText?.(ctxEridani.url)?.catch(() => { /* ignore, as for Copy full path */ });
+                  window.remotea?.clipboard?.writeText?.(ctxEridani.url)?.catch(() => { /* ignore, as for Copy full path */ });
                   setCtxMenu(null);
                 }}
               >
