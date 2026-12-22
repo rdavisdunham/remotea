@@ -142,7 +142,10 @@ export type LinkCap =
   | 'target.setup'
   // The host assistant asks read-only questions (`lookup.request`: runs, one run, tasks, Needs you).
   // remotea sends it only to an Eridani whose welcome advertised `lookup`.
-  | 'lookup';
+  | 'lookup'
+  // Simple Connections: receive Eridani's added Tailscale devices list and report refused owner nodes.
+  | 'devices.sync'
+  | 'device.wanted';
 
 export const STAGE_B_CAPS: readonly LinkCap[] = Object.freeze([
   'session.report', 'session.report.parity', 'turn', 'status', 'exit', 'sessions.snapshot', 'chunking', 'journal',
@@ -165,6 +168,8 @@ export const STAGE_F_CAPS: readonly LinkCap[] = Object.freeze([...STAGE_D_CAPS, 
   'run.changes',
   'target.setup',
   'lookup',
+  'devices.sync',
+  'device.wanted',
 ]);
 export const STAGE_F_AUTHORITATIVE_CAPS: readonly LinkCap[] = Object.freeze([...STAGE_F_CAPS, 'collector.authoritative']);
 
@@ -348,6 +353,10 @@ export interface HelloBody {
    * an Eridani that advertised `doctor`.
    */
   doctor?: DoctorSummary;
+  /** Simple Connections: optional Tailscale identity and listening port. */
+  tailscale_node_id?: string;
+  tailscale_dns_name?: string;
+  port?: number;
   /**
    * S-Q5: the server is draining for a restart (`remotea upgrade`): commands
    * are acked `accepted` and held for the next boot, which replays them.
@@ -1316,6 +1325,28 @@ export interface RunsSnapshotBody {
   runs: RunsSnapshotEntry[];
 }
 
+export interface DeviceWantedBody {
+  t: 'device.wanted';
+  tailscale_node_id: string;
+  name: string;
+  tailscale_dns_name?: string;
+}
+
+export interface SyncedDevice {
+  id: string;
+  kind: 'server' | 'app';
+  name: string;
+  tailscale_node_id: string;
+  tailscale_dns_name?: string | null;
+  updated_at?: number;
+}
+
+export interface DevicesSyncBody {
+  t: 'devices.sync';
+  revision: string;
+  devices: SyncedDevice[];
+}
+
 export type UpBody =
   | HelloBody
   | SessionReportBody
@@ -1336,6 +1367,7 @@ export type UpBody =
   | QuestionResolvedBody
   | VerifyResultBody
   | WorktreesReportBody
+  | DeviceWantedBody
   | AckBody
   | ByeBody;
 
@@ -1348,7 +1380,7 @@ export interface CommandBody extends OpFields {
   [k: string]: unknown;
 }
 
-export type DownBody = WelcomeBody | AckBody | ByeBody | ContextResponseBody | LookupResponseBody | RunsSnapshotBody | CommandBody;
+export type DownBody = WelcomeBody | AckBody | ByeBody | ContextResponseBody | LookupResponseBody | RunsSnapshotBody | DevicesSyncBody | CommandBody;
 export type DownFrame = Envelope & DownBody;
 
 // ── Guards ─────────────────────────────────────────────────────────────────
@@ -1395,6 +1427,8 @@ export function parseDownFrame(raw: unknown): DownFrame | null {
         ? ({ ...(m as unknown as DownFrame), ...(typeof m.error === 'string' ? { error: m.error.slice(0, ERIDANI_LIMITS.reasonChars) } : {}) } as DownFrame) : null;
     case 'runs.snapshot':
       return Array.isArray(m.runs) && m.runs.every(isRunsEntry) ? (m as unknown as DownFrame) : null;
+    case 'devices.sync':
+      return typeof m.revision === 'string' && Array.isArray(m.devices) ? (m as unknown as DownFrame) : null;
     default:
       return isStr(m.op_id, 200) ? (m as unknown as DownFrame) : null;
   }

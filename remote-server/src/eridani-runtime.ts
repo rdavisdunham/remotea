@@ -113,6 +113,8 @@ import { defaultProbe, harnessMatrix, helloTargets, launchersToProbe, probeKey, 
 import { hookVersion, loadBuildInfo, readServerInfo, type BuildInfo } from './build-info';
 import { doctorSummary, runDoctor, type GatherOptions } from './doctor';
 import type { CollectorLinkStatus } from './eridani-link';
+import type { DeviceStore } from './devices';
+import { getTailscaleSelf, type TailscaleSelf } from './tailscale';
 import { adapterHooks, defaultHookPaths } from './hooks-install';
 import type { AdapterHooks } from './harness-adapters';
 
@@ -120,7 +122,7 @@ import type { AdapterHooks } from './harness-adapters';
 export { COLLECTOR_STATE_FILE, COLLECTOR_STATE_FILES } from './collector/state';
 /** collector.py's Windows side. */
 export const WINDOWS_USERS = '/mnt/c/Users';
-const CHECK_MS = 30_000;
+const CHECK_MS = 2_000;
 const SCAN_MS = 2 * 60_000;
 const MAX_FILL_FOR_SCAN = 0.8;
 /** How long after ready to wait for runs.snapshot before replaying accepted commands anyway. */
@@ -138,6 +140,14 @@ export interface EridaniRuntimeDeps {
   hostname: string;
   version: string;
   log: (msg: string) => void;
+  /** Simple Connections: cached approved Tailscale devices updated by `devices.sync`. */
+  devices?: DeviceStore;
+  /** Simple Connections: listening port advertised to Eridani in hello. */
+  listenPort?: number;
+  /** Simple Connections: called after `devices.sync` updates `devices.json`. */
+  onDevicesChanged?: (allowedNodeIds: ReadonlySet<string>) => void;
+  /** Tests: override Tailscale self identity lookup. */
+  tailscaleSelf?: () => Promise<TailscaleSelf | null>;
   /** Tests: replace the link's socket and timers. */
   linkOverrides?: Partial<EridaniLinkDeps>;
   /** Tests: where the collector reads sessions from. */
@@ -254,6 +264,7 @@ export class EridaniRuntime {
   private worktreesForce = false;
   /** Who waits for the next run to finish (a forced report starts after its request, never joins one in flight). */
   private worktreesWaiters: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
+  private tsSelf: TailscaleSelf | null = null;
   private readonly worktrees: WorktreeManager;
   /** The last worktrees report built (the doctor's recovery check reads it instead of running git again). */
   private lastWorktrees: WorktreeReport[] | null = null;
@@ -345,6 +356,11 @@ export class EridaniRuntime {
     this.catalogReady = versions.then(async () => { if (this.started && process.platform === 'linux' && !this.deps.probe) await this.refreshCatalog(); });
     void versions.then(() => { this.bootSettled = true; if (this.started) this.dispatch.resumeOnBoot({ onlyManaged: true }); });
     this.check();
+    if (!this.tsSelf) {
+      void (this.deps.tailscaleSelf ?? getTailscaleSelf)().then((s) => {
+        if (s) this.tsSelf = s;
+      }, () => {});
+    }
     this.checkTimer = setInterval(() => this.check(), this.deps.checkMs ?? CHECK_MS);
     this.checkTimer.unref?.();
   }
@@ -379,6 +395,15 @@ export class EridaniRuntime {
   /** The host assistant's read-only question to Eridani (eridani-lookup.ts). */
   lookup(query: LookupQuery): Promise<LookupOutcome> {
     return lookup(this.link, query);
+  }
+
+  /** Report a refused owner Tailscale node to Eridani (fire-and-forget, debounced). */
+  reportWanted(peer: { tailscaleNodeId: string; name: string; tailscaleDnsName?: string }): void {
+    this.link?.sendWanted({
+      tailscale_node_id: peer.tailscaleNodeId,
+      name: peer.name,
+      ...(peer.tailscaleDnsName ? { tailscale_dns_name: peer.tailscaleDnsName } : {}),
+    });
   }
 
   /** Re-read the config when it changed; serve a pending collect request. */
@@ -459,6 +484,12 @@ export class EridaniRuntime {
       harnesses: () => this.harnesses(),
       snapshot: () => this.deps.hub.snapshot(),
       log: this.deps.log,
+      tailscale: () => this.tsSelf ? { nodeId: this.tsSelf.nodeId, dnsName: this.tsSelf.dnsName, port: this.deps.listenPort ?? 7717 } : null,
+      onDevicesSync: (devices, revision) => {
+        if (!this.deps.devices) return;
+        const kept = this.deps.devices.applySync(devices, revision);
+        this.deps.onDevicesChanged?.(new Set(kept.map((d) => d.tailscale_node_id)));
+      },
       onReady: () => {
         // A steer or input begun before a reconnect writes nothing more (runs.snapshot decides).
         this.dispatch.linkUp();

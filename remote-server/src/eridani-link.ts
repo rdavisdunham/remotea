@@ -238,6 +238,10 @@ export interface EridaniLinkDeps {
   collectorStatus?: () => CollectorLinkStatus | null;
   /** Eridani's desired state per run, after each welcome. */
   onRunsSnapshot?: (runs: RunsSnapshotBody['runs']) => void;
+  /** Simple Connections: authoritative added Tailscale devices list pushed by Eridani. */
+  onDevicesSync?: (devices: import('../../src/shared/eridani-link-protocol').SyncedDevice[], revision: string) => void;
+  /** Simple Connections: optional Tailscale identity and port included in hello. */
+  tailscale?: () => { nodeId: string; dnsName: string; port: number } | null;
   /** An event left the spool acknowledged (the collector advances its fingerprint here). */
   onDelivered?: (entry: SpoolEntry) => void;
   /** An event was evicted before delivery: its entity must be re-read. */
@@ -325,6 +329,7 @@ export class EridaniLink {
   /** What the hello on the current socket carried, until welcome makes it `doctorSent`. */
   private doctorInHello: string | null = null;
   private doctorRev = 0;
+  private readonly wantedSentAt = new Map<string, number>();
 
   constructor(private readonly deps: EridaniLinkDeps) {
     this.timers = deps.timers ?? realTimers;
@@ -386,6 +391,21 @@ export class EridaniLink {
 
   get ready(): boolean {
     return this.fsm.state === 'ready';
+  }
+
+  /** Report an unapproved Tailscale node of the owner's to Eridani (debounced 30 s per node). */
+  sendWanted(info: { tailscale_node_id: string; name: string; tailscale_dns_name?: string }): boolean {
+    if (!this.ready || !this.peerCaps.has('device.wanted')) return false;
+    const now = this.now();
+    const last = this.wantedSentAt.get(info.tailscale_node_id) ?? 0;
+    if (now - last < 30_000) return false;
+    this.wantedSentAt.set(info.tailscale_node_id, now);
+    return !!this.sendFrame({
+      t: 'device.wanted',
+      tailscale_node_id: info.tailscale_node_id,
+      name: info.name,
+      ...(info.tailscale_dns_name ? { tailscale_dns_name: info.tailscale_dns_name } : {}),
+    });
   }
 
   /**
@@ -624,6 +644,7 @@ export class EridaniLink {
       this.dispatch({ type: 'opened' });
       const doctor = this.deps.doctor?.() ?? null;
       this.doctorInHello = doctor ? doctorKey(doctor) : null;
+      const ts = this.deps.tailscale?.() ?? null;
       this.sendFrame({
         t: 'hello',
         server_id: this.deps.serverId,
@@ -636,6 +657,7 @@ export class EridaniLink {
         ...(this.draining ? { draining: true } : {}),
         // Additive: an Eridani that does not know it ignores it (its hello model ignores extra fields).
         ...(doctor ? { doctor } : {}),
+        ...(ts ? { tailscale_node_id: ts.nodeId, ...(ts.dnsName ? { tailscale_dns_name: ts.dnsName } : {}), port: ts.port } : {}),
       });
       this.handshakeTimer = this.timers.setTimeout(() => {
         this.handshakeTimer = null;
@@ -857,6 +879,11 @@ export class EridaniLink {
       }
       case 'runs.snapshot':
         return this.onRunsSnapshot(f as DownFrame & RunsSnapshotBody);
+      case 'devices.sync': {
+        const s = f as DownFrame & import('../../src/shared/eridani-link-protocol').DevicesSyncBody;
+        this.deps.onDevicesSync?.(s.devices, s.revision);
+        return;
+      }
       default: {
         const cmd = f as DownFrame & CommandBody;
         // The asynchronous boundary: nothing a command does may become an unhandled rejection

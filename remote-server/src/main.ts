@@ -20,6 +20,8 @@ import { EridaniRuntime, serverVersion } from './eridani-runtime';
 import { loadBuildInfo, serverInfo, writeServerInfo } from './build-info';
 import { UPLOADS_STATUS_FILE, UploadStore } from './upload';
 import { Tea } from './tea';
+import { DeviceStore, watchDevicesFile } from './devices';
+import { TailscaleIdentity } from './tailscale';
 
 const DAY = 24 * 60 * 60 * 1000;
 const BIND_RETRY_MS = 5_000;
@@ -117,6 +119,8 @@ async function main(): Promise<void> {
     log,
   });
   uploads.tick();
+  const devices = new DeviceStore(dir);
+  const tailscale = new TailscaleIdentity();
   const server = new RemoteaServer({
     hub,
     uploads,
@@ -127,6 +131,15 @@ async function main(): Promise<void> {
         /* keep the last good one */
       }
       return token;
+    },
+    isDeviceAllowed: (nodeId) => devices.hasNode(nodeId),
+    tailscale: {
+      self: () => tailscale.self(),
+      whois: (ip) => tailscale.whois(ip),
+    },
+    onWanted: (peer) => {
+      hub.reportWanted(peer);
+      eridaniRt?.reportWanted(peer);
     },
     log,
   });
@@ -139,8 +152,22 @@ async function main(): Promise<void> {
   const eridani = new EridaniRuntime({
     dir, hub, registry, serverId, bootId, hostname: os.hostname(), version, build, log,
     collectorHome, windowsUsers: collectorHome ? null : undefined, resumeAgents: config.resumeAgents,
+    devices,
+    listenPort: config.port,
+    tailscaleSelf: () => tailscale.self(),
+    onDevicesChanged: (allowed) => {
+      hub.syncWanted(allowed);
+      server.checkDevices();
+    },
   });
   eridaniRt = eridani;
+
+  // Watch devices.json so `remotea devices remove` closes active Tailscale connections right away.
+  const devicesWatch = watchDevicesFile(dir, () => {
+    const data = devices.reload();
+    hub.syncWanted(new Set(data.devices.map((d) => d.tailscale_node_id)));
+    server.checkDevices();
+  });
 
   // Before anyone connects: take back what the PTY keeper kept.
   const adopted = await ptys.start();
@@ -220,6 +247,7 @@ async function main(): Promise<void> {
     clearInterval(pruneTimer);
     clearInterval(uploadTimer);
     tokenWatch.close();
+    devicesWatch.close();
     drainer.dispose();
     // Keeper-held sessions are handed over (checkpoint, then let go); the rest are hung up.
     const kept = await Promise.race([hub.shutdown(), new Promise<string[]>((r) => setTimeout(() => r([]), 5_000))]);
