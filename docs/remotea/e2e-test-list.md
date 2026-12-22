@@ -29,7 +29,12 @@ Do these first, in this order. Quit remotea from the tray before starting.
 
 ## 4. Remote hosts
 
-1. Add, pair, edit and remove a real host on the Remote hosts screen. The host health readout is correct.
+1. On the server, run `remotea login` and approve the short code in Eridani. Verify any existing `targets` in `eridani.json` are preserved.
+2. In the desktop app, click **Sign in with Eridani** under Settings → Remote hosts and approve this device. Verify discovered servers appear automatically with no URL or token pasted.
+3. From an unadded Tailscale device, attempt to connect. Verify it enters "Waiting for approval" and appears as `<name> wants to connect` in Eridani and connected apps, then click **Add** and verify it connects.
+4. Confirm each host card shows two status rows (`App → server` and `Server → Eridani`), each with at most one fix control, and test toggling a repository under **Repositories for Eridani**.
+5. Remove a device in Eridani (or run `remotea devices remove <name>` on the server) and verify its terminal disconnects.
+6. Confirm manual URL/token editing under **Advanced** still works for loopback/Glassface and non-Tailscale setups.
 
 ## 5. Tea
 

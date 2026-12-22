@@ -60,7 +60,7 @@ When the host is linked to Eridani, Dani can also read your Eridani work: the ru
 
 <a id="eridani"></a>
 
-Connect the desktop to a host separately from linking that host to Eridani with remotea eridani setup. Host link keys, agent MCP keys and desktop host tokens have different purposes. A task describes work; a run is one execution and may have no task. Open this run in Eridani to inspect verification, approval and recovery. Terminal exit or agent idle does not prove success. Native Windows Eridani execution is not available.
+Run `remotea login` on the server and click **Sign in with Eridani** in Settings → Remote hosts to connect both hops with no URLs, tokens, or setup codes to paste. Tick repositories under the connected host card to let Eridani work in them. Host link keys, agent MCP keys and manual Advanced tokens have different purposes. A task describes work; a run is one execution and may have no task. Open this run in Eridani to inspect verification, approval and recovery. Terminal exit or agent idle does not prove success. Native Windows Eridani execution is not available.
 
 Supported managed runs keep questions and plans available for later answers in Eridani. The run header shows the workflow stage; the activity line above its message input shows current model or tool activity. Pause preserves the workspace and pending decisions. Resume reconciles interrupted work, while Cancel ends execution and retains its history. Queued, saved and delivered messages have separate receipts.
 

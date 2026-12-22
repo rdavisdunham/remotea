@@ -126,37 +126,27 @@ stops the link to match. Nothing needs a service restart.
 
 ## Setup
 
-`remotea eridani setup` does the whole setup in one re-runnable command. It
-reads what is already there, changes only what differs, prints a redacted diff
-before it touches a harness's config, and ends with exactly what it changed,
-what was already right, and what it skipped and why. A second run changes
-nothing. It never starts or restarts `remotea.service`.
+Run `remotea login` on the server and approve the short code in your browser.
+That pairs the machine, saves the bound link and MCP keys, and keeps any
+existing `targets` in `eridani.json`. Legacy setup codes (`eridani-setup:1:`)
+and manual link-key pasting (`remotea eridani connect`) have been removed.
+
+Once paired, tick repositories in the desktop app (**Settings → Remote hosts**),
+or run `remotea eridani setup` to configure targets, verify commands, hooks, and
+user-level MCP entries:
 
 ```
-remotea eridani setup [--code <code>|-] [--url <wss://…|https://…>] [--machine <name>]
-                      [--link-key <key>|-] [--mcp-key <key>|-] [--no-probe] [--wait <s>]
+remotea eridani setup [--url <wss://…|https://…>] [--machine <name>]
+                      [--mcp-key <key>|-] [--no-probe] [--wait <s>]
                       [--scan <dir>]… [--add-repo [<id>=]<path>]… [--claude] [--codex]
                       [--verify <id>=<command>]… [--verify-timeout <s>]
                       [--user-mcp | --no-user-mcp] [--replace] [--hooks]
                       [--yes] [--dry-run] [--json]
 ```
 
-On a terminal it asks for anything not given as a flag. Keys are read without
-echo. `--yes` (or a non-terminal stdin, or `--json`) never asks: every answer
-takes its flag or its default. A key given as `-` is read from stdin, one line
-each, in the order code, link key, MCP key. This keeps keys out of argv and
-shell history.
-
-1. **Link.** The URL comes from `--url`, the setup code, or `eridani.json`. An
-   Eridani origin (`https://eridani.example`) becomes its link URL. The link
-   key comes from `--link-key`, the code, or the prompt; with none of these,
-   the current `eridani-token` is kept. The key is proved with one
-   hello → welcome, as `connect` does (`--no-probe` skips this). Then the key
-   and `eridani.json` (`enabled: true`, url, machine) are written the way
-   `connect` writes them, if they differ. It prints Eridani's host id and
-   welcome caps, this build (sha, proto, caps version, link caps, hook
-   version), and whether the server is running. With `--wait <s>`, it waits
-   for the running link to report `ready`.
+1. **Link.** Verified against the credentials saved by `remotea login` (`eridani-token`
+   and `eridani.json`). With `--wait <s>`, it waits for the running link to report
+   `ready`.
 2. **Targets.** It lists the configured targets and offers the git
    repositories found two levels under `--scan` folders and under the parent
    folders of existing targets. Worktree roots and repositories that are
@@ -216,20 +206,12 @@ MCP wiring per harness. `--json` prints the whole report (`changed`,
 after the link lines. Launch and verify come from the running link's hello;
 without one, launchers show as `not probed` unless `--probe` runs the probes.
 
-**The one line Eridani prints.** A setup code is `eridani-setup:1:` followed
-by the base64url of `{"url": "<origin or link URL>", "link_key": "eri_bot_…",
-"mcp_key": "eri_bot_…", "machine"?: "<name>"}`
-(`encodeSetupCode` / `parseSetupCode` in eridani-setup.ts). The wizard finds
-the code anywhere in a pasted line, so pasting the whole command
-`remotea eridani setup --code eridani-setup:1:…` at its first prompt works
-too. Pasting at the prompt is better than running that command, because the
-keys then stay out of shell history.
-
 ## CLI
 
 ```
-remotea eridani setup [flags]          (see Setup above)
-remotea eridani connect [--url <wss://…>] [--machine <name>] [--no-probe]
+remotea login [--url <https://app.eridani.app>] [--machine <name>] [--no-open] [--json]
+remotea devices list [--json] | remove <name-or-id>
+remotea eridani setup [flags]          (targets, hooks, and MCP after remotea login)
 remotea eridani status [--json] [--probe]
 remotea eridani disconnect [--forget]
 remotea eridani collect [--dry-run] [--days N]

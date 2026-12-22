@@ -310,23 +310,7 @@ export async function eridaniCommand(dir: string, args: string[], serverRunning:
   const [sub, ...rest] = args;
   switch (sub) {
     case 'connect': {
-      const prev = loadEridaniConfig(dir);
-      const url = flag(rest, '--url') ?? prev?.url;
-      if (!url) throw new Error('usage: remotea eridani connect --url wss://<eridani>/api/v1/external/agents/link [--machine <name>]');
-      const urlError = linkUrlError(url);
-      if (urlError) throw new Error(urlError);
-      const machine = flag(rest, '--machine') ?? prev?.machine;
-      const key = await readKey();
-      if (!ERIDANI_KEY_RE.test(key)) throw new Error('that is not an Eridani link key (it starts with eri_bot_)');
-      if (!rest.includes('--no-probe')) {
-        const res = await probeLink(url, key, { server_id: ensureServerId(dir), machine: machine || os.hostname(), version: serverVersion(), identity: localHelloIdentity(serverVersion(), prev?.collector) });
-        out.write(res.hostId ? `Eridani accepted the key (host ${res.hostId})\n` : 'Eridani accepted the key (new host; it is registered when the server connects)\n');
-      }
-      writeEridaniToken(dir, key);
-      const cfg: EridaniConfig = { enabled: true, url, machine, collector: prev?.collector ?? 'parity' };
-      saveEridaniConfig(dir, cfg);
-      out.write(`link enabled: ${url} as ${machine || os.hostname()} (collector ${cfg.collector}); the server connects within 30 s\n`);
-      return 0;
+      throw new Error('setup codes and manual link-key pairing were replaced by `remotea login`');
     }
     case 'status': {
       const s = eridaniSummary(dir, await serverRunning());

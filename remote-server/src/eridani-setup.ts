@@ -68,10 +68,6 @@ import { readLinkStatus } from './eridani-link';
 export interface SetupOptions {
   url?: string;
   machine?: string;
-  /** A setup code from Eridani (`eridani-setup:1:…`), or `-` for stdin. */
-  code?: string;
-  /** The link key, or `-` for stdin. */
-  linkKey?: string;
   /** The MCP bot key, or `-` for stdin. */
   mcpKey?: string;
   noProbe: boolean;
@@ -105,10 +101,11 @@ export interface SetupOptions {
  */
 export const DEFAULT_VERIFY_TIMEOUT = 7200;
 
-export const SETUP_USAGE = `usage: remotea eridani setup [--code <code>|-] [--url <wss://…|https://…>] [--machine <name>]
-         [--link-key <key>|-] [--mcp-key <key>|-] [--no-probe] [--wait <s>]
+export const SETUP_USAGE = `usage: remotea eridani setup [--url <wss://…|https://…>] [--machine <name>]
+         [--mcp-key <key>|-] [--no-probe] [--wait <s>]
          [--scan <dir>]… [--add-repo [<id>=]<path>]… [--claude] [--codex] [--verify <id>=<command>]… [--verify-timeout <s> (default 7200)]
-         [--user-mcp | --no-user-mcp] [--replace] [--hooks] [--yes] [--dry-run] [--json]`;
+         [--user-mcp | --no-user-mcp] [--replace] [--hooks] [--yes] [--dry-run] [--json]
+Run \`remotea login\` first to pair this server with Eridani.`;
 
 function takeFlag(args: string[], i: number, name: string): string {
   const v = args[i + 1];
@@ -127,8 +124,6 @@ export function parseSetupArgs(args: string[]): SetupOptions {
     switch (a) {
       case '--url': o.url = value(); break;
       case '--machine': o.machine = value(); break;
-      case '--code': o.code = value(); break;
-      case '--link-key': o.linkKey = value(); break;
       case '--mcp-key': o.mcpKey = value(); break;
       case '--no-probe': o.noProbe = true; break;
       case '--wait': {
@@ -160,44 +155,7 @@ export function parseSetupArgs(args: string[]): SetupOptions {
   return o;
 }
 
-// ── The one line Eridani can print ─────────────────────────────────────────
-
-export const SETUP_CODE_PREFIX = 'eridani-setup:1:';
-const SETUP_CODE_RE = /eridani-setup:1:([A-Za-z0-9_-]+)/;
-
-export interface SetupCode {
-  /** The link URL (wss://…/api/v1/external/agents/link) or the Eridani origin. */
-  url: string;
-  link_key: string;
-  mcp_key?: string;
-  machine?: string;
-}
-
-/** `eridani-setup:1:` + base64url(JSON). What Eridani shows after Enable (see docs/remotea/eridani-link.md § Setup). */
-export function encodeSetupCode(c: SetupCode): string {
-  return SETUP_CODE_PREFIX + Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
-}
-
-/** Finds and decodes a setup code anywhere in a pasted line. Throws without echoing the line. */
-export function parseSetupCode(text: string): SetupCode {
-  const m = SETUP_CODE_RE.exec(text);
-  if (!m) throw new Error(`that is not an Eridani setup code (it starts with ${SETUP_CODE_PREFIX})`);
-  let raw: unknown;
-  try {
-    raw = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8'));
-  } catch {
-    throw new Error('the setup code is damaged (copy it again from Eridani)');
-  }
-  const o = raw as Record<string, unknown>;
-  if (!o || typeof o.url !== 'string' || typeof o.link_key !== 'string') throw new Error('the setup code has no url or link key');
-  if (o.mcp_key !== undefined && typeof o.mcp_key !== 'string') throw new Error('the setup code has a bad MCP key');
-  return {
-    url: o.url,
-    link_key: o.link_key,
-    ...(typeof o.mcp_key === 'string' && o.mcp_key ? { mcp_key: o.mcp_key } : {}),
-    ...(typeof o.machine === 'string' && o.machine.trim() ? { machine: o.machine.trim() } : {}),
-  };
-}
+// ── Eridani URL normalization ──────────────────────────────────────────────
 
 const LINK_PATH = '/api/v1/external/agents/link';
 
@@ -905,35 +863,23 @@ export async function runSetup(o: SetupOptions, d: SetupDeps): Promise<SetupRepo
     return line;
   };
 
-  // ── Inputs first: nothing is written until every key has been checked ──
+  // ── Inputs first: run `remotea login` first to obtain keys ──
   const prev = loadEridaniConfig(dir);
-  let code: SetupCode | null = null;
-  const codeIn = await val(o.code);
-  if (codeIn) code = parseSetupCode(codeIn);
-  else if (p.interactive && !o.url && !o.linkKey) {
-    const pasted = await p.secret('Setup code from Eridani (Enter to answer step by step)');
-    if (pasted) code = parseSetupCode(pasted);
-  }
-  let url = o.url ?? code?.url ?? prev?.url;
-  if (!url && p.interactive) url = await p.text('Eridani URL (https://<eridani> or its wss://…/agents/link URL)');
-  if (!url) throw new Error(`no Eridani URL: pass --url or --code\n${SETUP_USAGE}`);
+  let url = o.url ?? prev?.url;
+  if (!url) throw new Error('this server is not linked to Eridani yet; run `remotea login` first');
   url = normalizeLinkUrl(url);
   const urlErr = linkUrlError(url);
   if (urlErr) throw new Error(urlErr);
-  let machine = o.machine ?? code?.machine ?? prev?.machine;
-  if (!o.machine && !code?.machine && p.interactive) machine = (await p.text('Machine name for reports', machine ?? '')) || machine;
+  let machine = o.machine ?? prev?.machine;
+  if (!o.machine && p.interactive) machine = (await p.text('Machine name for reports', machine ?? '')) || machine;
 
-  const currentLinkKey = readEridaniToken(dir);
-  let linkKey = (await val(o.linkKey)) ?? code?.link_key;
-  if (!linkKey && p.interactive) linkKey = (await p.secret(currentLinkKey ? 'Link key (eri_bot_…; Enter keeps the current one)' : 'Link key (eri_bot_…)')) || undefined;
-  linkKey ??= currentLinkKey ?? undefined;
-  if (!linkKey) throw new Error('no link key: pass --link-key (or - to read it from stdin) or --code; mint one in Eridani, Settings → Connections');
-  if (!ERIDANI_KEY_RE.test(linkKey)) throw new Error('that is not an Eridani link key (it starts with eri_bot_)');
+  const linkKey = readEridaniToken(dir);
+  if (!linkKey) throw new Error('no Eridani link key found; run `remotea login` first');
 
   const keyFile = globalKeyFile(dir);
   const currentMcpRaw = readText(keyFile)?.trim() ?? null;
   const currentMcp = currentMcpRaw && ERIDANI_KEY_RE.test(currentMcpRaw) ? currentMcpRaw : null;
-  let mcpKey = (await val(o.mcpKey)) ?? code?.mcp_key;
+  let mcpKey = await val(o.mcpKey);
   if (!mcpKey && p.interactive) {
     mcpKey = (await p.secret(currentMcp ? 'MCP bot key for coding agents (Enter keeps the current one)' : 'MCP bot key for coding agents (a second eri_bot_ key; Enter to skip)')) || undefined;
   }
@@ -961,11 +907,7 @@ export async function runSetup(o: SetupOptions, d: SetupDeps): Promise<SetupRepo
     say(`   Eridani caps: ${eridaniCaps.join(', ') || '-'}`);
   } else skipped.push('link probe (--no-probe): the key was not checked against Eridani');
 
-  if (linkKey === currentLinkKey) unchanged.push(`link key (${path.join(dir, ERIDANI_TOKEN_FILE)})`);
-  else {
-    if (!o.dryRun) writeEridaniToken(dir, linkKey);
-    changed.push(would(`link key written to ${path.join(dir, ERIDANI_TOKEN_FILE)} (0600)`));
-  }
+  unchanged.push(`link key (${path.join(dir, ERIDANI_TOKEN_FILE)})`);
   const nextCfg: EridaniConfig = { enabled: true, url, machine: machine || undefined, collector: prev?.collector ?? 'parity' };
   if (prev && prev.enabled && prev.url === url && (prev.machine ?? undefined) === (nextCfg.machine ?? undefined)) unchanged.push(`link settings (enabled, ${url})`);
   else {

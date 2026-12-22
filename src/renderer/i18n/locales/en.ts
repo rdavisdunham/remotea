@@ -93,7 +93,7 @@ export const en = {
   "remote.host.endConfirm": "End this host terminal session on every device? This requests process termination, including any running agent. It does not verify or accept an Eridani task.",
   "remote.host.inbox": "Inbox",
   "remote.host.notApplied": "Not applied on this host:",
-  "remote.host.setup": "Server setup (in WSL on the host): run remote-server/scripts/install.sh, then copy its URL and the output of remotea token here. This desktop token differs from Eridani link/MCP credentials and phone pairing.",
+  "remote.host.setup": "Sign in with Eridani (above) after running remotea login on the server. Manual URL and token setup is under Advanced for loopback callers or Tailscale-free networks.",
   "remote.host.shellSpec": "In launch profiles and workspace files, this host is",
 
   "remote.close.summary.hostGroup": "Host {host}, workspace \"{group}\"",
