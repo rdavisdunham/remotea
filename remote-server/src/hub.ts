@@ -6,13 +6,20 @@
  * included. Clients apply these idempotently, so the echo is harmless and the
  * originator never needs a separate "your change landed" path.
  */
+import { isTerminalInteraction } from '../../src/shared/remote-query-swallow';
 import os from 'os';
+import { randomUUID } from 'node:crypto';
+import { GlassfaceTurns } from './glassface-turns';
+import { fitReader, GlassfaceReader } from './glassface-reader';
+import { codexPane, supportsQueue, type HostCodexResume } from './codex-pane-message';
+import { GlassfaceInput, firstCodexProcess, foregroundAgent, promptIdentity, type GlassfaceTarget } from './glassface-input';
 import {
   PROTO,
   agentResumeCommand,
   type AgentHandle,
   type ClientMsg,
   type DiagEvent,
+  type DeviceId,
   type GroupId,
   type HookAgentStatus,
   type ServerFeature,
@@ -29,7 +36,7 @@ import type { PtyLike, SpawnFn, SpawnRequest } from './pty-spawn';
 import { DEFAULT_THEME, type ThemeColors } from './queries';
 import { probeSession, resolveCodexResumeThread, type ProbeResult } from './agent-probe';
 import type { FsRequest } from './remote-fs';
-import { childrenIndex } from './proc';
+import { childrenIndex, paneForegroundPid } from './proc';
 import { AgentStateTracker } from './agent-state';
 import { TurnCapture, type PromptFields, type TurnFields } from './turn-capture';
 import type { Tea } from './tea';
@@ -81,6 +88,13 @@ export const resumeCommand: (agent: AgentHandle) => string | null = agentResumeC
 const ACTIVITY_PERSIST_MS = 30_000;
 
 export interface HubDeps {
+  /** Enabled only on a host explicitly configured for the paired gateway. */
+  glassfaceDeviceId?: string;
+  glassfaceGroupId?: string;
+  /** Explicit opt-in for a private primary host; unchanged on dedicated hosts. */
+  glassfaceSharedGroups?: boolean;
+  glassfaceForeground?: typeof foregroundAgent;
+  glassfaceFirstCodexProcess?: typeof firstCodexProcess;
   registry: Registry;
   spawn: SpawnFn;
   bootId: string;
@@ -151,12 +165,25 @@ export class Hub {
   readonly sessions = new Map<string, TermSession>();
   /** Exited sessions being respawned in place right now (reopenExited). */
   private readonly reopening = new Set<string>();
+  private readonly hostCodexResumes = new WeakMap<TermSession, HostCodexResume>();
+  private readonly glassface = new GlassfaceInput();
+  private readonly newGlassLaunch = new WeakMap<TermSession, { token: string; startupCommand?: string }>();
+  private firstPrompt(rec: SessionRecord, session = this.sessions.get(rec.id)): string | undefined {
+    const launch = session && this.newGlassLaunch.get(session);
+    const maxRev = launch?.startupCommand ? 1 : 0;
+    return launch && session?.pid && !session.rawInputSeen && session.inputRevision <= maxRev && this.glassMayTarget(rec) &&
+      (this.deps.glassfaceFirstCodexProcess ?? firstCodexProcess)(session.pid, rec, launch.startupCommand) ? launch.token : undefined;
+  }
+  private readonly glassTurns = new GlassfaceTurns();
+  private readonly glassReader = new GlassfaceReader();
   private theme: ThemeColors = DEFAULT_THEME;
   private shuttingDown = false;
   private readonly cfg: HubConfig;
   private readonly now: () => number;
   private readonly log: (msg: string) => void;
   readonly agentState: AgentStateTracker;
+  private lastInteractedSurface: string | null = null;
+  private lastVisitBroadcastAt = 0;
   readonly chatAttention: ChatAttentionService;
   readonly turns: TurnCapture;
   private sink: HubEventSink | null;
@@ -209,6 +236,11 @@ export class Hub {
       session: (id) => this.registry.session(id),
       update: (id, patch) => void this.registry.updateSession(id, patch),
       emit: (t) => {
+        const rec = this.registry.session(t.surf);
+        const session = this.sessions.get(t.surf);
+        if (session && rec && this.glassReaderScope() && this.glassMayTarget(rec)) {
+          this.glassTurns.capture(t, rec, session.inputRevision);
+        }
         try { this.tea?.capture(t); } catch { this.log('Dani could not checkpoint captured context.'); }
         this.sink?.turn(t);
         this.eridani.turn?.(t);
@@ -302,6 +334,56 @@ export class Hub {
     }
     const device = conn.device.id;
     switch (msg.t) {
+      case 'glassfaceRead':
+        return void this.readForGlass(conn, msg);
+      case 'glassfaceClose': {
+        const rec = this.registry.session(msg.id);
+        if (!this.shuttingDown && this.conns.get(conn.id) === conn && this.isGlassGateway(conn) && rec && this.glassMayTarget(rec) &&
+            msg.bootId === this.deps.bootId && rec.groupId === msg.groupId && rec.incarnation === msg.incarnation) {
+          return this.close(conn, msg.rid, msg.id);
+        }
+        conn.sendJson({ t: 'ack', rid: msg.rid, ok: false, error: 'terminal changed or unavailable' });
+        return;
+      }
+      case 'glassfaceDaniRead': {
+        const rec = this.registry.session(msg.id);
+        const value = rec && this.daniTurn(conn, rec);
+        const turn = value?.summary.id === msg.turn
+          ? { ...value.summary, task: value.task, reply: value.reply, question: value.question } : null;
+        conn.sendJson({ t: 'glassfaceDaniReadResult', rid: msg.rid, id: msg.id, turn });
+        return;
+      }
+      case 'agentMessageTarget': {
+        const candidate = this.messageTarget(conn, msg.id);
+        const rec = candidate?.record;
+        const provider = rec?.agent?.provider;
+        const target = candidate && rec?.agent && (provider === 'codex' || provider === 'claude') &&
+          this.canMessageBoundAgent(candidate) ? {bootId: this.deps.bootId, incarnation: rec.incarnation!,
+            provider, conversation: rec.agent.sessionId, expectedPrompt: promptIdentity(rec, candidate.session.inputRevision)} : null;
+        conn.sendJson({t: 'agentMessageTargetResult', rid: msg.rid, id: msg.id, target});
+        return;
+      }
+      case 'agentMessage': {
+        const authorized = () => !this.shuttingDown && this.conns.get(conn.id) === conn &&
+          (this.isGlassGateway(conn) || (!this.wantsGlassRole(conn) && !!this.sessions.get(msg.id)?.hasSubscriber(conn.id)));
+        const result = authorized()
+          ? this.glassface.send(msg, this.deps.bootId, authorized, () => this.messageTarget(conn, msg.id),
+              this.deps.glassfaceForeground ?? foregroundAgent, data => {
+                this.noteSelection(msg.id, device);
+                this.agentState.humanInput(msg.id, data);
+              },
+              (rec, revision, id) => {
+                const value = this.daniTurn(conn, rec, revision);
+                return value?.summary.id === id && value.summary.kind === 'question';
+              }, device)
+          : Promise.resolve('refused' as const);
+        void result.then(status => {
+          if (this.conns.get(conn.id) === conn) conn.sendJson({ t: 'agentMessageReceipt', rid: msg.rid,
+            id: msg.id, operationId: msg.operationId, status,
+            ...(status === 'queued' ? {providerMessageId: this.glassface.providerReceipt(msg.operationId)} : {}) });
+        });
+        return;
+      }
       case 'tea':
         if (!this.tea) { conn.sendJson({ t: 'teaResult', rid: msg.rid, result: { ok: false, error: 'Dani is unavailable on this host.' } }); return; }
         void this.tea.request(msg.command, device).then(result => conn.sendJson({ t: 'teaResult', rid: msg.rid, result }));
@@ -312,6 +394,11 @@ export class Hub {
         return;
       case 'close': return this.close(conn, msg.rid, msg.id);
       case 'takeover': return void this.takeover(conn, msg);
+      case 'sessionSelected': {
+        const ok = this.noteSelection(msg.id, device);
+        conn.sendJson({ t: 'ack', rid: msg.rid, ok, ...(ok ? {} : { error: 'unavailable' }) });
+        return;
+      }
       case 'chatAttention': {
         const result = this.chatAttention.apply(msg.id, device, msg);
         conn.sendJson({ t: 'ack', rid: msg.rid, ...result });
@@ -349,8 +436,123 @@ export class Hub {
     }
   }
 
-  private features(): ServerFeature[] {
-    const f: ServerFeature[] = ['rpc', 'chatAttention'];
+  private wantsGlassRole(conn: HubConn): boolean {
+    return conn.features?.has('glassfaceGateway') === true || conn.features?.has('glassfaceReader') === true;
+  }
+
+  private isGlassGateway(conn: HubConn): boolean {
+    return !!this.deps.glassfaceDeviceId && conn.device?.id === this.deps.glassfaceDeviceId &&
+      (!this.deps.glassfaceSharedGroups || conn.features?.has('glassfaceGateway') === true);
+  }
+
+  private isGlassReader(conn: HubConn): boolean {
+    return !!this.deps.glassfaceDeviceId && conn.device?.id === this.deps.glassfaceDeviceId &&
+      conn.features?.has('glassfaceReader') === true && this.glassReaderScope();
+  }
+
+  private glassReaderScope(): boolean {
+    return !!this.deps.glassfaceGroupId || this.deps.glassfaceSharedGroups === true;
+  }
+
+  private glassMayTarget(rec: SessionRecord): boolean {
+    const device = this.deps.glassfaceDeviceId;
+    return !!device && !rec.eridani && !rec.hiddenBy.includes(device) && rec.state === 'live' &&
+      rec.bootId === this.deps.bootId && (this.deps.glassfaceSharedGroups === true ||
+        !this.deps.glassfaceGroupId || rec.groupId === this.deps.glassfaceGroupId);
+  }
+
+  private glassInputState(rec: SessionRecord): Pick<SessionRecord,'glassfaceWritable'|'glassfaceFirstPrompt'> {
+    const s = this.sessions.get(rec.id);
+    const first = s && !s.rawInputSeen && this.firstPrompt(rec, s);
+    if (first) return { glassfaceWritable: true, glassfaceFirstPrompt: first };
+    return { glassfaceWritable: this.glassWritable(rec) };
+  }
+
+  private boundTarget(rec: SessionRecord): GlassfaceTarget | null {
+    const session = this.sessions.get(rec.id);
+    if (!session?.pid || session.state !== 'live') return null;
+    const pane = rec.agent?.provider === 'codex' && codexPane(session.pid, rec.agent.sessionId,
+      session.rawInputSeen ? undefined : this.hostCodexResumes.get(session));
+    const launch = this.newGlassLaunch.get(session);
+    return {record: rec, session, firstPrompt: this.firstPrompt(rec, session),
+      ...(launch?.startupCommand ? {firstPromptStartup: true} : {}),
+      ...(pane && supportsQueue(pane) ? {nativeQueue: pane} : {})};
+  }
+
+  private messageTarget(conn: HubConn, id: string): GlassfaceTarget | null {
+    const rec = this.registry.session(id);
+    if (!conn.device || !rec || rec.state !== 'live' || rec.bootId !== this.deps.bootId || rec.eridani ||
+        rec.hiddenBy.includes(conn.device.id)) return null;
+    if (this.isGlassGateway(conn)) {
+      if (!this.glassMayTarget(rec)) return null;
+    } else if (this.wantsGlassRole(conn) || !this.sessions.get(id)?.hasSubscriber(conn.id)) return null;
+    return this.boundTarget(rec);
+  }
+
+  private canMessageBoundAgent(target: GlassfaceTarget): boolean {
+    const {record: rec, session} = target;
+    return !!session.pid && (!rec.agentState || (rec.agentState.state === 'idle' && !rec.agentState.trouble)) &&
+      !!rec.agent && (rec.agent.provider === 'claude' || rec.agent.provider === 'codex') &&
+      (!!target.nativeQueue || (this.deps.glassfaceForeground ?? foregroundAgent)(session.pid, rec.agent.provider, rec.agent.sessionId));
+  }
+
+  private glassWritable(rec: SessionRecord): boolean {
+    if (!this.glassMayTarget(rec)) return false;
+    const target = this.boundTarget(rec);
+    return !!target && this.canMessageBoundAgent(target);
+  }
+
+  private readerBinding(session: TermSession, rec: SessionRecord): {pid: number; file?: string} | null {
+    const pid = session.pid;
+    if (!pid) return null;
+    const agent = rec.agent;
+    if (!agent) return null;
+    if ((this.deps.glassfaceForeground ?? foregroundAgent)(pid, agent.provider, agent.sessionId)) return {pid};
+    // Reading a strongly identified foreground child cannot write to its shell.
+    const child = paneForegroundPid(pid);
+    if (child && foregroundAgent(child, agent.provider, agent.sessionId)) return {pid: child};
+    if (agent.provider !== 'codex' || session.rawInputSeen) return null;
+    const restored = this.hostCodexResumes.get(session);
+    const pane = restored && codexPane(pid, agent.sessionId, restored);
+    return pane?.resumeFile ? {pid: pane.pid, file: pane.resumeFile} : null;
+  }
+
+  private daniTurn(conn: HubConn, rec: SessionRecord, revision?: number) {
+    const session = this.sessions.get(rec.id);
+    if (!this.isGlassReader(conn) || this.shuttingDown ||
+        this.conns.get(conn.id) !== conn || !this.glassMayTarget(rec) || !session?.pid || session.state !== 'live' ||
+        rec.bootId !== this.deps.bootId || !rec.agent) return;
+    const turn = this.glassTurns.current(rec, revision ?? session.inputRevision);
+    if (turn && this.readerBinding(session, rec)) return turn;
+  }
+
+  private async readForGlass(conn: HubConn, msg: Extract<ClientMsg, { t: 'glassfaceRead' }>): Promise<void> {
+    const session = this.sessions.get(msg.id);
+    const matching = () => {
+      const rec = this.registry.session(msg.id);
+      if (!this.isGlassReader(conn) ||
+        this.shuttingDown || this.conns.get(conn.id) !== conn || this.deps.bootId !== msg.bootId ||
+        !session?.pid || session.state !== 'live' || this.sessions.get(msg.id) !== session ||
+        !rec || rec.state !== 'live' || rec.bootId !== msg.bootId || !this.glassMayTarget(rec) ||
+        rec.incarnation !== msg.incarnation ||
+        !rec.agent || rec.agent.sessionId !== msg.conversation) return null;
+      const owner = this.readerBinding(session, rec);
+      return owner ? {rec, ...owner} : null;
+    };
+    const bound = matching();
+    const group = bound?.rec.groupId;
+    const reader = bound ? await this.glassReader.read(bound.pid, bound.rec, bound.file) : null;
+    const after = reader && matching();
+    conn.sendJson({ t: 'glassfaceReadResult', rid: msg.rid, id: msg.id, reader: reader && bound && after?.pid === bound.pid && after.file === bound.file && after.rec.groupId === group ? fitReader(reader, msg.maxBytes) : null });
+  }
+
+  private features(conn: HubConn): ServerFeature[] {
+    const f: ServerFeature[] = ['rpc', 'chatAttention', 'sessionRecency', 'agentMessage'];
+    if (this.isGlassGateway(conn)) {
+      f.push('glassfaceClose');
+      if (this.deps.glassfaceSharedGroups) f.push('glassfaceSharedGroups');
+    }
+    if (this.isGlassReader(conn)) f.push('glassfaceReader', 'glassfaceDani');
     if (this.deps.diag) f.push('diag');
     if (this.deps.hooks) f.push('hooks');
     if (this.deps.fs) f.push('fs');
@@ -479,8 +681,11 @@ export class Hub {
       hostname: this.deps.hostname ?? os.hostname(),
       you: msg.device.id,
       groups: this.registry.groups(),
-      sessions: this.registry.sessions(),
-      features: this.features(),
+      sessions: this.isGlassGateway(conn)
+        ? this.registry.sessions().filter(r => !r.hiddenBy.includes(msg.device.id)).map(r => ({ ...r, glassfaceInputRevision: this.sessions.get(r.id)?.inputRevision ?? 0,
+          ...this.glassInputState(r), glassfaceDaniTurn: this.daniTurn(conn, r)?.summary }))
+        : this.registry.sessions(),
+      features: this.features(conn),
       hooks: this.hookStatus(),
     });
     if (this.tea) conn.sendJson({ t: 'teaChanged', state: this.tea.state() });
@@ -501,7 +706,7 @@ export class Hub {
       conn.sendJson({ t: 'openError', rid: msg.rid, id: msg.id, code: 'hidden', message: 'hidden on this device' });
       return;
     }
-    const attach = { rid: msg.rid, cols: msg.cols, rows: msg.rows, sinceSeq: msg.sinceSeq, bootId: msg.bootId };
+    const attach = { rid: msg.rid, cols: msg.cols, rows: msg.rows, sinceSeq: msg.sinceSeq, bootId: msg.bootId, claimSize: msg.claimSize };
 
     const live = this.sessions.get(msg.id);
     if (live) {
@@ -555,6 +760,7 @@ export class Hub {
       hiddenBy: rec?.hiddenBy ?? [],
       // A respawn is a new process on the same surface: a new incarnation, the same turn numbering.
       incarnation: (rec?.incarnation ?? 0) + 1,
+      lastInteractedAt: rec?.lastInteractedAt,
       chatAttention: rec?.chatAttention,
       chatReminder: rec?.chatReminder,
       turnSeq: rec?.turnSeq,
@@ -589,6 +795,11 @@ export class Hub {
       return;
     }
     const resume = custom !== undefined ? custom : wasLost && this.cfg.resumeAgents && rec?.agent ? resumeCommand(rec.agent) : null;
+    // A surface can start a fresh process. Only the resumed conversation owns its saved insight.
+    if (resume !== null && rec?.agent && rec.tea?.source === `${rec.agent.provider}:${rec.agent.sessionId}`) {
+      record.tea = rec.tea;
+      record.teaSourceVersion = rec.teaSourceVersion;
+    }
     const spawnCmd = custom !== undefined ? custom ?? undefined : resume && record.cmd ? resume : record.cmd;
     // A direct resume command already starts the agent. Never type the
     // client's stale startup commands into that restored conversation.
@@ -599,6 +810,16 @@ export class Hub {
     } catch (err) {
       conn.sendJson({ t: 'openError', rid: msg.rid, id: msg.id, code: 'spawn-failed', message: err instanceof Error ? err.message : String(err) });
       return;
+    }
+    if (wasLost && resume && !record.eridani && record.agent?.provider === 'codex' && custom === undefined &&
+        resume === resumeCommand(record.agent)) {
+      this.hostCodexResumes.set(session, {thread: record.agent.sessionId});
+    }
+    const startupLaunch = !record.cmd && spec.startupCommands?.length === 1 ? spec.startupCommands[0] : undefined;
+    if (!wasLost && this.isGlassGateway(conn) && conn.features?.has('glassfaceGateway') === true && !spec.env &&
+        ((record.cmd && !spec.startupCommands?.length) || !!startupLaunch) &&
+        record.createdBy === this.deps.glassfaceDeviceId) {
+      this.newGlassLaunch.set(session, { token: 'new-codex-' + randomUUID(), startupCommand: startupLaunch });
     }
     this.registry.addSession(record);
     this.broadcast({ t: wasLost ? 'sessionUpdated' : 'sessionAdded', session: record });
@@ -672,7 +893,7 @@ export class Hub {
     const fresh = this.sessions.get(id);
     if (res.ok && fresh && fresh !== dead) {
       dead?.dispose();
-      for (const v of viewers) fresh.attach(v.conn, { cols: v.cols, rows: v.rows, created: false, wasLost: true });
+      for (const v of viewers) fresh.attach(v.conn, { cols: v.cols, rows: v.rows, created: false, wasLost: true, claimSize: v.claimSize });
       return { ok: true };
     }
     if (fresh && fresh !== dead) {
@@ -855,10 +1076,26 @@ export class Hub {
     conn.sendJson({ t: 'probed', rid: msg.rid, status, last, groupStatus });
   }
 
+  /** Keep the latest human visit on the session record. Emit when the relative
+   * order changes, and occasionally during sustained typing on the same pane. */
+  private noteSelection(id: string, device: DeviceId): boolean {
+    const rec = this.registry.session(id);
+    if (!rec || rec.state !== 'live' || rec.hiddenBy.includes(device)) return false;
+    const now = this.now();
+    this.registry.updateSession(id, { lastInteractedAt: now });
+    if (this.lastInteractedSurface !== id || now - this.lastVisitBroadcastAt >= 1000) {
+      this.broadcast({ t: 'sessionUpdated', session: rec });
+      this.lastInteractedSurface = id;
+      this.lastVisitBroadcastAt = now;
+    }
+    return true;
+  }
+
   handleInput(conn: HubConn, id: string, data: string): void {
     if (!conn.device || this.managedControl(id)) return;
     const s = this.sessions.get(id);
     if (s && s.hasSubscriber(conn.id)) {
+      if (isTerminalInteraction(data)) this.noteSelection(id, conn.device.id);
       s.input(conn.id, data);
       this.agentState.humanInput(id, data);
     }
@@ -891,7 +1128,12 @@ export class Hub {
         this.registry.updateSession(s.id, { lastActivityAt: s.lastActivityAt });
       }
       const cwdChanged = !!res.cwd && res.cwd !== rec.lastCwd;
-      const agentChanged = !!res.agent && res.agent.sessionId !== rec.agent?.sessionId;
+      let agentChanged = !!res.agent && res.agent.sessionId !== rec.agent?.sessionId;
+      // The generic probe can guess by cwd/time when a restored TUI has no open
+      // rollout. Its verified running resume takes precedence over that guess.
+      const restored = this.hostCodexResumes.get(s);
+      if (agentChanged && restored && !s.rawInputSeen && rec.agent?.sessionId === restored.thread &&
+          codexPane(pid, restored.thread, restored)) agentChanged = false;
       if (!cwdChanged && !agentChanged) continue;
       this.registry.updateSession(s.id, {
         lastCwd: res.cwd ?? rec.lastCwd,
