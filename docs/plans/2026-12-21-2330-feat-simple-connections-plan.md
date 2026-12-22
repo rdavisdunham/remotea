@@ -2,7 +2,7 @@
 title: Simple Connections Plan (app → server → Eridani)
 type: feat
 date: 2026-12-21
-status: approved direction (2026-12-22); reviewed and updated with implementation details
+status: implemented (2026-12-22)
 repos: rdavisdunham/remotea, rdavisdunham/jarvis
 execution: code
 ---

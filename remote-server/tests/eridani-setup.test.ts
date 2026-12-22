@@ -16,12 +16,10 @@ import { parseUpFrame } from '../../src/shared/eridani-link-protocol';
 import { loadEridaniConfig, readEridaniToken } from '../src/config';
 import { eridaniCommand, probeLink } from '../src/eridani-cli';
 import {
-  encodeSetupCode,
   findCodexEntry,
   fmtReadiness,
   normalizeLinkUrl,
   parseSetupArgs,
-  parseSetupCode,
   redact,
   runSetup,
   stripJsonc,
@@ -129,7 +127,21 @@ function world(harnesses: Array<'claude' | 'codex' | 'opencode'> = ['claude', 'c
   return w;
 }
 
-const flags = (w: World, extra: string[] = []) => parseSetupArgs(['--url', LINK_URL, '--link-key', LINK_KEY, '--mcp-key', MCP_KEY, '--add-repo', w.repo, '--yes', ...extra]);
+const seedLogin = (w: World, url = LINK_URL) => {
+  fs.mkdirSync(w.dir, { recursive: true });
+  const cfgFile = path.join(w.dir, 'eridani.json');
+  if (!fs.existsSync(cfgFile)) {
+    fs.writeFileSync(cfgFile, JSON.stringify({ enabled: true, url, collector: 'parity' }));
+  }
+  const tokFile = path.join(w.dir, 'eridani-token');
+  if (!fs.existsSync(tokFile)) {
+    fs.writeFileSync(tokFile, LINK_KEY + '\n', { mode: 0o600 });
+  }
+};
+const flags = (w: World, extra: string[] = []) => {
+  seedLogin(w);
+  return parseSetupArgs(['--url', LINK_URL, '--mcp-key', MCP_KEY, '--add-repo', w.repo, '--yes', ...extra]);
+};
 
 function snapshot(root: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -206,17 +218,15 @@ describe('remotea eridani setup', () => {
 
   it('refuses the link key as the MCP key, before writing anything', async () => {
     const w = world();
-    await expect(runSetup(parseSetupArgs(['--url', LINK_URL, '--link-key', LINK_KEY, '--mcp-key', LINK_KEY, '--yes']), w.deps())).rejects.toThrow(/MCP key is the link key/);
-    expect(fs.existsSync(w.dir)).toBe(false);
+    seedLogin(w);
+    await expect(runSetup(parseSetupArgs(['--url', LINK_URL, '--mcp-key', LINK_KEY, '--yes']), w.deps())).rejects.toThrow(/MCP key is the link key/);
     expect(w.probes).toBe(0);
 
-    // An MCP key file that already holds the (new) link key is refused too.
-    fs.mkdirSync(w.dir, { recursive: true });
+    // An MCP key file that already holds the link key is refused too.
     fs.writeFileSync(path.join(w.dir, 'eridani-mcp-token'), `${LINK_KEY}\n`, { mode: 0o600 });
-    await expect(runSetup(parseSetupArgs(['--url', LINK_URL, '--link-key', LINK_KEY, '--yes']), w.deps())).rejects.toThrow(/holds the link key/);
-    expect(fs.existsSync(path.join(w.dir, 'eridani-token'))).toBe(false);
+    await expect(runSetup(parseSetupArgs(['--url', LINK_URL, '--yes']), w.deps())).rejects.toThrow(/holds the link key/);
 
-    await expect(runSetup(parseSetupArgs(['--url', LINK_URL, '--link-key', LINK_KEY, '--mcp-key', 'sk-not-eridani', '--yes']), w.deps())).rejects.toThrow(/not an Eridani bot key/);
+    await expect(runSetup(parseSetupArgs(['--url', LINK_URL, '--mcp-key', 'sk-not-eridani', '--yes']), w.deps())).rejects.toThrow(/not an Eridani bot key/);
   });
 
   it('writes user-level entries only for installed harnesses, and only when asked', async () => {
@@ -311,28 +321,25 @@ describe('remotea eridani setup', () => {
     expect(again.hooks.current).toBe(true);
   });
 
-  it('takes the keys from a setup code or stdin, never from output', async () => {
-    const w = world([]);
-    const code = encodeSetupCode({ url: 'https://eridani.example', link_key: LINK_KEY, mcp_key: MCP_KEY, machine: 'DavisPC' });
-    expect(parseSetupCode(`remotea eridani setup --code ${code}`)).toEqual({ url: 'https://eridani.example', link_key: LINK_KEY, mcp_key: MCP_KEY, machine: 'DavisPC' });
-    await runSetup(parseSetupArgs(['--code', '-', '--yes']), w.deps({ stdinLines: async () => [code] }));
-    expect(loadEridaniConfig(w.dir)).toMatchObject({ url: LINK_URL, machine: 'DavisPC', enabled: true });
-    expect(fs.readFileSync(path.join(w.dir, 'eridani-mcp-token'), 'utf8').trim()).toBe(MCP_KEY);
+  it('refuses to run before remotea login and takes mcp-key from stdin without echoing it', async () => {
+    const fresh = world([]);
+    await expect(runSetup(parseSetupArgs(['--yes']), fresh.deps())).rejects.toThrow(/remotea login/);
 
     const v = world([]);
-    await runSetup(parseSetupArgs(['--url', LINK_URL, '--link-key', '-', '--mcp-key', '-', '--yes', '--json']), v.deps({ stdinLines: async () => [LINK_KEY, MCP_KEY] }));
+    seedLogin(v);
+    await runSetup(parseSetupArgs(['--mcp-key', '-', '--yes', '--json']), v.deps({ stdinLines: async () => [MCP_KEY] }));
     expect(readEridaniToken(v.dir)).toBe(LINK_KEY);
+    expect(fs.readFileSync(path.join(v.dir, 'eridani-mcp-token'), 'utf8').trim()).toBe(MCP_KEY);
     const report = JSON.parse(v.out.text());
     expect(report.changed.length).toBeGreaterThan(0);
     expect(v.out.text()).not.toContain(LINK_KEY);
     expect(v.out.text()).not.toContain(MCP_KEY);
-
-    expect(() => parseSetupCode('eridani-setup:1:!!!')).toThrow(/damaged|not an Eridani setup code/);
   });
 
-  it('interactive: asks for the setup code, offers each candidate repository, confirms each write', async () => {
+  it('interactive: offers each candidate repository and confirms each write once logged in', async () => {
     const w = world(['codex']);
-    const code = encodeSetupCode({ url: 'https://eridani.example', link_key: LINK_KEY, mcp_key: MCP_KEY });
+    seedLogin(w);
+    fs.writeFileSync(path.join(w.dir, 'eridani-mcp-token'), MCP_KEY + '\n', { mode: 0o600 });
     const asked: string[] = [];
     const answers: Record<string, string> = { id: 'myproj', 'verify command (Enter for none)': 'npm run check', 'verify command (Enter keeps it, - for none)': 'npm run check' };
     const prompt = {
@@ -341,30 +348,27 @@ describe('remotea eridani setup', () => {
         asked.push(q);
         return answers[q.trim()] ?? d ?? '';
       },
-      secret: async (q: string) => {
-        asked.push(q);
-        return /Setup code/.test(q) ? code : '';
-      },
+      secret: async () => '',
       confirm: async (q: string) => {
         asked.push(q);
         return true;
       },
     };
     const r = await runSetup(parseSetupArgs(['--scan', path.join(w.root, 'work')]), w.deps({ prompt }));
-    expect(asked[0]).toMatch(/Setup code from Eridani/);
     expect(asked.some((q) => /Add .*proj as an execution target/.test(q))).toBe(true);
     expect(asked.some((q) => /Write it to .*config\.toml/.test(q))).toBe(true);
     expect(loadTargets(w.dir)).toEqual([expect.objectContaining({ id: 'myproj', repo: w.repo, verify: [{ id: 'test', argv: ['npm', 'run', 'check'], timeout: 7200 }] })]);
     expect(fs.readFileSync(path.join(w.home, '.codex', 'config.toml'), 'utf8')).toContain('[mcp_servers.eridani]');
-    expect(r.changed.length).toBeGreaterThan(3);
+    expect(r.changed.length).toBeGreaterThanOrEqual(2);
     if (process.env.SHOW_SETUP_OUTPUT) fs.writeFileSync(process.env.SHOW_SETUP_OUTPUT, w.out.text());
   });
 
   it('interactive: Enter keeps a detected verify command, "-" leaves the target without one', async () => {
     for (const [answer, expected] of [['', 'kept'], ['-', 'none']] as const) {
       const w = world(['codex']);
+      seedLogin(w);
+      fs.writeFileSync(path.join(w.dir, 'eridani-mcp-token'), MCP_KEY + '\n', { mode: 0o600 });
       fs.writeFileSync(path.join(w.repo, 'package.json'), JSON.stringify({ scripts: { test: 'vitest run' } }));
-      const code = encodeSetupCode({ url: 'https://eridani.example', link_key: LINK_KEY, mcp_key: MCP_KEY });
       const labels: string[] = [];
       const prompt = {
         interactive: true,
@@ -372,7 +376,7 @@ describe('remotea eridani setup', () => {
           if (/verify command/.test(q)) { labels.push(q.trim()); return answer || (d ?? ''); }
           return d ?? '';
         },
-        secret: async (q: string) => (/Setup code/.test(q) ? code : ''),
+        secret: async () => '',
         confirm: async () => true,
       };
       await runSetup(parseSetupArgs(['--scan', path.join(w.root, 'work')]), w.deps({ prompt }));
@@ -386,10 +390,11 @@ describe('remotea eridani setup', () => {
 
   it('dry run: shows what would change and writes nothing', async () => {
     const w = world(['claude']);
+    seedLogin(w);
     const before = snapshot(w.root);
     const r = await runSetup(flags(w, ['--user-mcp', '--dry-run']), w.deps());
     expect(r.changed.every((c) => c.startsWith('(dry run) would change:'))).toBe(true);
-    expect(r.changed.length).toBeGreaterThan(3);
+    expect(r.changed.length).toBeGreaterThanOrEqual(3);
     expect(snapshot(w.root)).toEqual(before);
     expect(r.readiness[0]).toMatchObject({ id: 'proj', mcp: { configured: true } });
   });
@@ -415,7 +420,8 @@ describe('remotea eridani setup', () => {
     }));
     const url = `ws://127.0.0.1:${(wss.address() as { port: number }).port}/api/v1/external/agents/link`;
     const w = world([]);
-    const r = await runSetup(parseSetupArgs(['--url', url, '--link-key', LINK_KEY, '--yes']), w.deps({ probeLink: (u, k, h) => probeLink(u, k, h) }));
+    seedLogin(w, url);
+    const r = await runSetup(parseSetupArgs(['--url', url, '--yes']), w.deps({ probeLink: (u, k, h) => probeLink(u, k, h) }));
     expect(r.link).toMatchObject({ hostId: 'host-real', eridaniCaps: ['spawn', 'prompt'] });
     expect(w.out.text()).toMatch(/Eridani accepted the key: host host-real/);
     expect(w.out.text()).toMatch(/Eridani caps: spawn, prompt/);
@@ -484,7 +490,7 @@ describe('setup helpers', () => {
   it('refuses contradicting or unknown flags', () => {
     expect(() => parseSetupArgs(['--user-mcp', '--no-user-mcp'])).toThrow(/contradict/);
     expect(() => parseSetupArgs(['--frobnicate'])).toThrow(/unknown setup option/);
-    expect(() => parseSetupArgs(['--link-key'])).toThrow(/needs a value/);
-    expect(parseSetupArgs(['--link-key', '-']).linkKey).toBe('-');
+    expect(() => parseSetupArgs(['--mcp-key'])).toThrow(/needs a value/);
+    expect(parseSetupArgs(['--mcp-key', '-']).mcpKey).toBe('-');
   });
 });
