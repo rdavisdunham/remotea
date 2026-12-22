@@ -116,6 +116,7 @@ const remoteHosts = new RemoteHosts({
       if (!win.isDestroyed()) win.webContents.send(channel, ...args);
     }
   },
+  openExternal: (url) => shell.openExternal(url),
   log: (msg) => console.log(`[remote-hosts] ${msg}`),
 });
 // Same method names as PtyManager, so every existing call site routes local
@@ -859,6 +860,27 @@ export function registerIpcHandlers(windowManager: WindowManager, cdpProxyInstan
   });
   ipcMain.handle(IPC_CHANNELS.RHOST_OUTBOX_FORGET, (_event, hostId: unknown, iid: unknown) =>
     typeof hostId === 'string' && typeof iid === 'string' ? remoteHosts.forgetIntent(hostId, iid) : false);
+  ipcMain.handle(IPC_CHANNELS.RHOST_ERIDANI_GET, () => remoteHosts.eridaniGetState());
+  ipcMain.handle(IPC_CHANNELS.RHOST_ERIDANI_SIGN_IN, async (_event, origin: unknown) => {
+    try {
+      const state = await remoteHosts.eridaniStartSignIn(typeof origin === 'string' && origin.trim() ? origin.trim() : undefined);
+      return { ok: true, state };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+  ipcMain.on(IPC_CHANNELS.RHOST_ERIDANI_CANCEL, () => remoteHosts.eridaniCancelSignIn());
+  ipcMain.on(IPC_CHANNELS.RHOST_ERIDANI_SIGN_OUT, () => remoteHosts.eridaniSignOut());
+  ipcMain.handle(IPC_CHANNELS.RHOST_ERIDANI_REFRESH, () => remoteHosts.eridaniRefresh());
+  ipcMain.handle(IPC_CHANNELS.RHOST_WANTED_LIST, () => remoteHosts.wantedDevices());
+  ipcMain.handle(IPC_CHANNELS.RHOST_WANTED_APPROVE, (_event, wantedId: unknown) =>
+    typeof wantedId === 'string' ? remoteHosts.eridaniApproveWanted(wantedId) : { ok: false, error: 'Invalid request id', wanted: remoteHosts.wantedDevices() });
+  ipcMain.handle(IPC_CHANNELS.RHOST_WANTED_DISMISS, (_event, wantedId: unknown) =>
+    typeof wantedId === 'string' ? remoteHosts.eridaniDismissWanted(wantedId) : { ok: false, error: 'Invalid request id', wanted: remoteHosts.wantedDevices() });
+  ipcMain.handle(IPC_CHANNELS.RHOST_SWITCH_DEFAULT, (_event, oldHostId: unknown, newHostId: unknown) =>
+    typeof oldHostId === 'string' && typeof newHostId === 'string'
+      ? remoteHosts.switchDefaultHost(oldHostId, newHostId)
+      : { ok: false, hosts: remoteHosts.list() });
   ipcMain.handle(IPC_CHANNELS.RSESS_VIEWS, () => remoteHosts.views());
   ipcMain.handle(IPC_CHANNELS.RSESS_TAKEOVER, (_event, hostId: unknown, surfaceId: unknown) =>
     typeof hostId === 'string' && typeof surfaceId === 'string'

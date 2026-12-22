@@ -65,6 +65,7 @@ const CONN: Record<HostConnState, { key: TranslationKey; tone: HealthTone }> = {
   connecting: { key: 'health.connection.connecting', tone: 'pending' },
   ready: { key: 'health.connection.ready', tone: 'ok' },
   reconnecting: { key: 'health.connection.reconnecting', tone: 'pending' },
+  'awaiting-approval': { key: 'health.connection.awaiting-approval', tone: 'pending' },
   'auth-failed': { key: 'health.connection.auth-failed', tone: 'error' },
   'wrong-server': { key: 'health.connection.wrong-server', tone: 'error' },
   incompatible: { key: 'health.connection.incompatible', tone: 'error' },

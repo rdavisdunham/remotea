@@ -20,7 +20,7 @@ export function uploadUrl(hostUrl: string, surfaceId: string, name: string): URL
 
 export type UploadResult = { ok: true; path: string } | { ok: false; error: string };
 
-export function uploadFile(opts: { hostUrl: string; token: string; surfaceId: string; localPath: string; signal?: AbortSignal }): Promise<UploadResult> {
+export function uploadFile(opts: { hostUrl: string; token?: string | null; surfaceId: string; localPath: string; signal?: AbortSignal }): Promise<UploadResult> {
   return new Promise((resolve) => {
     let size: number;
     try {
@@ -43,7 +43,8 @@ export function uploadFile(opts: { hostUrl: string; token: string; surfaceId: st
       // The server answers a refusal (bad token, gone session, too large) before the body is sent; an older
       // server continues at once, as before.
       headers: {
-        authorization: `Bearer ${opts.token}`, 'content-type': 'application/octet-stream', 'content-length': size,
+        ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+        'content-type': 'application/octet-stream', 'content-length': size,
         expect: '100-continue',
       },
       signal: opts.signal,

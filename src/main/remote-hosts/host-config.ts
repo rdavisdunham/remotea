@@ -15,7 +15,7 @@ import crypto from 'crypto';
 import { hostIdFromName, HOST_ID_RE } from '../../shared/remote-shell-spec';
 import { DEVICE_ID_RE, GROUP_ID_RE, SURFACE_ID_RE } from '../../shared/remote-host-protocol';
 import { classifyHostUrl, UNENCRYPTED_ACK_LABEL } from '../../shared/host-url';
-import type { HostSaveRequest, OutboxIntent, OutboxSummary } from '../../shared/remote-hosts-types';
+import type { EridaniServerInfo, HostSaveRequest, OutboxIntent, OutboxSummary } from '../../shared/remote-hosts-types';
 
 export interface SecretBox {
   isEncryptionAvailable(): boolean;
@@ -28,8 +28,16 @@ export interface StoredHost {
   name: string;
   url: string;
   enabled: boolean;
+  /** 'tailscale': tokenless direct connection verified by Tailscale whois on the server. Default is 'token'. */
+  authMode?: 'token' | 'tailscale';
   /** base64 of safeStorage.encryptString(token). */
   tokenEnc?: string;
+  /** Eridani device ID for auto-discovered servers. */
+  eridaniDeviceId?: string;
+  /** Tailscale stable node ID for auto-discovered servers. */
+  tailscaleNodeId?: string;
+  /** Last seen timestamp reported by Eridani. */
+  eridaniLastSeenAt?: string;
   /** Pinned on first successful connect; a different server at this URL fails closed. */
   serverId?: string;
   /** The user chose "Don't ask again" on the agent-hooks prompt for this host. */
@@ -130,6 +138,10 @@ export class HostStore {
         reconnect = true;
       }
     }
+    if (req.authMode && req.authMode !== host.authMode) {
+      host.authMode = req.authMode;
+      reconnect = true;
+    }
     // Remember the acknowledgement for this exact URL (editing the name later does not ask again); any other URL drops it.
     if (classifyHostUrl(url)?.needsAck) host.unencryptedAckUrl = url;
     else delete host.unencryptedAckUrl;
@@ -145,6 +157,64 @@ export class HostStore {
     }
     this.persist();
     return { host: { ...host }, reconnect };
+  }
+
+  /**
+   * Upsert a server discovered from Eridani. Matches by `eridaniDeviceId`,
+   * then `serverId`/`machine_id`, then `url`. Preserves an existing host's
+   * `enabled: false` choice (e.g. after moving off an old machine).
+   */
+  upsertEridaniServer(server: EridaniServerInfo): { host: StoredHost; created: boolean; reconnect: boolean } | null {
+    const rawUrl = server.url || (server.tailscale_dns_name ? `ws://${server.tailscale_dns_name}:${server.port || 7717}` : null);
+    if (!rawUrl) return null;
+    let url: string;
+    try {
+      url = validateHostUrl(rawUrl);
+    } catch {
+      return null;
+    }
+    // Only auto-add servers on encrypted transports (Tailscale, wss, loopback).
+    if (classifyHostUrl(url)?.needsAck) return null;
+    const serverId = server.server_id || server.machine_id || undefined;
+    const match = this.hosts.find((h) => h.eridaniDeviceId === server.id)
+      ?? (serverId ? this.hosts.find((h) => h.serverId === serverId) : undefined)
+      ?? this.hosts.find((h) => h.url === url);
+    if (!match) {
+      const host: StoredHost = {
+        id: hostIdFromName(server.name, new Set(this.hosts.map((h) => h.id))),
+        name: server.name.trim().slice(0, 80) || 'Remote',
+        url,
+        enabled: true,
+        authMode: 'tailscale',
+        eridaniDeviceId: server.id,
+        ...(server.tailscale_node_id ? { tailscaleNodeId: server.tailscale_node_id } : {}),
+        ...(server.last_seen_at ? { eridaniLastSeenAt: server.last_seen_at } : {}),
+        ...(serverId ? { serverId } : {}),
+      };
+      this.hosts.push(host);
+      this.persist();
+      return { host: { ...host }, created: true, reconnect: true };
+    }
+    let changed = false;
+    let reconnect = false;
+    if (match.eridaniDeviceId !== server.id) { match.eridaniDeviceId = server.id; changed = true; }
+    if (server.tailscale_node_id && match.tailscaleNodeId !== server.tailscale_node_id) { match.tailscaleNodeId = server.tailscale_node_id; changed = true; }
+    if (server.last_seen_at && match.eridaniLastSeenAt !== server.last_seen_at) { match.eridaniLastSeenAt = server.last_seen_at; changed = true; }
+    if (server.name.trim() && match.name !== server.name.trim().slice(0, 80)) { match.name = server.name.trim().slice(0, 80); changed = true; }
+    if (match.url !== url) {
+      match.url = url;
+      if (serverId) match.serverId = serverId;
+      changed = true;
+      reconnect = true;
+    }
+    if (match.authMode !== 'tailscale' && !match.tokenEnc) {
+      match.authMode = 'tailscale';
+      changed = true;
+      reconnect = true;
+    }
+    if (serverId && !match.serverId) { match.serverId = serverId; changed = true; }
+    if (changed) this.persist();
+    return { host: { ...match }, created: false, reconnect };
   }
 
   pinServer(id: string, serverId: string): void {
