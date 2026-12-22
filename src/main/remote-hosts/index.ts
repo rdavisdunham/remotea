@@ -5,16 +5,29 @@
  */
 import path from 'path';
 import WebSocket from 'ws';
-import { GROUP_ID_RE, LIMITS, PROTO, SURFACE_ID_RE, parseServerMsg } from '../../shared/remote-host-protocol';
+import { GROUP_ID_RE, LIMITS, PROTO, SURFACE_ID_RE, parseServerMsg, type WantedDeviceInfo } from '../../shared/remote-host-protocol';
 import { IPC_CHANNELS } from '../../shared/types';
-import type { HostDTO, HostSaveRequest, HostStatus, HostTestRequest, HostTestResult, RegistryPayload, RemoteRegistryView } from '../../shared/remote-hosts-types';
+import type {
+  EridaniAccountState,
+  EridaniWantedItem,
+  HostDTO,
+  HostSaveRequest,
+  HostStatus,
+  HostTestRequest,
+  HostTestResult,
+  RegistryPayload,
+  RemoteRegistryView,
+  WantedDeviceDTO,
+} from '../../shared/remote-hosts-types';
 import { assertHostUrlAcknowledged, HostStore, loadDevice, PendingIntents, validateHostUrl, type SecretBox, type StoredHost } from './host-config';
-import { RemoteHostClient, type SocketFactory } from './host-client';
+import { DEVICE_NOT_ADDED_HEADER, DEVICE_NOT_ADDED_VALUE, RemoteHostClient, type SocketFactory } from './host-client';
+import { EridaniAccount } from './eridani-account';
 import { diag, diagQueued, requeueDiag, takeDiag } from './diag';
 import { remoteInsertionText } from '../remote-insert';
 import type { InsertionResult } from '../../shared/types';
 
 const DIAG_FLUSH_MS = 2000;
+const ERIDANI_SYNC_MS = 60_000;
 
 export interface RemoteHostsDeps {
   dataDir: string;
@@ -22,8 +35,10 @@ export interface RemoteHostsDeps {
   appVersion: string;
   /** Send to every renderer window. */
   broadcast: (channel: string, ...args: unknown[]) => void;
+  openExternal?: (url: string) => void | Promise<void>;
   log?: (msg: string) => void;
   socket?: SocketFactory;
+  fetch?: typeof fetch;
 }
 
 
@@ -31,10 +46,14 @@ export class RemoteHosts {
   readonly device: { id: string; name: string };
   private readonly store: HostStore;
   private readonly intents: PendingIntents;
+  private readonly eridani: EridaniAccount;
   private readonly clients = new Map<string, RemoteHostClient>();
   private readonly log: (msg: string) => void;
   private registryTimer: NodeJS.Timeout | null = null;
   private diagTimer: NodeJS.Timeout | null = null;
+  private eridaniTimer: NodeJS.Timeout | null = null;
+  private eridaniWanted: EridaniWantedItem[] = [];
+  private readonly serverWanted = new Map<string, WantedDeviceInfo[]>();
   /** Hosts whose agent-hooks prompt the user put off for this run ("Not now"). */
   private readonly hooksNotNow = new Set<string>();
   private metaListener: ((surfaceId: string, meta: { cwd?: string }) => void) | undefined;
@@ -48,6 +67,20 @@ export class RemoteHosts {
     this.device = loadDevice(path.join(deps.dataDir, 'remote-device.json'));
     this.store = new HostStore(path.join(deps.dataDir, 'remote-hosts.json'), deps.box);
     this.intents = new PendingIntents(path.join(deps.dataDir, 'remote-pending.json'));
+    this.eridani = new EridaniAccount({
+      file: path.join(deps.dataDir, 'eridani-account.json'),
+      box: deps.box,
+      appVersion: deps.appVersion,
+      openExternal: deps.openExternal,
+      fetch: deps.fetch,
+      log: this.log,
+      onState: (state) => this.deps.broadcast(IPC_CHANNELS.RHOST_ERIDANI_STATE, state),
+      onSignedIn: () => { void this.eridaniRefresh(); },
+      onSignedOut: () => {
+        this.eridaniWanted = [];
+        this.emitWanted();
+      },
+    });
   }
 
   /** Where a remote session's cwd reports go (the same path a shell's report_pwd takes). */
@@ -81,6 +114,13 @@ export class RemoteHosts {
       this.diagTimer = setInterval(() => this.flushDiag(), DIAG_FLUSH_MS);
       this.diagTimer.unref?.();
     }
+    if (this.eridani.signedIn) void this.eridaniRefresh();
+    if (!this.eridaniTimer) {
+      this.eridaniTimer = setInterval(() => {
+        if (this.eridani.signedIn) void this.eridaniRefresh();
+      }, ERIDANI_SYNC_MS);
+      this.eridaniTimer.unref?.();
+    }
   }
 
   private ensureClient(host: StoredHost): RemoteHostClient {
@@ -90,6 +130,7 @@ export class RemoteHosts {
         hostId: host.id,
         url: () => this.store.get(host.id)?.url ?? host.url,
         token: () => this.store.token(host.id),
+        authMode: () => this.store.get(host.id)?.authMode ?? (this.store.get(host.id)?.tokenEnc ? 'token' : 'tailscale'),
         device: this.device,
         appVersion: this.deps.appVersion,
         pinnedServerId: () => this.store.get(host.id)?.serverId,
@@ -97,6 +138,10 @@ export class RemoteHosts {
         intents: this.intents,
         onStatus: (status) => this.deps.broadcast(IPC_CHANNELS.RHOST_STATUS, status),
         onRegistry: () => this.registryChanged(),
+        onWantedDevices: (devices) => {
+          this.serverWanted.set(host.id, devices);
+          this.emitWanted();
+        },
         onMeta: (id, meta) => this.metaListener?.(id, meta),
         onRpc: (id, method, params, replay) => this.rpcListener?.(id, method, params, replay),
         onFocus: (id, _runId, highlight) => this.focusListener?.(id, this.windowsShowing(id), highlight),
@@ -117,9 +162,146 @@ export class RemoteHosts {
     const client = this.clients.get(host.id);
     const status: HostStatus = client?.status() ?? { hostId: host.id, state: 'disabled', attempt: 0 };
     return {
-      id: host.id, name: host.name, url: host.url, enabled: host.enabled, hasToken: !!host.tokenEnc, serverId: host.serverId,
-      unencryptedAcknowledged: !!host.unencryptedAckUrl && host.unencryptedAckUrl === host.url, status,
+      id: host.id,
+      name: host.name,
+      url: host.url,
+      enabled: host.enabled,
+      hasToken: !!host.tokenEnc,
+      authMode: host.authMode ?? (host.tokenEnc ? 'token' : 'tailscale'),
+      eridaniDeviceId: host.eridaniDeviceId,
+      tailscaleNodeId: host.tailscaleNodeId,
+      serverId: host.serverId,
+      unencryptedAcknowledged: !!host.unencryptedAckUrl && host.unencryptedAckUrl === host.url,
+      status,
     };
+  }
+
+  // ── Eridani sign-in, server discovery & wanted devices ──────────────────
+
+  eridaniGetState(): EridaniAccountState {
+    return this.eridani.getState();
+  }
+
+  eridaniStartSignIn(origin?: string): Promise<EridaniAccountState> {
+    return this.eridani.startSignIn(origin);
+  }
+
+  eridaniCancelSignIn(): void {
+    this.eridani.cancelSignIn();
+  }
+
+  eridaniSignOut(): void {
+    this.eridani.signOut();
+  }
+
+  async eridaniRefresh(): Promise<{ ok: boolean; error?: string; hosts: HostDTO[]; wanted: WantedDeviceDTO[] }> {
+    if (!this.eridani.signedIn) {
+      return { ok: false, error: 'Not signed in to Eridani', hosts: this.list(), wanted: this.wantedDevices() };
+    }
+    try {
+      const [servers, devRes] = await Promise.all([
+        this.eridani.fetchServers(),
+        this.eridani.fetchDevices(),
+      ]);
+      for (const srv of servers) {
+        const up = this.store.upsertEridaniServer(srv);
+        if (!up) continue;
+        const client = this.ensureClient(up.host);
+        if (up.reconnect && up.host.enabled) {
+          client.stop();
+          client.start();
+        }
+      }
+      this.eridaniWanted = devRes.wanted;
+      const wanted = this.emitWanted();
+      const hosts = this.list();
+      for (const h of hosts) this.deps.broadcast(IPC_CHANNELS.RHOST_STATUS, h.status);
+      return { ok: true, hosts, wanted };
+    } catch (err) {
+      const message = (err as Error).message;
+      this.log(`eridani refresh failed: ${message}`);
+      return { ok: false, error: message, hosts: this.list(), wanted: this.wantedDevices() };
+    }
+  }
+
+  wantedDevices(): WantedDeviceDTO[] {
+    const merged = new Map<string, WantedDeviceDTO>();
+    for (const w of this.eridaniWanted) {
+      const lastSeenAt = w.last_seen_at ? Date.parse(w.last_seen_at) || Date.now() : Date.now();
+      merged.set(w.tailscale_node_id, {
+        tailscaleNodeId: w.tailscale_node_id,
+        name: w.name,
+        tailscaleDnsName: w.tailscale_dns_name || undefined,
+        lastSeenAt,
+        wantedId: w.id,
+        source: 'eridani',
+      });
+    }
+    for (const list of this.serverWanted.values()) {
+      for (const w of list) {
+        const prev = merged.get(w.tailscaleNodeId);
+        if (prev) {
+          prev.source = 'both';
+          if (w.lastSeenAt > prev.lastSeenAt) prev.lastSeenAt = w.lastSeenAt;
+          if (!prev.tailscaleDnsName && w.tailscaleDnsName) prev.tailscaleDnsName = w.tailscaleDnsName;
+        } else {
+          merged.set(w.tailscaleNodeId, {
+            tailscaleNodeId: w.tailscaleNodeId,
+            name: w.name,
+            tailscaleDnsName: w.tailscaleDnsName,
+            lastSeenAt: w.lastSeenAt,
+            source: 'server',
+          });
+        }
+      }
+    }
+    return [...merged.values()].sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+  }
+
+  private emitWanted(): WantedDeviceDTO[] {
+    const list = this.wantedDevices();
+    this.deps.broadcast(IPC_CHANNELS.RHOST_WANTED, list);
+    return list;
+  }
+
+  async eridaniApproveWanted(wantedId: string): Promise<{ ok: boolean; error?: string; wanted: WantedDeviceDTO[] }> {
+    try {
+      await this.eridani.approveWanted(wantedId);
+      this.eridaniWanted = this.eridaniWanted.filter((w) => w.id !== wantedId);
+      const wanted = this.emitWanted();
+      void this.eridaniRefresh();
+      return { ok: true, wanted };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message, wanted: this.wantedDevices() };
+    }
+  }
+
+  async eridaniDismissWanted(wantedId: string): Promise<{ ok: boolean; error?: string; wanted: WantedDeviceDTO[] }> {
+    try {
+      await this.eridani.dismissWanted(wantedId);
+      this.eridaniWanted = this.eridaniWanted.filter((w) => w.id !== wantedId);
+      const wanted = this.emitWanted();
+      return { ok: true, wanted };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message, wanted: this.wantedDevices() };
+    }
+  }
+
+  /** Disable an old host when the user moves to a newer Eridani server; never deletes old workspaces or outbox. */
+  switchDefaultHost(oldHostId: string, newHostId: string): { ok: boolean; hosts: HostDTO[] } {
+    const oldHost = this.store.get(oldHostId);
+    const newHost = this.store.get(newHostId);
+    if (!oldHost || !newHost) return { ok: false, hosts: this.list() };
+    const saved = this.store.save({
+      id: oldHost.id,
+      name: oldHost.name,
+      url: oldHost.url,
+      enabled: false,
+      authMode: oldHost.authMode,
+      acknowledgeUnencrypted: !!oldHost.unencryptedAckUrl,
+    });
+    this.ensureClient(saved.host);
+    return { ok: true, hosts: this.list() };
   }
 
   list(): HostDTO[] {
@@ -201,6 +383,7 @@ export class RemoteHosts {
     const client = this.clients.get(id);
     client?.stop();
     this.clients.delete(id);
+    if (this.serverWanted.delete(id)) this.emitWanted();
     return this.store.remove(id);
   }
 
@@ -214,8 +397,10 @@ export class RemoteHosts {
     } catch (err) {
       return Promise.resolve({ ok: false, error: (err as Error).message });
     }
+    const stored = req.id ? this.store.get(req.id) : undefined;
     const token = req.token?.trim() || (req.id ? this.store.token(req.id) : null);
-    if (!token) return Promise.resolve({ ok: false, error: 'Enter the token (run `remotea token` on the server)' });
+    const isTailscale = !token && stored?.authMode === 'tailscale';
+    if (!token && !isTailscale) return Promise.resolve({ ok: false, error: 'Enter the token (run `remotea token` on the server), or sign in with Eridani' });
     return new Promise((resolve) => {
       let done = false;
       const finish = (r: HostTestResult) => {
@@ -229,9 +414,15 @@ export class RemoteHosts {
         }
         resolve(r);
       };
-      const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${token}` }, handshakeTimeout: 6000, perMessageDeflate: false });
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      const ws = new WebSocket(url, { headers, handshakeTimeout: 6000, perMessageDeflate: false });
       const timer = setTimeout(() => finish({ ok: false, error: 'Timed out' }), 8000);
-      ws.on('unexpected-response', (_req, res) => finish({ ok: false, error: res.statusCode === 401 ? 'The server rejected the token' : `HTTP ${res.statusCode}` }));
+      ws.on('unexpected-response', (_req, res) => {
+        const hdr = res.headers?.[DEVICE_NOT_ADDED_HEADER];
+        const notAdded = hdr === DEVICE_NOT_ADDED_VALUE || (Array.isArray(hdr) && hdr.includes(DEVICE_NOT_ADDED_VALUE));
+        if (res.statusCode === 403 && notAdded) finish({ ok: false, error: 'Waiting to be added on another device' });
+        else finish({ ok: false, error: res.statusCode === 401 ? 'The server rejected the token' : `HTTP ${res.statusCode}` });
+      });
       ws.on('error', (err) => finish({ ok: false, error: `Cannot reach the server: ${err.message}` }));
       ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', proto: PROTO, device: this.device, app: { name: 'remotea', version: this.deps.appVersion } })));
       ws.on('message', (data, isBinary) => {

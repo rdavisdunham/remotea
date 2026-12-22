@@ -39,6 +39,7 @@ import {
   type RemoteSurfaceId,
   type ServerMsg,
   type SessionRecord,
+  type WantedDeviceInfo,
 } from '../../shared/remote-host-protocol';
 import type { HostStatus, PtyExitInfo, RemoteSize, TerminalSnapshot } from '../../shared/remote-hosts-types';
 import type { TeaCommand, TeaReply, TeaState } from '../../shared/tea';
@@ -56,7 +57,7 @@ export interface SocketLike {
   on(event: 'message', cb: (data: unknown, isBinary: boolean) => void): unknown;
   on(event: 'close', cb: (code: number, reason?: unknown) => void): unknown;
   on(event: 'error', cb: (err: Error) => void): unknown;
-  on(event: 'unexpected-response', cb: (req: unknown, res: { statusCode?: number }) => void): unknown;
+  on(event: 'unexpected-response', cb: (req: unknown, res: { statusCode?: number; headers?: Record<string, string | string[] | undefined> }) => void): unknown;
 }
 
 export type SocketFactory = (url: string, headers: Record<string, string>) => SocketLike;
@@ -81,6 +82,10 @@ export interface RequestResult {
 
 /** The server closes sockets admitted with a rotated token with this code (remote-server/src/server.ts TOKEN_ROTATED_CODE). */
 export const TOKEN_ROTATED_CLOSE = 4401;
+/** The server closes Tailscale sockets for a removed device with this code (remote-server/src/server.ts DEVICE_REMOVED_CODE). */
+export const DEVICE_REMOVED_CLOSE = 4403;
+export const DEVICE_NOT_ADDED_HEADER = 'x-remotea-auth';
+export const DEVICE_NOT_ADDED_VALUE = 'device-not-added';
 
 const realSocket: SocketFactory = (url, headers) =>
   new WebSocket(url, { headers, perMessageDeflate: false, handshakeTimeout: 8000, maxPayload: 32 * 1024 * 1024 }) as unknown as SocketLike;
@@ -103,6 +108,7 @@ export interface HostClientDeps {
   hostId: string;
   url: () => string;
   token: () => string | null;
+  authMode?: () => 'token' | 'tailscale';
   device: { id: string; name: string };
   appVersion: string;
   pinnedServerId: () => string | undefined;
@@ -111,6 +117,8 @@ export interface HostClientDeps {
   onStatus: (status: HostStatus) => void;
   /** The registry mirror changed (welcome or any broadcast). */
   onRegistry?: () => void;
+  /** Connected server reported owner Tailscale devices waiting to be added. */
+  onWantedDevices?: (devices: WantedDeviceInfo[]) => void;
   onMeta?: (id: RemoteSurfaceId, meta: { cwd?: string; agent?: SessionRecord['agent'] | null }) => void;
   /** True when the user declined the hook prompt for this host (forever, or for this run). */
   hooksPromptDeclined?: () => boolean;
@@ -253,7 +261,7 @@ export class RemoteHostClient {
       hostId: this.hostId,
       state: this.state,
       attempt: this.fsm.attempt,
-      nextRetryAt: this.fsm.state === 'reconnecting' || this.fsm.state === 'auth-failed' ? this.nextRetryAt : undefined,
+      nextRetryAt: this.fsm.state === 'reconnecting' || this.fsm.state === 'awaiting-approval' || this.fsm.state === 'auth-failed' ? this.nextRetryAt : undefined,
       error: this.fsm.error,
       serverHostname: this.serverHostname,
       connectedAt: this.ready ? this.connectedAt : undefined,
@@ -267,16 +275,21 @@ export class RemoteHostClient {
     };
   }
 
+  private canAuth(): boolean {
+    return (this.deps.authMode?.() === 'tailscale') || !!this.deps.token();
+  }
+
   /**
    * Put local files on the server for the program in pane `id` (a paste or a
    * drop). All or nothing: the server paths in order, or the first error.
    */
   async uploadFiles(id: string, localPaths: string[], signal?: AbortSignal): Promise<{ ok: true; paths: string[] } | { ok: false; error: string }> {
     const token = this.deps.token();
-    if (!this.ready || !token) return { ok: false, error: 'not connected' };
+    const isTailscale = this.deps.authMode?.() === 'tailscale';
+    if (!this.ready || (!token && !isTailscale)) return { ok: false, error: 'not connected' };
     const paths: string[] = [];
     for (const localPath of localPaths) {
-      const r = await uploadFile({ hostUrl: this.deps.url(), token, surfaceId: id, localPath, signal });
+      const r = await uploadFile({ hostUrl: this.deps.url(), token: isTailscale && !token ? null : token, surfaceId: id, localPath, signal });
       if (!r.ok) {
         diag('surf.upload', { host: this.hostId, ok: false, error: r.error }, id);
         return r;
@@ -351,7 +364,7 @@ export class RemoteHostClient {
   }
 
   start(): void {
-    if (!this.deps.token()) {
+    if (!this.canAuth()) {
       this.dispatch({ type: 'stop' });
       return;
     }
@@ -441,13 +454,15 @@ export class RemoteHostClient {
   private connect(): void {
     this.dropSocket();
     const token = this.deps.token();
-    if (!token) {
+    const isTailscale = this.deps.authMode?.() === 'tailscale';
+    if (!token && !isTailscale) {
       this.dispatch({ type: 'stop' });
       return;
     }
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
     let ws: SocketLike;
     try {
-      ws = (this.deps.socket ?? realSocket)(this.deps.url(), { Authorization: `Bearer ${token}` });
+      ws = (this.deps.socket ?? realSocket)(this.deps.url(), headers);
     } catch (err) {
       this.timers.setTimeout(() => this.dispatch({ type: 'closed', error: (err as Error).message }), 0);
       return;
@@ -467,8 +482,16 @@ export class RemoteHostClient {
     ws.on('unexpected-response', (_req, res) => {
       if (this.ws !== ws) return;
       refused = true;
-      if (res.statusCode === 401) this.dispatch({ type: 'auth-failed' });
-      else this.dispatch({ type: 'closed', error: `Server refused the connection (HTTP ${res.statusCode ?? '?'})` });
+      const authHeader = res.headers?.[DEVICE_NOT_ADDED_HEADER];
+      const notAdded = authHeader === DEVICE_NOT_ADDED_VALUE
+        || (Array.isArray(authHeader) && authHeader.includes(DEVICE_NOT_ADDED_VALUE));
+      if (res.statusCode === 403 && notAdded) {
+        this.dispatch({ type: 'awaiting-approval', error: 'Waiting to be added on another device' });
+      } else if (res.statusCode === 401) {
+        this.dispatch({ type: 'auth-failed' });
+      } else {
+        this.dispatch({ type: 'closed', error: `Server refused the connection (HTTP ${res.statusCode ?? '?'})` });
+      }
     });
     ws.on('message', (data, isBinary) => {
       if (this.ws !== ws) return;
@@ -488,6 +511,10 @@ export class RemoteHostClient {
       // already replaced here: then the next attempt uses the new one.
       if (code === TOKEN_ROTATED_CLOSE && this.deps.token() === token) {
         this.dispatch({ type: 'auth-failed' });
+        return;
+      }
+      if (code === DEVICE_REMOVED_CLOSE) {
+        this.dispatch({ type: 'awaiting-approval', error: 'This device was removed from the server' });
         return;
       }
       this.dispatch({ type: 'closed', error: this.fsm.state === 'connecting' ? 'Cannot reach the server' : undefined });
@@ -840,6 +867,9 @@ export class RemoteHostClient {
         this.hooks = msg.hooks;
         diag('conn.hooks', { host: this.hostId, installed: msg.hooks.filter((a) => a.installed).map((a) => a.agent).join(',') });
         this.deps.onStatus(this.status());
+        return;
+      case 'wantedDevices':
+        this.deps.onWantedDevices?.(msg.devices);
         return;
       case 'size': {
         const surf = this.surfs.get(msg.id);

@@ -4,23 +4,35 @@
  * not with the layout, and nothing about it is persisted.
  */
 import { create } from 'zustand';
-import type { HostDTO, HostStatus } from '../../shared/remote-hosts-types';
+import type { EridaniAccountState, HostDTO, HostStatus, WantedDeviceDTO } from '../../shared/remote-hosts-types';
 
 interface RemoteHostsState {
   /** False until the first list() answer, so "unknown host" is not claimed too early. */
   loaded: boolean;
   /** A failed list is unknown configuration, not evidence that a saved host was removed. */
   loadError?: boolean;
-  hosts: Record<string, Pick<HostDTO, 'id' | 'name' | 'url' | 'enabled' | 'hasToken' | 'unencryptedAcknowledged'>>;
+  hosts: Record<string, Pick<HostDTO, 'id' | 'name' | 'url' | 'enabled' | 'hasToken' | 'authMode' | 'eridaniDeviceId' | 'tailscaleNodeId' | 'unencryptedAcknowledged'>>;
   status: Record<string, HostStatus>;
+  eridani: EridaniAccountState | null;
+  wanted: WantedDeviceDTO[];
 }
 
-export const useRemoteHosts = create<RemoteHostsState>(() => ({ loaded: false, hosts: {}, status: {} }));
+export const useRemoteHosts = create<RemoteHostsState>(() => ({
+  loaded: false,
+  hosts: {},
+  status: {},
+  eridani: null,
+  wanted: [],
+}));
 
 type Bridge = {
   list(): Promise<HostDTO[]>;
   onStatus(cb: (s: HostStatus) => void): () => void;
   reconnect(): void;
+  eridaniGetState?(): Promise<EridaniAccountState>;
+  onEridaniState?(cb: (s: EridaniAccountState) => void): () => void;
+  wantedList?(): Promise<WantedDeviceDTO[]>;
+  onWantedDevices?(cb: (w: WantedDeviceDTO[]) => void): () => void;
 };
 
 function bridge(): Bridge | null {
@@ -35,6 +47,8 @@ export function startRemoteHostStatus(): void {
   if (started || !b) return;
   started = true;
   b.onStatus((s) => useRemoteHosts.setState((st) => ({ status: { ...st.status, [s.hostId]: s } })));
+  b.onEridaniState?.((eridani) => useRemoteHosts.setState({ eridani }));
+  b.onWantedDevices?.((wanted) => useRemoteHosts.setState({ wanted }));
   void refreshRemoteHosts();
 }
 
@@ -42,14 +56,28 @@ export async function refreshRemoteHosts(): Promise<void> {
   const b = bridge();
   if (!b) return;
   try {
-    const list = await b.list();
+    const [list, eridani, wanted] = await Promise.all([
+      b.list(),
+      b.eridaniGetState ? b.eridaniGetState() : Promise.resolve(null),
+      b.wantedList ? b.wantedList() : Promise.resolve([]),
+    ]);
     const hosts: RemoteHostsState['hosts'] = {};
     const status: RemoteHostsState['status'] = {};
     for (const h of list) {
-      hosts[h.id] = { id: h.id, name: h.name, url: h.url, enabled: h.enabled, hasToken: h.hasToken, unencryptedAcknowledged: h.unencryptedAcknowledged };
+      hosts[h.id] = {
+        id: h.id,
+        name: h.name,
+        url: h.url,
+        enabled: h.enabled,
+        hasToken: h.hasToken,
+        authMode: h.authMode,
+        eridaniDeviceId: h.eridaniDeviceId,
+        tailscaleNodeId: h.tailscaleNodeId,
+        unencryptedAcknowledged: h.unencryptedAcknowledged,
+      };
       status[h.id] = h.status;
     }
-    useRemoteHosts.setState({ loaded: true, loadError: false, hosts, status });
+    useRemoteHosts.setState({ loaded: true, loadError: false, hosts, status, eridani, wanted });
   } catch {
     useRemoteHosts.setState({ loaded: true, loadError: true });
   }

@@ -3,7 +3,16 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../../store';
 import { refreshRemoteHosts, startRemoteHostStatus, useRemoteHosts } from '../../remote-sessions/status';
 import { parseRemoteShellSpec, remoteShellSpec } from '../../../shared/remote-shell-spec';
-import type { HostDTO, HostSaveRequest, HostStatus, HostTestRequest, HostTestResult, RemoteRegistryView } from '../../../shared/remote-hosts-types';
+import type {
+  EridaniAccountState,
+  HostDTO,
+  HostSaveRequest,
+  HostStatus,
+  HostTestRequest,
+  HostTestResult,
+  RemoteRegistryView,
+  WantedDeviceDTO,
+} from '../../../shared/remote-hosts-types';
 import { classifyHostUrl } from '../../../shared/host-url';
 import { closeRemoteSession, unhideRemoteSession } from '../../remote-sessions/sync';
 import RemoteHostHealth from './RemoteHostHealth';
@@ -23,6 +32,13 @@ type Bridge = {
   remove(id: string): Promise<boolean>;
   test(req: HostTestRequest): Promise<HostTestResult>;
   dismissOutboxFailures?(hostId: string): void;
+  eridaniStartSignIn?(origin?: string): Promise<{ ok: boolean; state?: EridaniAccountState; error?: string }>;
+  eridaniCancelSignIn?(): void;
+  eridaniSignOut?(): void;
+  eridaniRefresh?(): Promise<{ ok: boolean; error?: string; hosts: HostDTO[]; wanted: WantedDeviceDTO[] }>;
+  approveWanted?(wantedId: string): Promise<{ ok: boolean; error?: string; wanted: WantedDeviceDTO[] }>;
+  dismissWanted?(wantedId: string): Promise<{ ok: boolean; error?: string; wanted: WantedDeviceDTO[] }>;
+  switchDefaultHost?(oldHostId: string, newHostId: string): Promise<{ ok: boolean; hosts: HostDTO[] }>;
 };
 
 const bridge = (): Bridge | null => (window as unknown as { remotea?: { remoteHosts?: Bridge } }).remotea?.remoteHosts ?? null;
@@ -218,19 +234,66 @@ export default function RemoteHostsSettings() {
   }, []);
   const hosts = useRemoteHosts((s) => s.hosts);
   const status = useRemoteHosts((s) => s.status);
+  const eridani = useRemoteHosts((s) => s.eridani);
+  const wanted = useRemoteHosts((s) => s.wanted);
   const workspacePrefs = useStore((s) => s.workspacePrefs);
   const setWorkspacePrefs = useStore((s) => s.setWorkspacePrefs);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const [eridaniBusy, setEridaniBusy] = useState(false);
+  const [eridaniMsg, setEridaniMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showCustomOrigin, setShowCustomOrigin] = useState(false);
+  const [customOrigin, setCustomOrigin] = useState('https://app.eridani.app');
   const views = useRegistryViews();
   const now = useNow();
   const list = Object.values(hosts);
   const pending = pendingChanges(hosts, status, views, t);
   const defaultHost = parseRemoteShellSpec(workspacePrefs.defaultShell)?.hostId;
 
+  const readyEridaniHost = list.find((h) => h.enabled && !!h.eridaniDeviceId && status[h.id]?.state === 'ready');
+
   const remove = async (id: string) => {
     if (!window.confirm(t('remote.host.removeConfirm'))) return;
     await bridge()?.remove(id);
     if (defaultHost === id) setWorkspacePrefs({ defaultShell: '' });
+    await refreshRemoteHosts();
+  };
+
+  const signIn = async () => {
+    const b = bridge();
+    if (!b?.eridaniStartSignIn) return;
+    setEridaniBusy(true);
+    setEridaniMsg(null);
+    const res = await b.eridaniStartSignIn(showCustomOrigin ? customOrigin : undefined);
+    setEridaniBusy(false);
+    if (!res.ok) setEridaniMsg({ ok: false, text: res.error ?? 'Could not start sign-in' });
+  };
+
+  const refreshEridani = async () => {
+    const b = bridge();
+    if (!b?.eridaniRefresh) return;
+    setEridaniBusy(true);
+    setEridaniMsg(null);
+    const res = await b.eridaniRefresh();
+    setEridaniBusy(false);
+    if (!res.ok) setEridaniMsg({ ok: false, text: res.error ?? 'Refresh failed' });
+    await refreshRemoteHosts();
+  };
+
+  const approveWanted = async (w: WantedDeviceDTO) => {
+    if (!w.wantedId) return;
+    const res = await bridge()?.approveWanted?.(w.wantedId);
+    if (res && !res.ok) setEridaniMsg({ ok: false, text: res.error ?? 'Could not add device' });
+    else await refreshRemoteHosts();
+  };
+
+  const dismissWanted = async (w: WantedDeviceDTO) => {
+    if (!w.wantedId) return;
+    await bridge()?.dismissWanted?.(w.wantedId);
+  };
+
+  const useInstead = async (oldHostId: string, newHostId: string) => {
+    await bridge()?.switchDefaultHost?.(oldHostId, newHostId);
+    setWorkspacePrefs({ defaultShell: remoteShellSpec(newHostId) });
     await refreshRemoteHosts();
   };
 
@@ -247,12 +310,84 @@ export default function RemoteHostsSettings() {
       <h3 className="settings-section-title">{t('settings.tab.hosts')}</h3>
       <p className="settings-hint settings-hint--lead">{t('remote.host.intro')}</p>
 
+      <div className="remote-host-card" data-eridani-status={eridani?.status ?? 'signed-out'}>
+        <div className="remote-host-card__head">
+          <div className="remote-host-card__identity">
+            <span className="remote-host-card__name">Eridani</span>
+            <span className="remote-host-card__url">
+              {eridani?.status === 'signed-in'
+                ? `${eridani.deviceName}${eridani.tailscaleDnsName ? ` · ${eridani.tailscaleDnsName}` : ''}`
+                : eridani?.status === 'pending'
+                  ? `Waiting for approval in browser (${eridani.origin})`
+                  : 'One sign-in finds your servers and manages which devices may connect'}
+            </span>
+          </div>
+          <div className="remote-host-card__head-actions">
+            {eridani?.status === 'signed-in' ? (
+              <>
+                <button className="settings-button" disabled={eridaniBusy} onClick={() => void refreshEridani()}>Refresh</button>
+                <button className="settings-button" onClick={() => bridge()?.eridaniSignOut?.()}>Sign out</button>
+              </>
+            ) : eridani?.status === 'pending' ? (
+              <>
+                <a className="settings-button" href={eridani.verificationUrl} target="_blank" rel="noreferrer">Open browser again</a>
+                <button className="settings-button" onClick={() => bridge()?.eridaniCancelSignIn?.()}>Cancel</button>
+              </>
+            ) : (
+              <button className="settings-button settings-button--primary" disabled={eridaniBusy} onClick={() => void signIn()}>
+                Sign in with Eridani
+              </button>
+            )}
+          </div>
+        </div>
+        {eridani?.status === 'pending' && (
+          <p className="settings-hint">
+            Code: <span className="remote-host-code">{eridani.userCode}</span> — approve this device in your browser.
+          </p>
+        )}
+        {(!eridani || eridani.status === 'signed-out') && (
+          <div className="settings-row">
+            <button type="button" className="settings-button" onClick={() => setShowCustomOrigin((v) => !v)}>
+              {showCustomOrigin ? 'Use default Eridani URL' : 'Use a different Eridani URL'}
+            </button>
+            {showCustomOrigin && (
+              <input className="settings-input" value={customOrigin} spellCheck={false}
+                placeholder="https://app.eridani.app" onChange={(e) => setCustomOrigin(e.target.value)} />
+            )}
+          </div>
+        )}
+        {(eridaniMsg || (eridani && 'error' in eridani && eridani.error)) && (
+          <div className={`remote-host-message remote-host-message--${eridaniMsg?.ok ? 'ok' : 'error'}`}>
+            {eridaniMsg?.text ?? (eridani && 'error' in eridani ? eridani.error : '')}
+          </div>
+        )}
+      </div>
+
+      {wanted.map((w) => (
+        <div key={w.tailscaleNodeId} className="remote-host-card" data-wanted={w.tailscaleNodeId}>
+          <div className="remote-host-card__head">
+            <div className="remote-host-card__identity">
+              <span className="remote-host-card__name">{w.name} wants to connect</span>
+              <span className="remote-host-card__url">{w.tailscaleDnsName || w.tailscaleNodeId}</span>
+            </div>
+            <div className="remote-host-card__head-actions">
+              {w.wantedId ? (
+                <>
+                  <button className="settings-button settings-button--primary" onClick={() => void approveWanted(w)}>Add</button>
+                  <button className="settings-button" onClick={() => void dismissWanted(w)}>Dismiss</button>
+                </>
+              ) : (
+                <span className="settings-hint">Sign in with Eridani to add</span>
+              )}
+            </div>
+          </div>
+        </div>
+      ))}
+
       {list.length === 0 && editing !== 'new' && (
         <div className="remote-host-empty">
           <div className="remote-host-empty__title">{t('remote.host.emptyTitle')}</div>
-          {setup}
-          <p className="settings-hint">{t('remote.host.tokenNote')}</p>
-          <button className="settings-button settings-button--primary" onClick={() => setEditing('new')}>{t('remote.host.add')}</button>
+          <p className="settings-hint">Run <span className="remote-host-code">remotea login</span> on your server, then click <strong>Sign in with Eridani</strong> above.</p>
         </div>
       )}
 
@@ -280,6 +415,14 @@ export default function RemoteHostsSettings() {
               </div>
             </div>
             <RemoteHostHealth status={hostStatus} view={views.find((v) => v.hostId === h.id)} now={now} hostName={h.name} />
+            {h.enabled && (st === 'reconnecting' || st === 'wrong-server' || st === 'auth-failed') && readyEridaniHost && readyEridaniHost.id !== h.id && (
+              <div className="remote-host-message remote-host-message--ok">
+                Server moved? <strong>{readyEridaniHost.name}</strong> is online.{' '}
+                <button className="settings-button" onClick={() => void useInstead(h.id, readyEridaniHost.id)}>
+                  Use {readyEridaniHost.name} instead
+                </button>
+              </div>
+            )}
             {hostStatus?.error && st !== 'ready' && (
               <div className="remote-host-message remote-host-message--error">{hostStatus.error}</div>
             )}
@@ -312,17 +455,14 @@ export default function RemoteHostsSettings() {
         );
       })}
 
-      {editing === 'new'
-        ? <HostEditor initial={EMPTY} hasToken={false} onDone={() => setEditing(null)} />
-        : list.length > 0 && <button className="settings-button" onClick={() => setEditing('new')}>{t('remote.host.add')}</button>}
-
-      <details className="remote-host-about">
-        <summary>{t('remote.host.aboutTitle')}</summary>
-        <p className="settings-hint">{t('remote.host.lifetime')}</p>
-        {list.length > 0 && <>
-          <p className="settings-hint remote-host-about__sub">{t('remote.host.setupTitle')}</p>
-          {setup}
-        </>}
+      <details className="remote-host-about" open={editing !== null || undefined}>
+        <summary>Advanced</summary>
+        <p className="settings-hint">Manual URL and token setup (for loopback callers, or connecting without Eridani or Tailscale).</p>
+        {editing === 'new'
+          ? <HostEditor initial={EMPTY} hasToken={false} onDone={() => setEditing(null)} />
+          : <button className="settings-button" onClick={() => setEditing('new')}>{t('remote.host.add')}</button>}
+        <p className="settings-hint remote-host-about__sub">{t('remote.host.setupTitle')}</p>
+        {setup}
         <p className="settings-hint">{t('remote.host.tokenNote')}</p>
       </details>
       <div className="settings-divider" />

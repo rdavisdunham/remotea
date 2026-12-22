@@ -1470,6 +1470,7 @@ export const en = {
   "health.connection.connecting": "Connecting…",
   "health.connection.ready": "Connected",
   "health.connection.reconnecting": "Reconnecting…",
+  "health.connection.awaiting-approval": "Waiting for approval",
   "health.connection.auth-failed": "Token rejected",
   "health.connection.wrong-server": "Different server",
   "health.connection.incompatible": "Incompatible",

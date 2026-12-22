@@ -6,14 +6,15 @@ import type { GroupRecord, HookAgentStatus, LostInfo, SessionRecord } from './re
 import type { TeaState } from './tea';
 
 export type HostConnState =
-  | 'disabled'      // no token yet, or switched off
+  | 'disabled'          // no token yet, or switched off
   | 'connecting'
   | 'ready'
-  | 'reconnecting'  // dropped; waiting out a backoff before the next attempt
-  | 'auth-failed'   // wrong token: retried rarely, not in a tight loop
-  | 'wrong-server'  // URL now points at a different server than the one pinned
-  | 'incompatible'  // protocol mismatch: needs an update, not a retry
-  | 'suspended';    // the machine is going to sleep
+  | 'reconnecting'      // dropped; waiting out a backoff before the next attempt
+  | 'awaiting-approval' // server recognized this Tailscale user, waiting to be added
+  | 'auth-failed'       // wrong token: retried rarely, not in a tight loop
+  | 'wrong-server'      // URL now points at a different server than the one pinned
+  | 'incompatible'      // protocol mismatch: needs an update, not a retry
+  | 'suspended';        // the machine is going to sleep
 
 export interface HostStatus {
   hostId: string;
@@ -105,6 +106,9 @@ export interface HostDTO {
   url: string;
   enabled: boolean;
   hasToken: boolean;
+  authMode?: 'token' | 'tailscale';
+  eridaniDeviceId?: string;
+  tailscaleNodeId?: string;
   serverId?: string;
   /** The user acknowledged this (plain ws://, non-Tailscale) URL as unencrypted on its network. */
   unencryptedAcknowledged?: boolean;
@@ -116,10 +120,68 @@ export interface HostSaveRequest {
   name: string;
   url: string;
   enabled?: boolean;
+  authMode?: 'token' | 'tailscale';
   /** Set or replace the token; omitted keeps the stored one. */
   token?: string;
   /** "I understand this connection is unencrypted on this network" (needed for a plain ws:// that is not loopback or Tailscale). */
   acknowledgeUnencrypted?: boolean;
+}
+
+export type EridaniAccountState =
+  | { status: 'signed-out'; origin: string; error?: string }
+  | { status: 'pending'; origin: string; userCode: string; verificationUrl: string; expiresAt: string }
+  | {
+      status: 'signed-in';
+      origin: string;
+      deviceId: string;
+      deviceName: string;
+      tailscaleNodeId?: string;
+      tailscaleDnsName?: string;
+      signedInAt: string;
+      error?: string;
+    };
+
+export interface EridaniServerInfo {
+  id: string;
+  name: string;
+  machine_id?: string | null;
+  server_id?: string | null;
+  tailscale_node_id?: string | null;
+  tailscale_dns_name?: string | null;
+  port?: number | null;
+  url?: string | null;
+  connected?: boolean;
+  last_seen_at?: string | null;
+}
+
+export interface EridaniDeviceInfo {
+  id: string;
+  kind: 'server' | 'app';
+  name: string;
+  tailscale_node_id?: string | null;
+  tailscale_dns_name?: string | null;
+  connected?: boolean;
+  last_seen_at?: string | null;
+}
+
+export interface EridaniWantedItem {
+  id: string;
+  host_id?: string | null;
+  tailscale_node_id: string;
+  name: string;
+  tailscale_dns_name?: string | null;
+  first_seen_at?: string | null;
+  last_seen_at?: string | null;
+}
+
+export interface WantedDeviceDTO {
+  tailscaleNodeId: string;
+  name: string;
+  tailscaleDnsName?: string;
+  lastSeenAt: number;
+  /** Present when Eridani knows this request so Approve / Dismiss can be clicked directly. */
+  wantedId?: string;
+  source: 'eridani' | 'server' | 'both';
 }
 
 /** The Settings "Test" button's request. */

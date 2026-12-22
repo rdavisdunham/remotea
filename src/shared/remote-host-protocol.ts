@@ -775,7 +775,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
 const SERVER_TYPES = new Set([
   'agentMessageTargetResult', 'agentMessageReceipt', 'glassfaceDaniReadResult', 'glassfaceReadResult', 'welcome', 'opened', 'openError', 'probed', 'ack', 'exit', 'size', 'meta',
   'sessionAdded', 'sessionUpdated', 'sessionClosed', 'groupUpserted', 'groupClosed',
-  'goingAway', 'pong', 'error', 'rpc', 'hooksStatus', 'fsResult', 'focus', 'teaResult', 'teaChanged', 'teaStream',
+  'goingAway', 'pong', 'error', 'rpc', 'hooksStatus', 'fsResult', 'focus', 'teaResult', 'teaChanged', 'teaStream', 'wantedDevices',
 ]);
 
 /**
@@ -813,6 +813,8 @@ export function parseServerMsg(raw: unknown): ServerMsg | null {
       return isObj(m.group) && isGroupId(m.group.id) ? (m as unknown as ServerMsg) : null;
     case 'groupClosed':
       return isGroupId(m.id) && isSurfaceIdList(m.sessionIds) ? (m as unknown as ServerMsg) : null;
+    case 'wantedDevices':
+      return Array.isArray(m.devices) ? (m as unknown as ServerMsg) : null;
     case 'rpc':
       return isSurfaceId(m.id) && typeof m.method === 'string' && RELAYED_RPC_METHODS.has(m.method) && isObj(m.params)
         ? (m as unknown as ServerMsg) : null;

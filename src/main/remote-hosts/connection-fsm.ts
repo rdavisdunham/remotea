@@ -14,6 +14,7 @@ import { TIMING } from '../../shared/remote-host-protocol';
 import type { HostConnState } from '../../shared/remote-hosts-types';
 
 export const AUTH_RETRY_MS = 5 * 60 * 1000;
+export const AWAITING_APPROVAL_RETRY_MS = 10 * 1000;
 
 export type FsmState = Exclude<HostConnState, 'ready'> | 'handshaking' | 'ready';
 
@@ -30,6 +31,7 @@ export type FsmEvent =
   | { type: 'opened' }
   | { type: 'welcome' }
   | { type: 'closed'; error?: string }
+  | { type: 'awaiting-approval'; error?: string }
   | { type: 'auth-failed' }
   | { type: 'wrong-server' }
   | { type: 'incompatible'; error?: string }
@@ -77,6 +79,11 @@ export function step(fsm: Fsm, ev: FsmEvent, rand: () => number = Math.random): 
         effects: [...down, { type: 'schedule-retry', ms: backoffDelay(attempt, rand) }],
       };
     }
+    case 'awaiting-approval':
+      return {
+        fsm: { state: 'awaiting-approval', attempt: fsm.attempt + 1, error: ev.error ?? 'Waiting to be added on another device' },
+        effects: [{ type: 'disconnect' }, ...down, { type: 'schedule-retry', ms: AWAITING_APPROVAL_RETRY_MS }],
+      };
     case 'auth-failed':
       return {
         fsm: { state: 'auth-failed', attempt: fsm.attempt + 1, error: 'The server rejected the token' },
@@ -90,14 +97,14 @@ export function step(fsm: Fsm, ev: FsmEvent, rand: () => number = Math.random): 
     case 'incompatible':
       return { fsm: { state: 'incompatible', attempt: 0, error: ev.error }, effects: [{ type: 'cancel-retry' }, { type: 'disconnect' }, ...down] };
     case 'retry':
-      if (fsm.state !== 'reconnecting' && fsm.state !== 'auth-failed' && fsm.state !== 'wrong-server') return { fsm, effects: [] };
+      if (fsm.state !== 'reconnecting' && fsm.state !== 'awaiting-approval' && fsm.state !== 'auth-failed' && fsm.state !== 'wrong-server') return { fsm, effects: [] };
       return { fsm: { ...fsm, state: 'connecting' }, effects: [{ type: 'connect' }] };
     case 'suspend':
       if (fsm.state === 'disabled' || fsm.state === 'incompatible') return { fsm, effects: [] };
       return { fsm: { state: 'suspended', attempt: 0 }, effects: [{ type: 'cancel-retry' }, { type: 'disconnect' }, ...down] };
     case 'wake':
       // Sleep, resume, unlock, focus: try right away instead of waiting out a backoff.
-      if (fsm.state === 'suspended' || fsm.state === 'reconnecting') {
+      if (fsm.state === 'suspended' || fsm.state === 'reconnecting' || fsm.state === 'awaiting-approval') {
         return { fsm: { state: 'connecting', attempt: 0 }, effects: [{ type: 'cancel-retry' }, { type: 'connect' }] };
       }
       return { fsm, effects: [] };

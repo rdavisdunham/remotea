@@ -115,6 +115,25 @@ contextBridge.exposeInMainWorld('remotea', {
       ipcRenderer.on(IPC_CHANNELS.RHOST_STATUS, handler);
       return () => ipcRenderer.removeListener(IPC_CHANNELS.RHOST_STATUS, handler);
     },
+    eridaniGetState: () => ipcRenderer.invoke(IPC_CHANNELS.RHOST_ERIDANI_GET) as Promise<import('../shared/remote-hosts-types').EridaniAccountState>,
+    eridaniStartSignIn: (origin?: string) => ipcRenderer.invoke(IPC_CHANNELS.RHOST_ERIDANI_SIGN_IN, origin) as Promise<{ ok: boolean; state?: import('../shared/remote-hosts-types').EridaniAccountState; error?: string }>,
+    eridaniCancelSignIn: () => ipcRenderer.send(IPC_CHANNELS.RHOST_ERIDANI_CANCEL),
+    eridaniSignOut: () => ipcRenderer.send(IPC_CHANNELS.RHOST_ERIDANI_SIGN_OUT),
+    eridaniRefresh: () => ipcRenderer.invoke(IPC_CHANNELS.RHOST_ERIDANI_REFRESH) as Promise<{ ok: boolean; error?: string; hosts: HostDTO[]; wanted: import('../shared/remote-hosts-types').WantedDeviceDTO[] }>,
+    onEridaniState: (callback: (state: import('../shared/remote-hosts-types').EridaniAccountState) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, state: import('../shared/remote-hosts-types').EridaniAccountState) => callback(state);
+      ipcRenderer.on(IPC_CHANNELS.RHOST_ERIDANI_STATE, handler);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.RHOST_ERIDANI_STATE, handler);
+    },
+    wantedList: () => ipcRenderer.invoke(IPC_CHANNELS.RHOST_WANTED_LIST) as Promise<import('../shared/remote-hosts-types').WantedDeviceDTO[]>,
+    approveWanted: (wantedId: string) => ipcRenderer.invoke(IPC_CHANNELS.RHOST_WANTED_APPROVE, wantedId) as Promise<{ ok: boolean; error?: string; wanted: import('../shared/remote-hosts-types').WantedDeviceDTO[] }>,
+    dismissWanted: (wantedId: string) => ipcRenderer.invoke(IPC_CHANNELS.RHOST_WANTED_DISMISS, wantedId) as Promise<{ ok: boolean; error?: string; wanted: import('../shared/remote-hosts-types').WantedDeviceDTO[] }>,
+    onWantedDevices: (callback: (devices: import('../shared/remote-hosts-types').WantedDeviceDTO[]) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, devices: import('../shared/remote-hosts-types').WantedDeviceDTO[]) => callback(devices);
+      ipcRenderer.on(IPC_CHANNELS.RHOST_WANTED, handler);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.RHOST_WANTED, handler);
+    },
+    switchDefaultHost: (oldHostId: string, newHostId: string) => ipcRenderer.invoke(IPC_CHANNELS.RHOST_SWITCH_DEFAULT, oldHostId, newHostId) as Promise<{ ok: boolean; hosts: HostDTO[] }>,
   },
   remoteSessions: {
     views: () => ipcRenderer.invoke(IPC_CHANNELS.RSESS_VIEWS) as Promise<RemoteRegistryView[]>,
