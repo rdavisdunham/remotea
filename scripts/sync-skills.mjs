@@ -20,12 +20,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, '.agents', 'skills');
 const copy = path.join(root, '.claude', 'skills');
 
-if (!existsSync(source)) {
-  console.error(`sync-skills: ${path.relative(root, source)} does not exist`);
-  process.exit(1);
-}
-
-const skills = readdirSync(source, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+// No `.agents/skills/` means the repo has no skills, which is not a failure.
+const skills = existsSync(source)
+  ? readdirSync(source, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)
+  : [];
 for (const skill of skills) {
   const target = path.join(copy, skill);
   rmSync(target, { recursive: true, force: true });
@@ -36,4 +34,6 @@ const orphans = existsSync(copy) ? readdirSync(copy).filter((name) => !skills.in
 for (const orphan of orphans) {
   console.warn(`sync-skills: .claude/skills/${orphan} has no source in .agents/skills/ and was left in place`);
 }
-console.log(`sync-skills: copied ${skills.length} skill(s) to ${path.relative(root, copy)}`);
+console.log(skills.length
+  ? `sync-skills: copied ${skills.length} skill(s) to ${path.relative(root, copy)}`
+  : 'sync-skills: no repo skills, nothing to copy');

@@ -41,7 +41,7 @@ npm run lint           # ESLint src/
 npm --prefix remote-server test                # session server, from WSL
 ```
 
-`resources/cli/` holds the built CLI that ships with the app. After changing `src/cli/`, run `npm run build:main` and copy `dist/cli/*.js` over it; `npm run verify:resources` checks the copy (only the release workflow runs it, so run it yourself). `resources/shell-integration/` mirrors `src/shell-integration/` byte for byte, so edit both.
+`resources/cli/` holds the built CLI that ships with the app. After changing `src/cli/`, run `npm run build:main` and copy `dist/cli/*.js` over it; `npm run verify:resources` checks the copy (only the release workflow runs it, so run it yourself).
 
 Testing in the real app (from WSL, on the PC that runs the server): `node scripts/desktop-test/harness.mjs up` runs a **test copy** of the app on this PC's Windows side, against a **test server** (port 7719), and drives it over the Chrome DevTools Protocol.
 - `eval`, `shot`, `type`, `key` and `screen` drive the app; `diag` reads its diagnostics; `down` stops both.
@@ -61,4 +61,4 @@ Debugging the real setup: `remotea logs` shows what each app reported (no conten
 
 ## Agent skills
 
-Task procedures live in repo skills, loaded only when a task matches. `.agents/skills/<name>/SKILL.md` is the source of truth, and Codex reads it there. `.claude/skills/` is a generated copy for Claude Code: edit `.agents/skills/`, then run `npm run sync:skills`. `npm test` fails while the two differ, and when a `SKILL.md` uses frontmatter outside the Agent Skills spec (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`), since the same file has to load in both agents.
+The repo has no skills at present. A task procedure that should load only when a task matches goes in a repo skill: `.agents/skills/<name>/SKILL.md` is the source of truth, and Codex reads it there. `.claude/skills/` is a generated copy for Claude Code: edit `.agents/skills/`, then run `npm run sync:skills`. `npm test` fails while the two differ, and when a `SKILL.md` uses frontmatter outside the Agent Skills spec (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`), since the same file has to load in both agents.
