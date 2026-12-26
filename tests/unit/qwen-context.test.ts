@@ -6,7 +6,6 @@ import {
   applyQwenHooks,
   ensureQwenContext,
   ensureQwenHooks,
-  ensureQwenMcp,
   getQwenContextPath,
   getQwenHome,
   getQwenSettingsPath,
@@ -69,7 +68,6 @@ describe('qwen context', () => {
     it('writes nothing when ~/.qwen does not exist', () => {
       ensureQwenContext();
       ensureQwenHooks();
-      ensureQwenMcp();
       expect(fs.existsSync(path.join(tmp, '.qwen'))).toBe(false);
     });
   });
@@ -148,15 +146,20 @@ describe('qwen context', () => {
   describe('settings.json on disk', () => {
     beforeEach(() => fs.mkdirSync(path.join(tmp, '.qwen')));
 
-    it('adds hooks and MCP, then removes both, restoring the user\'s file', () => {
+    it('adds hooks and no MCP entry, then removes them, restoring the user\'s file', () => {
       fs.writeFileSync(getQwenSettingsPath(), JSON.stringify(userSettings(), null, 2));
       ensureQwenHooks();
-      ensureQwenMcp();
       const written = JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'));
       expect(written.hooks.SessionStart).toBeDefined();
-      expect(written.mcpServers['chrome-devtools'].args).toContain('--browserUrl=http://127.0.0.1:9222');
-      expect(written.mcpServers.mine).toEqual({ command: 'my-server' });
+      expect(written.mcpServers).toEqual({ mine: { command: 'my-server' } });
       removeQwenHooks();
+      expect(JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'))).toEqual(userSettings());
+    });
+
+    it('takes back the chrome-devtools entry an older version wrote', () => {
+      const settings = userSettings();
+      const old = { command: 'npx', args: ['-y', 'chrome-devtools-mcp@1.7.0', '--browserUrl=http://127.0.0.1:9222'] };
+      fs.writeFileSync(getQwenSettingsPath(), JSON.stringify({ ...settings, mcpServers: { ...settings.mcpServers, 'chrome-devtools': old } }, null, 2));
       removeQwenMcp();
       expect(JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'))).toEqual(userSettings());
     });
@@ -191,7 +194,6 @@ describe('qwen context', () => {
     it('keeps a chrome-devtools entry the user pointed elsewhere', () => {
       const own = { mcpServers: { 'chrome-devtools': { command: 'npx', args: ['chrome-devtools-mcp@latest'] } } };
       fs.writeFileSync(getQwenSettingsPath(), JSON.stringify(own));
-      ensureQwenMcp();
       removeQwenMcp();
       expect(JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'))).toEqual(own);
     });

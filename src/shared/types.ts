@@ -611,12 +611,6 @@ export interface AgentBatchParams {
   workspaceId?: WorkspaceId;
 }
 
-// CDP Browser API
-export interface CDPSnapshot {
-  tree: string;
-  refCount: number;
-}
-
 // Shell
 export interface ShellInfo {
   name: string;
@@ -890,19 +884,7 @@ export const IPC_CHANNELS = {
   AGENT_LIST: 'agent:list',
   AGENT_KILL: 'agent:kill',
   AGENT_UPDATE: 'agent:update',
-  // CDP (browser.* pipe methods map to these internal IPC channels)
-  CDP_ATTACH: 'cdp:attach',
-  CDP_DETACH: 'cdp:detach',
   BROWSER_FOCUS_DEVTOOLS: 'browser:focus-devtools',
-  CDP_NAVIGATE: 'cdp:navigate',
-  CDP_SNAPSHOT: 'cdp:snapshot',
-  CDP_CLICK: 'cdp:click',
-  CDP_TYPE: 'cdp:type',
-  CDP_FILL: 'cdp:fill',
-  CDP_SCREENSHOT: 'cdp:screenshot',
-  CDP_GET_TEXT: 'cdp:get-text',
-  CDP_EVAL: 'cdp:eval',
-  CDP_WAIT: 'cdp:wait',
   /**
    * The back/forward stack of a browser pane's webview, read so it can be
    * persisted (#315). Takes the guest's webContentsId and answers only for a

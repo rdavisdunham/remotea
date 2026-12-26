@@ -12,7 +12,7 @@ remotea capabilities
 ```
 
 Read the returned `features` array. A desktop endpoint advertises `workspaces`,
-`splits`, `notifications`, `windows`, `browser`, `markdown`, `agents` and `status`.
+`splits`, `notifications`, `windows`, `markdown`, `agents` and `status`.
 A host hook bridge advertises only `status`: it is not a desktop control endpoint.
 A successful `remotea ping` (a legacy reachability probe) does **not** establish any
 command capability; the host bridge need not implement ping at all.
@@ -34,15 +34,14 @@ restriction on what you may otherwise do. Never print authentication tokens.
 
 ## Command scope
 
-- Desktop endpoint: use only command families advertised by capabilities. Browser
-  and markdown below require `browser` and `markdown` respectively; workspace,
-  window and agent control require their corresponding features.
+- Desktop endpoint: use only command families advertised by capabilities. Markdown
+  below requires `markdown`; workspace, window and agent control require their
+  corresponding features.
 - Host status bridge (`features: ["status"]`): `remotea report-agent`,
   `remotea release-agent` and `remotea report-subagent` report in their session scope.
   `remotea agent-state` is a desktop query and is not relayed by the host bridge.
-  Do not use browser, markdown, window or workspace control there. Missing browser
-  support does not disable status reporting. Follow reported errors for unavailable
-  status options; normal hooks may already report activity.
+  Do not use markdown, window or workspace control there. Follow reported errors
+  for unavailable status options; normal hooks may already report activity.
 - Host administration: `remotea status`, `remotea doctor`, `remotea hooks status`
   and `remotea eridani status` run the **host CLI**. The same `remotea` command
   picks its program by where it runs: inside a remotea terminal the commands above
@@ -54,33 +53,6 @@ restriction on what you may otherwise do. Never print authentication tokens.
   Eridani MCP tools for task/run decisions, questions and verification. MCP
   availability is stated in the run context; do not infer it from agent status.
   Agent activity, process exit and task acceptance are different facts.
-
-## Browser
-
-When the endpoint advertises `browser`, the desktop browser commands provide a
-shared view the user can watch. Prefer that view when it helps the task; respect
-the user's explicit tool preference. When this capability is absent, use normal
-browser tools. The browser runs on the desktop computer; `localhost` refers there,
-not to a host terminal's machine. Use a reachable host URL or configured tunnel.
-
-```bash
-remotea browser open <url>          # navigate
-remotea browser snapshot            # get accessibility tree with eN refs
-remotea browser click eN            # click element
-remotea browser type eN <text>      # type into element
-remotea browser fill eN <value>     # set input value
-remotea browser get-text            # get page text
-remotea browser screenshot          # capture screenshot
-remotea browser eval <js>           # run JavaScript
-remotea browser back                # go back
-remotea browser forward             # go forward
-remotea browser reload              # reload page
-remotea browser <verb> --surface <id>   # drive a specific pane's browser
-```
-
-Workflow: `browser open <url>` → `browser snapshot` → read tree → `browser click/type eN` → `browser snapshot` again.
-
-Refs (`e1`, `e2`...) expire after page changes — always re-snapshot.
 
 ## Markdown (desktop `markdown` capability)
 

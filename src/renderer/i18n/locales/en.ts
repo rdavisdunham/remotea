@@ -1121,7 +1121,6 @@ export const en = {
   'settings.integration.instructions': 'Agent instructions',
   'settings.integration.hooks': 'Status hooks',
   "settings.integration.orchestrator": "OpenCode status and task plugin",
-  "settings.integration.browserMcp": "Connect agent MCP tools to the desktop browser",
   // Sidebar — answering a blocked agent from outside its pane (issue #128)
   'workspaceRow.answerSent': 'Sent — waiting…',
   'workspaceRow.answerTitle': 'Answer without switching to this pane',

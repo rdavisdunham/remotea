@@ -121,8 +121,7 @@ describe('the CLI and the hook agree', () => {
     // regression that already happened once, so it is asserted rather than
     // trusted: `remote ? 30000 : 5000` in the hook was a copy of the CLI's rule
     // that stopped tracking it. (A bare /30000/ scan would be stricter but wrong
-    // — remotea.ts legitimately spends 30s elsewhere, on CDP navigation and the
-    // warm-pool backoff.)
+    // — remotea.ts legitimately spends 30s elsewhere, on the warm-pool backoff.)
     for (const file of ['remotea.ts', 'remotea-hook.ts']) {
       const code = read(file).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
       expect(code, `${file} should import the floor, not redeclare it`).not.toMatch(

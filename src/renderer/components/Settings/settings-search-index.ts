@@ -308,14 +308,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Connect your first host"
     },
     {
-      "key": "remote.host.tokenNote",
-      "label": "This token is for the desktop app only. Eridani links and phone pairing each use their own."
-    },
-    {
-      "key": "remote.host.add",
-      "label": "Add a host"
-    },
-    {
       "key": "remote.host.edit",
       "label": "Edit"
     },
@@ -344,16 +336,16 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "or"
     },
     {
-      "key": "remote.host.aboutTitle",
-      "label": "How hosts behave"
-    },
-    {
-      "key": "remote.host.lifetime",
-      "label": "Host terminals run on that machine’s Remotea server and can continue while the desktop is disconnected, if the host and service stay available. WSL on this same PC is still a host; PC sleep or shutdown can stop it. Disconnected process status is unknown. Devices share host sessions; each keeps its own arrangement."
+      "key": "remote.host.add",
+      "label": "Add a host"
     },
     {
       "key": "remote.host.setupTitle",
       "label": "Setting up another host"
+    },
+    {
+      "key": "remote.host.tokenNote",
+      "label": "This token is for the desktop app only. Eridani links and phone pairing each use their own."
     },
     {
       "key": "remote.host.eridani",
@@ -1928,6 +1920,10 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Device name"
     },
     {
+      "key": "settings.remote.pair.allTerminals",
+      "label": "Share all terminal tabs and work summaries"
+    },
+    {
       "key": "settings.remote.pair.scope",
       "label": "Access"
     },
@@ -2184,10 +2180,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "settings.integration.orchestrator",
       "label": "OpenCode status and task plugin"
-    },
-    {
-      "key": "settings.integration.browserMcp",
-      "label": "Connect agent MCP tools to the desktop browser"
     },
     {
       "key": "settings.integration.section",

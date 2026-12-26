@@ -12,7 +12,6 @@ import { reportIntegrationFailure } from './integration-failures';
  *
  *   ~/.qwen/QWEN.md         the remotea block, between markers (instructions)
  *   ~/.qwen/settings.json   `hooks` — the Claude set plus StopFailure (hooks)
- *                           `mcpServers.chrome-devtools` (browserMcp)
  *
  * ── Why every hook carries `--provider qwen` ────────────────────────────────
  *
@@ -41,7 +40,6 @@ import { LEGACY_PLUGIN_FILES } from '../shared/legacy-names';
 import type { OwnershipContext } from '../shared/artifact-ownership';
 import { desktopOwnershipContext } from './ownership-context';
 import {
-  applyChromeDevtoolsMcp,
   getHookScriptPath,
   stripChromeDevtoolsMcp,
   stripLegacyBlocks,
@@ -350,20 +348,8 @@ export function removeQwenHooks(): void {
 
 // ─── Browser MCP: ~/.qwen/settings.json `mcpServers` ─────────────────────────
 //
-// Qwen reads user-scope MCP servers from settings.json, in the same
-// `{command, args}` shape as Claude's ~/.claude.json — so the same entry, the
-// same "did remotea author this" test and the same inverse apply unchanged.
-
-export function ensureQwenMcp(): void {
-  try {
-    if (!isDirectory(getQwenHome())) return;
-    const changed = updateQwenSettings(getQwenSettingsPath(), s => applyChromeDevtoolsMcp(s).next, true);
-    if (changed) console.log('[remotea] Configured chrome-devtools-mcp in', getQwenSettingsPath(), '→ localhost:9222');
-  } catch (err) {
-    reportIntegrationFailure('Qwen Code', 'write', err);
-    console.warn('[remotea] Failed to update chrome-devtools-mcp for Qwen:', err);
-  }
-}
+// Older versions wrote the same `chrome-devtools` entry here as into Claude's
+// ~/.claude.json. Nothing writes it now; this takes back one that is still there.
 
 export function removeQwenMcp(): void {
   for (const home of qwenHomes()) {

@@ -318,10 +318,6 @@ export default function PaneWrapper({
           {surface.type === 'browser' && (
             <BrowserPane
               surfaceId={surface.id}
-              workspaceId={workspaceId}
-              // The layer above hides it; BrowserPane needs to know so a pane
-              // an agent drives can keep painting meanwhile.
-              visible={isVisible}
               onActivate={onActivate}
               focused={isFocused && isActive}
               // Remembered page, then the configured Start page, then blank.

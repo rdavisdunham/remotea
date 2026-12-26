@@ -57,7 +57,7 @@ describe('#148 Kiro steering', () => {
     expect(fs.existsSync(steering())).toBe(false);
     ensureKiroContext();
     expect(fs.existsSync(steering())).toBe(true);
-    expect(read()).toContain('remotea browser open');
+    expect(read()).toContain('remotea markdown <file>');
   });
 
   it('writes the same marker-wrapped block the other agents get', () => {

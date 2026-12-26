@@ -22,7 +22,7 @@ exports.DESKTOP_VERBS = [
     'list-workspaces', 'current-workspace', 'whoami', 'new-surface', 'close-surface', 'rename-surface',
     'focus-surface', 'list-surfaces', 'set-color-scheme', 'clear-color-scheme', 'list-themes', 'themes',
     'reload-config', 'config', 'locales', 'split', 'pane', 'close-pane', 'focus-pane', 'zoom-pane', 'list-panes',
-    'tree', 'layout', 'send', 'send-key', 'read-screen', 'prompts', 'trigger-flash', 'browser', 'agent',
+    'tree', 'layout', 'send', 'send-key', 'read-screen', 'prompts', 'trigger-flash', 'agent',
     'markdown', 'notify', 'list-notifications', 'clear-notifications', 'set-status', 'set-progress', 'log',
     'sidebar-state', 'crash-report', 'diff', 'hook', 'opencode-tui', 'agent-activity', 'raw-v1', 'report-agent',
     'report-metadata', 'report-subagent', 'report-session', 'answer-agent', 'release-agent', 'agent-state',

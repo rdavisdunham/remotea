@@ -554,11 +554,6 @@ contextBridge.exposeInMainWorld('remotea', {
   git: {
     view: (request: unknown, sourceSurfaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.GIT_VIEW, request, sourceSurfaceId),
   },
-  cdp: {
-    attach: (webContentsId: number, surfaceId?: string | null, workspaceId?: string | null) =>
-      ipcRenderer.send(IPC_CHANNELS.CDP_ATTACH, webContentsId, surfaceId, workspaceId),
-    detach: (webContentsId?: number) => ipcRenderer.send(IPC_CHANNELS.CDP_DETACH, webContentsId),
-  },
   window: {
     create: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_CREATE),
     close: (id: string) => ipcRenderer.send(IPC_CHANNELS.WINDOW_CLOSE, id),

@@ -2090,7 +2090,6 @@ export default function App() {
                 >
                   <BrowserPane
                     surfaceId={`browser-${ws.id}`}
-                    visible={ws.id === activeWorkspaceId}
                     // `|| undefined`, not `??` (issue #212). A workspace that has
                     // never opened its browser is saved with `browserUrl: ''`,
                     // and `''` is a value — it satisfies `??` and defeats

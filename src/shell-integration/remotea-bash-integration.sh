@@ -38,7 +38,7 @@ _remotea_next_ssh_event_seq() {
     _remotea_ssh_event_seq=$((_remotea_ssh_event_seq + 1))
 }
 
-# remotea CLI shortcut — Claude Code and users can just type: remotea browser open <url>
+# remotea CLI shortcut — Claude Code and users can just type: remotea identify
 #
 # Only where the cli-bin shim is not on PATH already. The shim honours REMOTEA_NODE
 # (#187) and this bare `node` does not, so in a Git Bash pane, which loads this

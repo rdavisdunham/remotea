@@ -1,6 +1,6 @@
 /** Diagnostics never include file contents, environment variables, tokens or error messages. */
 export type IntegrationProvider = 'Claude Code' | 'OpenCode' | 'Kiro' | 'omp' | 'pi' | 'Grok' | 'Antigravity' | 'Qwen Code';
-export type IntegrationFeatureName = 'instructions' | 'hooks' | 'orchestrator' | 'browserMcp';
+export type IntegrationFeatureName = 'instructions' | 'hooks' | 'orchestrator';
 export type IntegrationFileState = 'present' | 'missing' | 'modified' | 'error';
 
 export interface IntegrationFailure {
@@ -29,7 +29,7 @@ export interface IntegrationStatus {
 export function isIntegrationStatus(value: unknown): value is IntegrationStatus {
   if (!value || typeof value !== 'object') return false;
   const status = value as IntegrationStatus;
-  const features = ['instructions', 'hooks', 'orchestrator', 'browserMcp'];
+  const features = ['instructions', 'hooks', 'orchestrator'];
   const states = ['present', 'missing', 'modified', 'error'];
   return status.environment === 'desktop-user'
     && status.runtime === 'not-probed'

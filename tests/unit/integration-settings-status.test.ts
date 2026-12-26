@@ -10,7 +10,7 @@ import { useStore } from '../../src/renderer/store';
 
 const consent = {
   decision: 'granted',
-  features: { instructions: true, hooks: true, orchestrator: true, browserMcp: true },
+  features: { instructions: true, hooks: true, orchestrator: true },
 };
 const observed: IntegrationStatus = {
   environment: 'desktop-user', checkedAt: 1234, runtime: 'not-probed', failures: [],

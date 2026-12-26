@@ -77,7 +77,7 @@ describe('#231 pi context', () => {
     expect(fs.existsSync(agentsMd())).toBe(false);
     ensurePiContext();
     expect(fs.existsSync(agentsMd())).toBe(true);
-    expect(read()).toContain('remotea browser open');
+    expect(read()).toContain('remotea markdown <file>');
   });
 
   it('renders the CLI path like every other agent gets it (#158)', () => {
@@ -99,7 +99,7 @@ describe('#231 pi context', () => {
     expect(getPiContextFilePath()).toBe(path.join(agentDir(), 'AGENTS.override.md'));
 
     ensurePiContext();
-    expect(read(path.join(agentDir(), 'AGENTS.override.md'))).toContain('remotea browser open');
+    expect(read(path.join(agentDir(), 'AGENTS.override.md'))).toContain('remotea markdown <file>');
     expect(fs.existsSync(agentsMd())).toBe(false);
   });
 
@@ -119,7 +119,7 @@ describe('#231 pi context', () => {
     fs.mkdirSync(path.join(agentDir(), 'AGENTS.override.md'), { recursive: true });
     expect(getPiContextFilePath()).toBe(agentsMd());
     expect(() => ensurePiContext()).not.toThrow();
-    expect(read()).toContain('remotea browser open');
+    expect(read()).toContain('remotea markdown <file>');
   });
 
   it("leaves the user's own instructions alone", () => {
@@ -127,11 +127,11 @@ describe('#231 pi context', () => {
 
     ensurePiContext();
     expect(read()).toContain('Always run the tests.');
-    expect(read()).toContain('remotea browser open');
+    expect(read()).toContain('remotea markdown <file>');
 
     removePiContext();
     expect(read()).toContain('Always run the tests.');
-    expect(read()).not.toContain('remotea browser open');
+    expect(read()).not.toContain('remotea markdown <file>');
   });
 
   it('is idempotent and does not churn the file', () => {

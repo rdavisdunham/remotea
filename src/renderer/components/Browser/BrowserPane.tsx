@@ -1,9 +1,8 @@
-import { useState, useRef, useCallback, useEffect, type CSSProperties } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import AddressBar from './AddressBar';
 import { useT } from '../../i18n';
 import { popupBridgeSource } from './popup-bridge';
 import { BROWSER_BLANK_PAGE } from '../../utils/browser-start-page';
-import { useKeepRendering } from '../../utils/browser-keep-rendering';
 import {
   activeHistoryUrl,
   encodeHistoryRestoreSrc,
@@ -16,7 +15,6 @@ import '../../styles/browser.css';
 interface BrowserPaneProps {
   initialUrl?: string;
   surfaceId: string;
-  workspaceId?: string;
   onUrlChange?: (url: string) => void;
   /**
    * The back/forward stack this pane had (#315), restored on mount. Used only
@@ -26,13 +24,6 @@ interface BrowserPaneProps {
   initialHistory?: BrowserHistory;
   /** The stack changed — persist it beside the URL. */
   onHistoryChange?: (history: BrowserHistory) => void;
-  /**
-   * Is the pane on screen? False for a background tab and for every pane of an
-   * inactive workspace, which an ancestor hides with `visibility: hidden`. The
-   * pane cannot tell on its own in time to style the webview, so the parent
-   * that does the hiding says so.
-   */
-  visible?: boolean;
   /**
    * Focus this pane (#388). A click inside the page is handled by the guest
    * process and never reaches the host DOM, so the split-tree leaf's onClick
@@ -70,49 +61,6 @@ export function resolveInputUrl(input: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(input)}`;
 }
 
-/**
- * A hidden webview an agent is driving: painted, transparent, out of the way.
- *
- * `visibility: visible` overrides the hidden ancestor, so Chromium keeps the
- * guest rendering (frames, requestAnimationFrame, unthrottled timers) and
- * `capturePage` / `Page.captureScreenshot` get the frame they wait for.
- * `opacity: 0` keeps it from showing over the pane the user is looking at,
- * `pointer-events: none` lets the mouse through to that pane, and
- * `tabIndex = -1` keeps Tab from walking into it: a visible webview is
- * focusable again, and without it Tab from an input of the workspace on
- * screen moved focus into the hidden page.
- *
- * Measured in a bare Electron 43 harness: the window still showed the active
- * workspace, its hit test landed on the visible pane, Tab skipped the hidden
- * webview, and CDP clicks, the accessibility snapshot and both captures still
- * worked on the hidden page.
- */
-export const KEEP_RENDERING_STYLE: CSSProperties = {
-  visibility: 'visible',
-  opacity: 0,
-  pointerEvents: 'none',
-};
-
-/**
- * The webview's own style and tab index. Pure so every case is testable
- * without a webview.
- *
- * Nothing to show (a blank page) wins: hidden is exactly what that wants, on
- * screen or off. A hidden pane goes on painting only while an agent holds a
- * lease on it (utils/browser-keep-rendering.ts); every other hidden pane
- * inherits `visibility: hidden` and stays throttled like a background tab, as
- * it always has.
- */
-export function webviewHiding(s: {
-  isBlank: boolean;
-  visible: boolean;
-  keepRendering: boolean;
-}): { style?: CSSProperties; tabIndex?: number } {
-  if (s.isBlank) return { style: { visibility: 'hidden' } };
-  if (!s.visible && s.keepRendering) return { style: KEEP_RENDERING_STYLE, tabIndex: -1 };
-  return {};
-}
-
 export default function BrowserPane({
   // Blank, not the project's own GitHub repo (#232). A browser surface nobody
   // has given a URL has nowhere to be, and shipping the vendor's page as that
@@ -120,15 +68,12 @@ export default function BrowserPane({
   // as if the user had chosen it. See utils/browser-start-page.ts.
   initialUrl = BROWSER_BLANK_PAGE,
   surfaceId,
-  workspaceId,
   onUrlChange,
   initialHistory,
   onHistoryChange,
-  visible = true,
   onActivate,
   focused,
 }: BrowserPaneProps) {
-  const keepRendering = useKeepRendering(surfaceId);
   // src is fixed to the initial page; all later navigation goes through loadURL
   // (below). Binding src to a mutable url state AND calling loadURL made every
   // navigation trigger two loads of the same URL, which raced and produced a
@@ -232,16 +177,6 @@ export default function BrowserPane({
     };
   }, []);
 
-  const wcIdRef = useRef<number | null>(null);
-  // Register this pane's webview as a CDP target, tagged with its surface and
-  // workspace so main can route per-caller browser commands here (issues #27, #62).
-  const claimCdp = useCallback(() => {
-    const wcId = webviewRef.current?.getWebContentsId?.();
-    if (wcId && window.remotea?.cdp?.attach) {
-      wcIdRef.current = wcId;
-      window.remotea.cdp.attach(wcId, surfaceId, workspaceId ?? null);
-    }
-  }, [surfaceId, workspaceId]);
   // `target="_blank"` links and `window.open()` used to be silently dropped by
   // a webview with no `allowpopups`, so they read as dead buttons (issue #126).
   // The bridge opens them in place; a sized popup goes native (#281).
@@ -275,24 +210,13 @@ export default function BrowserPane({
   useEffect(() => {
     const wv = webviewRef.current;
     if (!wv) return;
-    const onDomReady = () => { claimCdp(); installPopupBridge(); };
-    // A dead guest renderer used to leave a permanently stale CDP target: detach
-    // was reachable only from this effect's cleanup — i.e. only from a React
-    // unmount — so a webview that died while the component stayed mounted kept
-    // its entry in the bridge, kept matching by surface id, and answered every
-    // browser command with `browser_not_open` with no way back short of closing
-    // the pane (issue #155). Attach only re-runs on dom-ready, and a dead
-    // renderer does not reload itself, so nothing re-attached either.
+    const onDomReady = () => installPopupBridge();
+    // A guest renderer that dies does not reload itself, so the pane would stay
+    // a dead rectangle: reload it, at most once per cooldown.
     const onGone = () => {
-      if (wcIdRef.current !== null) window.remotea?.cdp?.detach?.(wcIdRef.current);
-      wcIdRef.current = null;
       const now = Date.now();
       if (now - lastRecoveryRef.current < RECOVERY_COOLDOWN_MS) return;
       lastRecoveryRef.current = now;
-      // Reload so the SAME pane comes back and re-attaches on its next
-      // dom-ready. Without this the bridge heals by adopting or creating a
-      // different browser, leaving this surface a dead rectangle that
-      // list-surfaces still advertises as a browser.
       try { wv.reload(); } catch { /* already torn down */ }
     };
     wv.addEventListener('dom-ready', onDomReady);
@@ -304,11 +228,8 @@ export default function BrowserPane({
       wv.removeEventListener('render-process-gone', onGone);
       wv.removeEventListener('crashed', onGone);
       wv.removeEventListener('destroyed', onGone);
-      // Only detach if this pane still owns the connection — closing a split-tree
-      // browser pane must not kill another open pane's CDP (issue #27).
-      if (wcIdRef.current !== null) window.remotea?.cdp?.detach?.(wcIdRef.current);
     };
-  }, [claimCdp, installPopupBridge]);
+  }, [installPopupBridge]);
 
   // Listen for programmatic navigation (e.g. auto-navigate on dev server detection)
   useEffect(() => {
@@ -328,8 +249,7 @@ export default function BrowserPane({
    * It needs a placeholder rather than just letting `about:blank` through,
    * because a blank guest page paints WHITE regardless of the app's theme, and a
    * white rectangle where a dark pane should be reads as a crash, not as "empty".
-   * Hidden with `visibility`, never unmounting, so the webview keeps its CDP
-   * registration.
+   * Hidden with `visibility`, never unmounting, so the guest page survives.
    */
   const isBlank = !currentUrl || currentUrl === BROWSER_BLANK_PAGE;
   /**
@@ -339,7 +259,7 @@ export default function BrowserPane({
   const barUrl = isBlank ? '' : currentUrl;
 
   return (
-    <div className="browser-pane" onMouseDownCapture={claimCdp}>
+    <div className="browser-pane">
       <AddressBar
         url={barUrl}
         isLoading={isLoading}
@@ -364,10 +284,9 @@ export default function BrowserPane({
           // `true` on an element it does not know rather than writing it.
           {...{ allowpopups: 'true' }}
           className="browser-pane__webview"
-          // Hidden rather than unmounted: unmounting destroys the guest page and
-          // its CDP registration. Same reason keep-alive tabs use visibility. A
-          // pane an agent drives keeps painting while hidden: see webviewHiding.
-          {...webviewHiding({ isBlank, visible, keepRendering })}
+          // Hidden rather than unmounted: unmounting destroys the guest page.
+          // Same reason keep-alive tabs use visibility.
+          style={isBlank ? { visibility: 'hidden' } : undefined}
         />
         {isBlank && (
           <div className="browser-pane__blank">

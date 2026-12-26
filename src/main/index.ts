@@ -10,7 +10,6 @@ import { isPtyCrashGuardInstalled } from './pty-manager';
 import { logDiagnostic, getDiagnosticsPath } from './crash-diagnostics';
 import { armExitWatchdog } from './exit-watchdog';
 import { planQuit } from './quit-sequence';
-import { handleBrowserV2 } from './v2-browser';
 import {
   windowOpenPolicy,
   willNavigatePolicy,
@@ -34,7 +33,6 @@ import {
 } from './agent-spawn-target';
 import { PipeServer } from './pipe-server';
 import { PortScanner } from './port-scanner';
-import { CDPProxy } from './cdp-proxy';
 import { IPC_CHANNELS, SurfaceId, PaneId, WorkspaceId } from '../shared/types';
 import { getPipePath, getAppDataDir, ensurePipeToken, getAppUserModelId } from '../shared/instance';
 import { isFileEditTool } from '../shared/agent-tools';
@@ -98,8 +96,8 @@ import os from 'os';
 import path from 'path';
 import { RELAYED_RPC_METHODS } from '../shared/remote-host-protocol';
 
-// Route the V2 methods that live in their own modules: browser.* (per-caller
-// isolated routing, issue #62) and the uniform renderer-bridge methods. Returns
+// Route the V2 methods that live in their own modules, among them the uniform
+// renderer-bridge methods. Returns
 // true when the method was handled here so the main switch can be skipped.
 // What workspace manifests (#284) need from main: the one typed-delivery path
 // into a live PTY (#251), and main.log.
@@ -121,10 +119,6 @@ function routeSpecialV2(
   // that owns the other workspace.* methods. None of them can grant trust.
   if (WORKSPACE_MANIFEST_METHODS.has(request.method)) {
     handleWorkspaceManifestV2(request.method, request.params, respond, respondError, manifestHost);
-    return true;
-  }
-  if (request.method.startsWith('browser.')) {
-    handleBrowserV2(request.method, request.params, respond, respondError);
     return true;
   }
   if (request.method.startsWith('window.')) {
@@ -154,7 +148,7 @@ function routeSpecialV2(
 // round trip into a renderer, because the split tree lives in the Zustand store
 // and main has no copy of it.
 //
-// Two rules, both the ones `engineForSurface` in v2-browser.ts learned:
+// Two rules:
 //
 //  - ASK EVERY WINDOW, first real answer wins. A workspace is not a window
 //    (#143), so the first window's store knows nothing about a pane in the
@@ -311,7 +305,6 @@ const pipeToken = ensurePipeToken();
 process.env.REMOTEA_PIPE_TOKEN = pipeToken;
 const pipeServer = new PipeServer(getPipePath(), pipeToken);
 const portScanner = new PortScanner();
-const cdpProxy = new CDPProxy();
 
 // Strip MOTW (Mark of the Web) Zone.Identifier ADS from app directory.
 // Windows blocks taskbar pinning and shows security warnings for downloaded files.
@@ -816,7 +809,7 @@ app.setAppUserModelId(getAppUserModelId());
 stripMotw();
 
 // Single-instance lock (issue #32). Outside a remotea-spawned shell, `remotea` on PATH
-// resolves to the GUI exe rather than the CLI, so `remotea browser open <url>` (and
+// resolves to the GUI exe rather than the CLI, so `remotea open <url>` (and
 // any stray re-launch) would otherwise spawn a SECOND window and ignore its args.
 // Holding the lock makes the second launch hand off to the running instance,
 // which just focuses its window.
@@ -1504,7 +1497,7 @@ app.whenReady().then(() => {
     if (!isQuitting) scheduleAutoSave();
   });
 
-  registerIpcHandlers(windowManager, cdpProxy);
+  registerIpcHandlers(windowManager);
   // Capture a new conversation promptly, rather than waiting for the 30s tick.
   let sessionSavePending: ReturnType<typeof setTimeout> | undefined;
   onAgentSessionChanged(() => {
@@ -1715,7 +1708,6 @@ app.whenReady().then(() => {
 
   // Start named pipe server
   pipeServer.start();
-  cdpProxy.start().catch(() => {}); // CDP proxy is optional — don't crash if ports are busy
 
   // Remote Console (#254). After the pipe, so `remote.status` never answers for
   // a runtime that has not been created; off by default, in which case start()
@@ -1858,7 +1850,7 @@ app.whenReady().then(() => {
         respond({ name: 'remotea', version: app.getVersion(), platform: 'win32' });
         break;
       case 'system.capabilities':
-        respond({ protocols: ['v1', 'v2'], features: ['workspaces', 'splits', 'notifications', 'windows', 'browser', 'markdown', 'agents', 'status'] });
+        respond({ protocols: ['v1', 'v2'], features: ['workspaces', 'splits', 'notifications', 'windows', 'markdown', 'agents', 'status'] });
         break;
       // workspace.* and pane.split/close handled by handleBridgeV2 (./v2-bridge).
       // window.* handled by handleWindowV2 above.
@@ -2248,7 +2240,6 @@ app.whenReady().then(() => {
         break;
       }
 
-      // browser.* handled by handleBrowserV2 (./v2-browser) — per-caller isolation (#62).
       case 'agent.spawn': {
         (async () => {
           try {
@@ -2521,7 +2512,6 @@ app.on('will-quit', (event) => {
   // them later than they happen today.
   ptyManager.killAll();
   pipeServer.stop();
-  cdpProxy.stop();
   portScanner.stop();
   sshDetector.stop();
 

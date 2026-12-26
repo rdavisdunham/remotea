@@ -4,8 +4,6 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {
   applyRemoteaHooks,
-  buildChromeDevtoolsMcpServer,
-  CHROME_DEVTOOLS_MCP_PACKAGE,
   isRemoteaAuthoredMcpEntry,
   removeRemoteaHooks,
   stripRemoteaBlock,
@@ -147,22 +145,13 @@ describe('parseConsent (issue #132)', () => {
 });
 
 describe('safe agent integration defaults', () => {
-  it('pins chrome-devtools-mcp to an exact version', () => {
-    expect(CHROME_DEVTOOLS_MCP_PACKAGE).toMatch(/^chrome-devtools-mcp@\d+\.\d+\.\d+$/);
-    expect(CHROME_DEVTOOLS_MCP_PACKAGE).not.toContain('@latest');
-    expect(buildChromeDevtoolsMcpServer()).toEqual({
+  // Every version that wrote the entry is recognised, pinned or not, so the
+  // removal reaches them all.
+  it('recognises its own MCP entry across pins', () => {
+    expect(isRemoteaAuthoredMcpEntry({
       command: 'npx',
-      args: ['-y', CHROME_DEVTOOLS_MCP_PACKAGE, '--browserUrl=http://127.0.0.1:9222'],
-    });
-  });
-
-  // The pin is a migration: existing installs carry `@latest` and have to be
-  // moved off it. What must NOT happen is the write path rewriting an entry the
-  // user retuned — uninstall already takes care to leave those alone
-  // (removeChromeDevtoolsConfig), and a plain "is this what I want" inequality
-  // would clobber them on every single launch. That is the issue #132 mistake.
-  it('recognises its own MCP entry across pins, so @latest can be migrated', () => {
-    expect(isRemoteaAuthoredMcpEntry(buildChromeDevtoolsMcpServer())).toBe(true);
+      args: ['-y', 'chrome-devtools-mcp@1.7.0', '--browserUrl=http://127.0.0.1:9222'],
+    })).toBe(true);
     expect(isRemoteaAuthoredMcpEntry({
       command: 'npx',
       args: ['-y', 'chrome-devtools-mcp@latest', '--browserUrl=http://127.0.0.1:9222'],
@@ -196,7 +185,7 @@ describe('safe agent integration defaults', () => {
       expect(INTEGRATION_CONSENT_DETAIL).toContain(event);
     }
     expect(INTEGRATION_CONSENT_DETAIL).toContain('~/.config/opencode/plugin/remotea.js');
-    expect(INTEGRATION_CONSENT_DETAIL).toContain('pinned chrome-devtools-mcp');
+    expect(INTEGRATION_CONSENT_DETAIL).not.toContain('chrome-devtools');
   });
 
   it('discloses the Grok files in the dialog AND beside the toggles that write them (#259)', () => {

@@ -71,8 +71,7 @@
 
 /* The webview and anything laid over it. Positioned so the blank-page
    placeholder can cover the viewport without unmounting the <webview>
-   underneath it — unmounting would destroy the guest page and its CDP
-   registration. */
+   underneath it — unmounting would destroy the guest page. */
 .browser-pane__body {
   position: relative;
   flex: 1;
@@ -89,7 +88,7 @@
    `about:blank` through, because a blank guest page paints WHITE whatever the
    app theme is, and a white rectangle where a dark pane should be reads as a
    crash rather than as "empty". An absolute overlay, so the webview keeps its
-   size and its CDP registration. */
+   size. */
 .browser-pane__blank {
   position: absolute;
   inset: 0;

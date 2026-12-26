@@ -12,7 +12,7 @@ try {
     $PSDefaultParameterValues['Out-File:Encoding'] = 'utf8'
 } catch {}
 
-# remotea CLI shortcut — Claude Code and users can just type: remotea browser open <url>
+# remotea CLI shortcut — Claude Code and users can just type: remotea identify
 function remotea { node "$env:REMOTEA_CLI" @args }
 
 # Named pipe client helper. State updates carry an "auth <token> " prefix —

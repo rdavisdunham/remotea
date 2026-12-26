@@ -65,7 +65,7 @@ describe('#165 omp context', () => {
     expect(fs.existsSync(agentsMd())).toBe(false);
     ensureOmpContext();
     expect(fs.existsSync(agentsMd())).toBe(true);
-    expect(read()).toContain('remotea browser open');
+    expect(read()).toContain('remotea markdown <file>');
   });
 
   it('renders the CLI path like every other agent gets it (#158)', () => {
@@ -82,11 +82,11 @@ describe('#165 omp context', () => {
 
     ensureOmpContext();
     expect(read()).toContain('Always run the tests.');
-    expect(read()).toContain('remotea browser open');
+    expect(read()).toContain('remotea markdown <file>');
 
     removeOmpContext();
     expect(read()).toContain('Always run the tests.');
-    expect(read()).not.toContain('remotea browser open');
+    expect(read()).not.toContain('remotea markdown <file>');
   });
 
   it('is idempotent and does not churn the file', () => {
@@ -166,7 +166,7 @@ describe('#165 omp context', () => {
 
     ensureOmpContext();
     ensureOmpExtension();
-    expect(fs.readFileSync(path.join(agentDir, 'AGENTS.md'), 'utf-8')).toContain('remotea browser open');
+    expect(fs.readFileSync(path.join(agentDir, 'AGENTS.md'), 'utf-8')).toContain('remotea markdown <file>');
     const extension = path.join(agentDir, 'extensions', 'remotea.js');
     expect(fs.readFileSync(extension, 'utf-8')).toContain('remotea-plugin-version:');
     // Nothing is written into the default root while the override is set.

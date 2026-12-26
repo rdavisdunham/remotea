@@ -24,7 +24,7 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 
 ## Implemented alignment
 
-- Task-based help, onboarding and CLI instructions distinguish desktop, host, phone and Eridani contexts. Agent instructions discover endpoint capabilities; a status-only host bridge does not advertise desktop browser/window/query controls.
+- Task-based help, onboarding and CLI instructions distinguish desktop, host, phone and Eridani contexts. Agent instructions discover endpoint capabilities; a status-only host bridge does not advertise desktop window/query controls.
 - Product destinations are centralized. Remotea's support links are primary and upstream MIT attribution remains.
 - Settings retain their old IDs and values, gain grouped search and section-specific ownership/apply-time explanations, and move agent integration into a dedicated page. The full field inventory includes file-only and main-owned settings.
 - Location selection is independent of shell text in the UI. Existing serialized forms are decoded, explicit local system-shell choices survive inherited remote defaults, and profile directories use the selected execution location's separator.
@@ -47,7 +47,7 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 | Local files/Git/worktrees | Retained; supplied source-aware IPC requests reject remote/unknown ownership; legacy cwd-only calls retain desktop-local semantics |
 | Remote files | Source-bound file routing, optimistic save protection and change statistics retained |
 | Prompt history, resume and detection | Retained; help describes what is saved, restarted or inferred |
-| Browser pane and automation | The built-in browser pane and its automation are retained as desktop-owned services, including their existing capability boundaries. The agent-browser engine was removed (2026-12-26) |
+| Browser pane and automation | The built-in browser pane is retained for browsing by hand. Its automation was removed (2026-12-26): the agent-browser engine, the CDP proxy, the `remotea browser` verbs, the `browser.*` pipe methods and the `chrome-devtools` MCP entry. No agent can drive a browser through the app |
 | Legacy orchestration | Removed (2026-11-18). Its design is recorded in `docs/remotea/orchestrator-architecture.md`. The OpenCode status plugin keeps the `orchestrator` consent key |
 | Phone console | Default-off listener, pairing, viewer/control permissions and separate input dispatch retained |
 

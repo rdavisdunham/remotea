@@ -20,9 +20,8 @@ export function isHttpUrl(value: unknown): value is string {
 /**
  * `link.open` from main, i.e. a URL an agent or CLI asked remotea to open.
  *
- * It deliberately goes through `openInRemoteaBrowser` and NOT `remotea browser open`:
- * this is a human-facing link click, so it follows `openLinksExternally` and
- * lands in the workspace's panel, not the caller's agent-bound browser (#62).
+ * It goes through `openInRemoteaBrowser`: this is a human-facing link click, so
+ * it follows `openLinksExternally` and lands in the workspace's panel.
  */
 export function openLinkFromBridge(url: unknown): boolean {
   if (!isHttpUrl(url)) return false;

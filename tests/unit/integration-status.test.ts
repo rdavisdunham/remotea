@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readIntegrationStatus } from '../../src/main/integration-status';
-import { applyConsent } from '../../src/main/agent-integration';
+import { applyConsent, parseConsent } from '../../src/main/agent-integration';
 import { clearIntegrationFailures, integrationFailures, reportIntegrationFailure } from '../../src/main/integration-failures';
 import { ensureKiroContext } from '../../src/main/kiro-context';
 import { readRenderedInstructions } from '../../src/main/agent-instructions';
@@ -59,13 +59,34 @@ describe('read-only desktop integration observations', () => {
     write('.claude/settings.json', '{}');
     write('.claude.json', JSON.stringify({ oauth: { token: 'PRIVATE_CREDENTIAL' } }));
     applyConsent({ decision: 'granted', features: {
-      instructions: true, hooks: true, orchestrator: true, browserMcp: true,
+      instructions: true, hooks: true, orchestrator: true,
     } });
     const status = readIntegrationStatus();
     expect(status.files.filter(file => file.state !== 'present')).toEqual([]);
     expect(JSON.stringify(status)).not.toContain('PRIVATE_CREDENTIAL');
     expect(JSON.stringify(status)).not.toContain(readRenderedInstructions()!.trim());
     expect(status.failures).toEqual([]);
+  });
+
+  it('writes no chrome-devtools MCP entry for Claude or Qwen, and takes back one an older version wrote', () => {
+    const written = { command: 'npx', args: ['-y', 'chrome-devtools-mcp@1.7.0', '--browserUrl=http://127.0.0.1:9222'] };
+    fs.mkdirSync(path.join(home, '.qwen'));
+    write('.claude/settings.json', '{}');
+    write('.claude.json', JSON.stringify({ numStartups: 3 }));
+    // A record as an older version stored it, with the browser switch on.
+    const granted = parseConsent({ decision: 'granted', features: { browserMcp: true } });
+    applyConsent(granted);
+    const read = (relative: string) => JSON.parse(fs.readFileSync(path.join(home, relative), 'utf8'));
+    expect(read('.claude.json')).toEqual({ numStartups: 3 });
+    expect(read('.claude/settings.json').mcpServers).toBeUndefined();
+    expect(read('.claude/settings.json').enabledPlugins).toBeUndefined();
+    expect(read('.qwen/settings.json').mcpServers).toBeUndefined();
+
+    write('.claude.json', JSON.stringify({ numStartups: 3, mcpServers: { 'chrome-devtools': written } }));
+    write('.qwen/settings.json', JSON.stringify({ mcpServers: { 'chrome-devtools': written, mine: { command: 'my-server' } } }));
+    applyConsent(granted);
+    expect(read('.claude.json')).toEqual({ numStartups: 3 });
+    expect(read('.qwen/settings.json').mcpServers).toEqual({ mine: { command: 'my-server' } });
   });
 
   it('distinguishes managed blocks, user text and modified content without rewriting anything', () => {
@@ -99,7 +120,7 @@ describe('read-only desktop integration observations', () => {
     expect(observation('Kiro', 'instructions')).toMatchObject({ state: 'error', code: 'EISDIR' });
     fs.rmdirSync(blocked);
     applyConsent({ decision: 'granted', features: {
-      instructions: true, hooks: false, orchestrator: false, browserMcp: false,
+      instructions: true, hooks: false, orchestrator: false,
     } });
     expect(observation('Kiro', 'instructions').state).toBe('present');
     expect(integrationFailures()).toEqual([]);

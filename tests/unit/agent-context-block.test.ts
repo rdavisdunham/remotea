@@ -30,11 +30,11 @@ describe('global agent-context block (issue #152)', () => {
   });
 
   it('discovers endpoint capabilities before selecting a command family', () => {
-    const beforeBrowser = BLOCK.substring(0, BLOCK.indexOf('## Browser'));
-    expect(beforeBrowser).toContain('remotea identify');
-    expect(beforeBrowser).toContain('remotea capabilities');
-    expect(beforeBrowser).toMatch(/successful `remotea ping`[^]*does \*\*not\*\* establish/);
-    expect(beforeBrowser).toContain('features: ["status"]');
+    const beforeCommands = BLOCK.substring(0, BLOCK.indexOf('## Markdown'));
+    expect(beforeCommands).toContain('remotea identify');
+    expect(beforeCommands).toContain('remotea capabilities');
+    expect(beforeCommands).toMatch(/successful `remotea ping`[^]*does \*\*not\*\* establish/);
+    expect(beforeCommands).toContain('features: ["status"]');
   });
 
   it('keeps normal tools available when discovery fails without claiming the app stopped', () => {
@@ -60,7 +60,6 @@ describe('global agent-context block (issue #152)', () => {
     // — it was "Do NOT use Playwright, Firecrawl, or WebSearch", which leaves an
     // agent that believes it with no reason to look for another way.
     expect(BLOCK).not.toMatch(/Do NOT use Playwright/);
-    expect(BLOCK).toMatch(/prefer the `wmux browser` commands|prefer/i);
   });
 
   it('is one file AND one reader, so all three agents get the same fix', () => {

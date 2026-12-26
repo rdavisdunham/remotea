@@ -6,8 +6,6 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.COMMAND_SPECS = exports.RAW_V1_VERBS = exports.OPEN_URL_TIMEOUT_MS = void 0;
 exports.cliPipePath = cliPipePath;
-exports.timeoutMessage = timeoutMessage;
-exports.browserRequest = browserRequest;
 exports.openUrlArg = openUrlArg;
 exports.subcommandError = subcommandError;
 exports.formatRemoteStatus = formatRemoteStatus;
@@ -310,8 +308,7 @@ function sendV1(command) {
     });
 }
 /**
- * How long to wait for a V2 reply before giving up. Only the browser verbs
- * currently need more than this — see BROWSER_CMDS. The reasoning behind the
+ * How long to wait for a V2 reply before giving up. The reasoning behind the
  * number, and behind the floor that raises it on a slow transport, lives with
  * it in transport-deadline.ts.
  */
@@ -324,16 +321,13 @@ function deadline(base) {
  *
  * The bare 'timeout' this used to reject with named neither the method nor the
  * deadline, so an operation that was merely slow was indistinguishable from a
- * broken install — and since the deadline was also shorter than the server's own
- * budget, it was usually the *only* thing a slow browser command ever printed.
+ * broken install.
  */
 function timeoutMessage(method, timeoutMs) {
     return `${method} timed out after ${timeoutMs}ms — remotea accepted the request but sent no reply. The command may still have completed.`;
 }
 function sendV2(method, params = {}, timeoutMs = transport_deadline_1.DEFAULT_V2_TIMEOUT_MS) {
-    // Every command carries the caller's surface (REMOTEA_SURFACE_ID). Browser
-    // commands use it to route each agent to its OWN browser pane, so concurrent
-    // agents no longer share and clobber one browser window (issue #62); the
+    // Every command carries the caller's surface (REMOTEA_SURFACE_ID). The
     // workspace/pane/surface commands use it to answer about the window the
     // calling shell actually lives in rather than an arbitrary one (issue #141).
     if (params.caller === undefined && process.env.REMOTEA_SURFACE_ID) {
@@ -406,84 +400,6 @@ function stripFlag(args, name) {
     return copy;
 }
 const print = (v) => console.log(JSON.stringify(v, null, 2));
-/**
- * Server-side budgets a browser command can legitimately spend before it is even
- * able to reply. Mirrored from the main process so the CLI can outwait it:
- *
- *   BROWSER_READY_MS   v2-browser.ts readies a browser first — it splits a pane
- *                      and then polls up to 5s for CDP to attach.
- *   CDP_NAVIGATE_MS    cdp-bridge.ts navigate() waits for did-finish-load.
- *   CDP_WAIT_MS        cdp-bridge.ts wait() polls for a ref.
- *
- * Both cdp-bridge budgets already exceeded the old flat 5s CLI deadline on their
- * own, so `browser open` on any slow page and `browser wait` on any absent ref
- * could not report anything but 'timeout' — including when they went on to
- * succeed. Keep these in step if the main-process defaults change.
- */
-const BROWSER_READY_MS = 5000;
-const CDP_NAVIGATE_MS = 30000;
-const CDP_WAIT_MS = 10000;
-/** Pane split plus the executeJavaScript round-trips around it. */
-const BROWSER_SLACK_MS = 5000;
-/** The CLI deadline for a browser verb whose own server-side budget is `verbMs`. */
-const browserDeadline = (verbMs) => BROWSER_READY_MS + verbMs + BROWSER_SLACK_MS;
-// Each browser subcommand maps to the V2 request it issues.
-const BROWSER_CMDS = {
-    open: (args) => ({
-        method: 'browser.navigate',
-        params: { url: args[2] },
-        timeoutMs: browserDeadline(CDP_NAVIGATE_MS),
-    }),
-    snapshot: () => ({ method: 'browser.snapshot', params: {}, timeoutMs: browserDeadline(0) }),
-    click: (args) => ({ method: 'browser.click', params: { ref: args[2] }, timeoutMs: browserDeadline(0) }),
-    type: (args) => ({
-        method: 'browser.type',
-        params: { ref: args[2], text: args.slice(3).join(' ') },
-        timeoutMs: browserDeadline(0),
-    }),
-    fill: (args) => ({
-        method: 'browser.fill',
-        params: { ref: args[2], value: args.slice(3).join(' ') },
-        timeoutMs: browserDeadline(0),
-    }),
-    screenshot: (args) => ({
-        method: 'browser.screenshot',
-        params: { fullPage: args.includes('--full') },
-        timeoutMs: browserDeadline(0),
-    }),
-    'get-text': (args) => ({ method: 'browser.get_text', params: { ref: args[2] }, timeoutMs: browserDeadline(0) }),
-    eval: (args) => ({ method: 'browser.eval', params: { js: args.slice(2).join(' ') }, timeoutMs: browserDeadline(0) }),
-    wait: (args) => {
-        const explicit = parseInt(args[3]) || undefined;
-        return {
-            method: 'browser.wait',
-            params: { ref: args[2], timeout: explicit },
-            // An explicit ms is the budget the server will honour; outwait that one.
-            timeoutMs: browserDeadline(explicit ?? CDP_WAIT_MS),
-        };
-    },
-    back: () => ({ method: 'browser.back', params: {}, timeoutMs: browserDeadline(0) }),
-    forward: () => ({ method: 'browser.forward', params: {}, timeoutMs: browserDeadline(0) }),
-    reload: () => ({ method: 'browser.reload', params: {}, timeoutMs: browserDeadline(0) }),
-};
-/**
- * Resolve `remotea browser <verb> …` to the request it issues. Null for an unknown
- * verb. Pure, so the deadlines and the caller wiring are testable without a
- * running app.
- *
- * `caller` is the *terminal* surface the command is issued on behalf of, not a
- * browser surface: the main process maps it to that pane's own browser, which is
- * what keeps concurrent agents isolated (issue #62). Passing it explicitly does
- * not change that routing — it only supplies from a flag what a shell inside a
- * pane supplies from $REMOTEA_SURFACE_ID.
- */
-function browserRequest(args, caller) {
-    const build = BROWSER_CMDS[args[1]];
-    if (!build)
-        return null;
-    const req = build(args);
-    return caller ? { ...req, params: { ...req.params, caller } } : req;
-}
 /** How long `remotea open` waits for the renderer to accept the URL. */
 exports.OPEN_URL_TIMEOUT_MS = 10_000;
 /**
@@ -505,14 +421,13 @@ function openUrlArg(args) {
 /**
  * What a group command says when its subcommand is missing or unknown.
  *
- * `browser`, `agent`, `pane` and `layout` all dispatched on `args[1]` and
- * interpolated it into the error unchecked, so a bare `remotea browser` — the
- * natural thing to type when you want to know the verbs — answered
- * `Unknown browser command: undefined` (issue #156). That reads like the CLI
+ * `agent`, `pane` and `layout` all dispatched on `args[1]` and interpolated it
+ * into the error unchecked, so a bare `remotea agent` — the natural thing to
+ * type when you want to know the verbs — answered
+ * `Unknown agent command: undefined` (issue #156). That reads like the CLI
  * malfunctioned rather than like a usage error, and it was a dead end: nothing
- * in it pointed at `remotea help browser`, and `remotea browser --help` cannot fill
- * the gap because browser is passthrough (`--help` is text to send, not a
- * request for usage). `markdown` and `config` already printed usage here.
+ * in it pointed at `remotea help agent`. `markdown` and `config` already
+ * printed usage here.
  */
 function subcommandError(command, sub) {
     return sub === undefined || sub === ''
@@ -571,17 +486,6 @@ async function cmdRemote(args) {
         return;
     }
     console.log(formatRemoteStatus(result));
-}
-async function cmdBrowser(args) {
-    // --surface says which pane's browser to drive, mirroring send / read-screen /
-    // agent-activity. Strip it before the verb reads its positional args, or
-    // `browser type e5 --surface surf-x hi` would type the flag into the page.
-    const caller = getFlag(args, '--surface') || process.env.REMOTEA_SURFACE_ID;
-    const rest = stripFlag(args, '--surface');
-    const req = browserRequest(rest, caller);
-    if (!req)
-        failSubcommand('browser', rest[1]);
-    print(await sendV2(req.method, req.params, req.timeoutMs));
 }
 function parseFlagArgs(tokens, flags) {
     const takesValue = new Set(flags.value);
@@ -2193,16 +2097,6 @@ exports.COMMAND_SPECS = {
         bool: ['--json'],
     },
     'trigger-flash': { usage: 'remotea trigger-flash [surfaceId]' },
-    // Browser (free-form text for type/fill/eval)
-    browser: {
-        usage: [
-            'remotea browser open <url> | snapshot | click <ref> | type <ref> <text> | fill <ref> <value>',
-            'remotea browser screenshot [--full] | get-text [ref] | eval <js> | wait <ref> [ms]',
-            'remotea browser back | forward | reload',
-            `  [--surface <id>]   ${SURFACE_NOTE}`,
-        ].join('\n'),
-        passthrough: true,
-    },
     // Agent
     agent: {
         usage: [
@@ -2455,8 +2349,6 @@ const COMMANDS = {
     },
     prompts: cmdPrompts,
     'trigger-flash': async (args) => print(await sendV2('surface.trigger_flash', { id: args[1] })),
-    // Browser
-    browser: cmdBrowser,
     // Agent
     agent: cmdAgent,
     // Markdown
@@ -2581,8 +2473,6 @@ Terminal:   send <text>, send-key <key>, read-screen [--lines N] [--surface <id>
             prompts [--surface <id>] [--limit N] [--json]
             (the prompts this pane was given — the one thing read-screen cannot
              recover, since an agent TUI repaints over its own scrollback)
-Browser:    browser open|snapshot|click|type|fill|screenshot|get-text|eval|wait|back|forward|reload
-            browser <verb> [--surface <id>]   # which pane's browser to drive
 Agent:      agent spawn [--cmd C] [--label L] [--cwd D] [--pane P] [--replace-tab] | spawn-batch|status|list|kill
 Markdown:   markdown <file>   (open a file in a new markdown view)
             markdown set <id> --content <text> | --file <path>
@@ -2608,7 +2498,7 @@ Locales:    locales [list|reload|path] (community UI translations in ~/.remotea/
 
 Help:       remotea help <command>       (per-command usage; works for every command)
             remotea <command> --help     (same, except for free-form commands such as
-                                       send / notify / log / ssh / browser / markdown,
+                                       send / notify / log / ssh / markdown,
                                        where --help is part of the text you are sending)
 `);
 }

@@ -60,8 +60,6 @@ describe('agent instruction block (issue #158)', () => {
     expect(raw).toContain('A successful `remotea ping`');
     expect(raw).toContain('does **not** establish any');
     expect(raw).toContain('Host status bridge (`features: ["status"]`)');
-    expect(raw).toContain('Missing browser');
-    expect(raw).toContain('support does not disable status reporting');
     expect(raw).toContain('`remotea agent-state` is a desktop query');
     expect(raw).toMatch(/Use your\s+normal tools/);
     expect(raw).toMatch(/Nothing here is a\s+restriction on what you may otherwise do/);

@@ -334,55 +334,27 @@ export function removeClaudeHooks(): void {
 }
 
 /**
- * Where Claude Code actually reads user-scope MCP servers from (issue #237).
- *
- * NOT `~/.claude/settings.json`, which is where remotea wrote this for six
- * releases. `settings.json` has no `mcpServers` key — its schema strips unknown
- * keys rather than erroring, so the entry landed in a file, changed nothing, and
- * `ensureChromeDevtoolsConfig` logged a success. `claude mcp list` never showed
- * it. That is the whole of #237's first blocker, and it is a silent failure by
- * construction: there is no observable difference between "written" and
- * "written somewhere nobody reads" unless you go and look.
+ * The browser automation these entries pointed agents at is gone, so nothing
+ * writes a `chrome-devtools` MCP server any more. What stays is the removal:
+ * an entry an older version wrote would otherwise keep aiming Claude Code at a
+ * port nothing listens on, with the official plugin still forced off.
  *
  * `~/.claude.json`'s top-level `mcpServers` is the user scope — what
- * `claude mcp add --scope user` writes. `settings.json` holds only the
- * approval/policy keys (`enabledMcpjsonServers`, `allowedMcpServers`, …), which
- * is why the `enabledPlugins` half below stays exactly where it was.
+ * `claude mcp add --scope user` writes — and is where the entry lived.
+ * `~/.claude/settings.json` holds the official plugin's enabled flag, and the
+ * copy of the entry that releases before issue #237 wrote there by mistake.
  */
 function getClaudeConfigPath(): string {
   return path.join(os.homedir(), '.claude.json');
 }
 
 /**
- * Version selected for this remotea release. Do not use a mutable npm dist-tag
- * here: this command is persisted in Claude's config and may execute long
- * after the remotea release that wrote it.
- */
-export const CHROME_DEVTOOLS_MCP_PACKAGE = 'chrome-devtools-mcp@1.7.0';
-
-/** Build the custom MCP server entry written to Claude's user config. */
-export function buildChromeDevtoolsMcpServer(): { command: string; args: string[] } {
-  return {
-    command: 'npx',
-    args: ['-y', CHROME_DEVTOOLS_MCP_PACKAGE, '--browserUrl=http://127.0.0.1:9222'],
-  };
-}
-
-/**
- * Whether a `chrome-devtools` entry already in Claude's config is one remotea wrote.
+ * Whether a `chrome-devtools` entry in an agent's config is one remotea wrote.
  *
- * The predicate has to be "did remotea author this", not "is this what remotea wants".
- * Pinning the package (#161) means the desired entry changes on every release
- * that moves the pin, and a plain inequality check would therefore rewrite the
- * entry on every launch — including one the user had deliberately retuned. That
- * is precisely the behaviour issue #132 was filed about, and it would have made
- * the write path contradict {@link removeChromeDevtoolsConfig}, which already
- * takes care to leave a user's own entry alone on the way out.
- *
- * remotea's signature is narrow and stable across pins: launched via npx, running
- * the chrome-devtools-mcp package, aimed at remotea's own CDP proxy port. Anything
- * else — a different port, a global install, extra flags someone added — is
- * treated as the user's and left untouched.
+ * remotea's signature is narrow and stable across the versions it pinned:
+ * launched via npx, running the chrome-devtools-mcp package, aimed at the port
+ * remotea's own proxy used. Anything else — a different port, a global install,
+ * extra flags someone added — is the user's and is left untouched (issue #132).
  */
 export function isRemoteaAuthoredMcpEntry(entry: unknown): boolean {
   if (!entry || typeof entry !== 'object') return false;
@@ -405,44 +377,18 @@ function mcpServersOf(config: unknown): Record<string, unknown> | undefined {
 }
 
 /**
- * Put the `chrome-devtools` entry into a parsed `~/.claude.json`, or report that
- * it is already right.
+ * Drop the entry remotea wrote, and the `mcpServers` object with it if remotea's
+ * was the only one in there — an empty key left behind is still a footprint in
+ * a file remotea was asked to stay out of.
+ *
+ * Matches on {@link isRemoteaAuthoredMcpEntry}, not on the key alone: a user who
+ * pointed `chrome-devtools` at their own Chrome keeps it.
  *
  * Pure and separate from the write because `~/.claude.json` is Claude Code's own
  * live state file — it holds the OAuth account, per-project history, onboarding
  * flags — and remotea rewrites it whole. Every needless write is a chance to lose
  * something Claude Code wrote a millisecond earlier, so "changed" has to be
  * exact, not approximate.
- */
-export function applyChromeDevtoolsMcp(config: unknown): { next: any; changed: boolean } {
-  if (!config || typeof config !== 'object' || Array.isArray(config)) {
-    return { next: config, changed: false };
-  }
-  const next = config as Record<string, any>;
-  const existing = mcpServersOf(next)?.['chrome-devtools'];
-  // Somebody else's entry stands; remotea does not get to retune it.
-  if (existing && !isRemoteaAuthoredMcpEntry(existing)) return { next, changed: false };
-  const desired = buildChromeDevtoolsMcpServer();
-  if (existing && JSON.stringify(existing) === JSON.stringify(desired)) return { next, changed: false };
-  if (!mcpServersOf(next)) next.mcpServers = {};
-  next.mcpServers['chrome-devtools'] = desired;
-  return { next, changed: true };
-}
-
-/**
- * The inverse: drop the entry, and the `mcpServers` object with it if remotea's was
- * the only one in there — an empty key left behind is still a footprint in a
- * file remotea was asked to stay out of.
- *
- * Matches on {@link isRemoteaAuthoredMcpEntry}, not on the port alone: a user who
- * has since pointed `chrome-devtools` at their own Chrome keeps it.
- *
- * This is also the migration for #237's first blocker. Older releases wrote the
- * entry into `~/.claude/settings.json`, where it did nothing; the same function
- * clears it from there, because the shape is identical and it is remotea's litter
- * either way. It is actively confusing litter: #237 was reported by someone who
- * found the entry sitting in settings.json, correct in every detail, while
- * `claude mcp list` disagreed.
  */
 export function stripChromeDevtoolsMcp(config: unknown): { next: any; changed: boolean } {
   const next = config as Record<string, any>;
@@ -491,39 +437,27 @@ function writeJsonAtomic(filePath: string, value: unknown): void {
   }
 }
 
-/**
- * The `~/.claude.json` half, both directions. Guarded on the file existing:
- * remotea does not bring Claude Code's state file into being on a machine where
- * Claude Code has never run, and an absent file means there is no install to
- * configure either.
- */
-function syncClaudeConfigMcp(wanted: boolean): void {
+/** The `~/.claude.json` half. An absent file means there is nothing to take back. */
+function removeClaudeConfigMcp(): void {
   try {
     const configPath = getClaudeConfigPath();
     const config = readJsonIfExists(configPath);
     if (!config) return;
-    const { next, changed } = wanted ? applyChromeDevtoolsMcp(config) : stripChromeDevtoolsMcp(config);
+    const { next, changed } = stripChromeDevtoolsMcp(config);
     if (!changed) return;
     writeJsonAtomic(configPath, next);
-    console.log(
-      wanted
-        ? '[remotea] Configured chrome-devtools-mcp in ~/.claude.json → localhost:9222'
-        : '[remotea] Removed chrome-devtools-mcp from ~/.claude.json'
-    );
+    console.log('[remotea] Removed chrome-devtools-mcp from ~/.claude.json');
   } catch (err) {
-    reportIntegrationFailure('Claude Code', wanted ? 'write' : 'remove', err);
+    reportIntegrationFailure('Claude Code', 'remove', err);
     console.warn('[remotea] Failed to update chrome-devtools-mcp in ~/.claude.json:', err);
   }
 }
 
 /**
- * The `~/.claude/settings.json` half: the official plugin's enabled flag, which
- * genuinely IS read from here, plus the removal of the MCP entry older releases
- * wrote into this file by mistake. The stale entry goes on BOTH paths, so an
- * existing install is cleaned up by the upgrade rather than by the user first
- * having to switch the feature off.
+ * The `~/.claude/settings.json` half: the misplaced copy of the entry, and the
+ * official plugin's enabled flag remotea forced off.
  */
-function syncSettingsPluginFlag(wanted: boolean): void {
+function removeSettingsPluginFlag(): void {
   const pluginKey = 'chrome-devtools-mcp@claude-plugins-official';
   try {
     const settingsPath = getSettingsPath();
@@ -532,17 +466,9 @@ function syncSettingsPluginFlag(wanted: boolean): void {
 
     let changed = stripChromeDevtoolsMcp(settings).changed;
 
-    if (wanted) {
-      // The official plugin launches its own Chrome, which is the thing being
-      // replaced.
-      if (settings.enabledPlugins?.[pluginKey] !== false) {
-        if (!settings.enabledPlugins) settings.enabledPlugins = {};
-        settings.enabledPlugins[pluginKey] = false;
-        changed = true;
-      }
-    } else if (settings.enabledPlugins?.[pluginKey] === false) {
-      // Only `false` — the value remotea set. A user who deliberately re-enabled
-      // the plugin keeps their `true`.
+    // Only `false` — the value remotea set. A user who deliberately re-enabled
+    // the plugin keeps their `true`.
+    if (settings.enabledPlugins?.[pluginKey] === false) {
       delete settings.enabledPlugins[pluginKey];
       if (Object.keys(settings.enabledPlugins).length === 0) delete settings.enabledPlugins;
       changed = true;
@@ -550,30 +476,18 @@ function syncSettingsPluginFlag(wanted: boolean): void {
 
     if (changed) fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
   } catch (err) {
-    reportIntegrationFailure('Claude Code', wanted ? 'write' : 'remove', err);
+    reportIntegrationFailure('Claude Code', 'remove', err);
     console.warn('[remotea] Failed to update the chrome-devtools plugin flag:', err);
   }
 }
 
 /**
- * Point chrome-devtools-mcp at remotea's CDP proxy on localhost:9222, and stop the
- * official plugin from launching a Chrome of its own.
- *
- * Two files, because the two halves are read from two places (issue #237): the
- * server definition goes to `~/.claude.json`, the plugin flag stays in
- * `~/.claude/settings.json`.
- */
-export function ensureChromeDevtoolsConfig(): void {
-  syncClaudeConfigMcp(true);
-  syncSettingsPluginFlag(true);
-}
-
-/**
- * Undo {@link ensureChromeDevtoolsConfig} (issue #132): drop the MCP server
- * entry remotea added — from both the file it belongs in and the file older
- * releases put it in — and stop forcing the official plugin off.
+ * Take back what an older version wrote to point chrome-devtools-mcp at
+ * remotea's browser (issue #132): the MCP server entry — from both the file it
+ * belonged in and the file releases before #237 put it in — and the flag that
+ * forced the official plugin off.
  */
 export function removeChromeDevtoolsConfig(): void {
-  syncClaudeConfigMcp(false);
-  syncSettingsPluginFlag(false);
+  removeClaudeConfigMcp();
+  removeSettingsPluginFlag();
 }

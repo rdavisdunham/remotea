@@ -10,7 +10,6 @@ import {
   removeRemoteaHooks,
   getClaudeMdPath,
   getHookScriptPath,
-  buildChromeDevtoolsMcpServer,
 } from './claude-context';
 import { getPluginSrcPath } from './opencode-context';
 import { getKiroSteeringPath } from './kiro-context';
@@ -67,12 +66,6 @@ function hooksState(
   };
 }
 
-function mcpState(content: string): IntegrationFileState {
-  const entry = json(content).mcpServers?.['chrome-devtools'];
-  if (!entry) return 'missing';
-  return isDeepStrictEqual(entry, buildChromeDevtoolsMcpServer()) ? 'present' : 'modified';
-}
-
 /** Read-only: no agent processes, network calls, writes or credential values leave this function. */
 export function readIntegrationStatus(): IntegrationStatus {
   const home = os.homedir();
@@ -95,21 +88,6 @@ export function readIntegrationStatus(): IntegrationStatus {
       feature: 'hooks',
       path: path.join(home, '.claude/settings.json'),
       inspect: hooksState(applyRemoteaHooks, removeRemoteaHooks),
-    },
-    {
-      provider: 'Claude Code',
-      feature: 'browserMcp',
-      path: path.join(home, '.claude.json'),
-      inspect: mcpState,
-    },
-    {
-      provider: 'Claude Code',
-      feature: 'browserMcp',
-      path: path.join(home, '.claude/settings.json'),
-      inspect: content => {
-        const flag = json(content).enabledPlugins?.['chrome-devtools-mcp@claude-plugins-official'];
-        return flag === undefined ? 'missing' : flag === false ? 'present' : 'modified';
-      },
     },
     {
       provider: 'OpenCode',
@@ -200,12 +178,6 @@ export function readIntegrationStatus(): IntegrationStatus {
       feature: 'hooks',
       path: qwenStub(),
       inspect: content => content === qwenHookStubSource(getHookScriptPath()) ? 'present' : 'modified',
-    },
-    {
-      provider: 'Qwen Code',
-      feature: 'browserMcp',
-      path: getQwenSettingsPath(),
-      inspect: mcpState,
     },
   ];
   return {

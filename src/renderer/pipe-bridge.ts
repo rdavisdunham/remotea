@@ -13,7 +13,6 @@ import { toRemoteRosterSource } from './utils/remote-roster';
 import { selectWorkspaceLabels } from './components/SplitPane/use-osc-title';
 import { openLinkFromBridge } from './utils/open-link';
 import { readScreenReport } from './utils/screen-report';
-import { grantKeepRendering } from './utils/browser-keep-rendering';
 import { PaneId, SurfaceId, WorkspaceId, SurfaceType, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
 import { promptSummary, type PromptEntry, type PromptSource } from './store/prompt-slice';
 import { v4 as uuid } from 'uuid';
@@ -175,20 +174,6 @@ export function initPipeBridge(): void {
     }));
   };
 
-  // Which workspace owns a given surface? Used by main to route browser commands
-  // to a browser pane in the *caller agent's* workspace (issue #62). Returns the
-  // active workspace id as a fallback when the surface isn't found.
-  w.__remotea_getWorkspaceIdForSurface = (surfaceId: string) => {
-    const store = useStore.getState();
-    for (const ws of store.workspaces) {
-      for (const paneId of getAllPaneIds(ws.splitTree)) {
-        const leaf = findLeaf(ws.splitTree, paneId);
-        if (leaf?.surfaces?.some(s => s.id === surfaceId)) return ws.id;
-      }
-    }
-    return store.activeWorkspaceId ?? null;
-  };
-
   // The caller's OWN workspace, identity included. Main injects the workspace
   // id it resolved from the caller's REMOTEA_SURFACE_ID (callerScoped), so there
   // is deliberately NO fallback to the active workspace here: an agent in a
@@ -200,33 +185,6 @@ export function initPipeBridge(): void {
     const ws = useStore.getState().workspaces.find(x => x.id === workspaceId);
     if (!ws) return null;
     return { id: ws.id, title: ws.title, cwd: ws.cwd, shell: ws.shell, surfaceId: surfaceId || null };
-  };
-
-  // All browser surface ids in a workspace. Main adopts an unbound one for a
-  // caller (or creates a fresh pane) so each agent gets its own browser (#62).
-  w.__remotea_listBrowserSurfaces = (workspaceId: string) => {
-    const store = useStore.getState();
-    const ws = store.workspaces.find(x => x.id === workspaceId);
-    if (!ws) return [];
-    const ids: string[] = [];
-    for (const paneId of getAllPaneIds(ws.splitTree)) {
-      const leaf = findLeaf(ws.splitTree, paneId);
-      for (const s of leaf?.surfaces ?? []) {
-        if (s.type === 'browser') ids.push(s.id);
-      }
-    }
-    return ids;
-  };
-
-  /**
-   * An agent just drove this browser surface: keep it painting for `ms` even
-   * while it is hidden (utils/browser-keep-rendering.ts). Answers true so main
-   * knows the lease was taken; any id is accepted, because the browser panel's
-   * `browser-<workspace>` surfaces are not in the split tree.
-   */
-  w.__remotea_keepBrowserRendering = (surfaceId: string, ms: number): boolean => {
-    grantKeepRendering(surfaceId, ms);
-    return true;
   };
 
   // ─── Pane ───────────────────────────────────────────────────────────────────

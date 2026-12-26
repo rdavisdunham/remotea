@@ -17,7 +17,7 @@ vi.mock('../../src/main/qwen-context');
 import { applyConsent, parseConsent } from '../../src/main/agent-integration';
 import { ensureOpencodePlugin, removeOpencodePlugin } from '../../src/main/opencode-context';
 
-const ALL_ON = { instructions: true, hooks: true, orchestrator: true, browserMcp: true };
+const ALL_ON = { instructions: true, hooks: true, orchestrator: true };
 
 beforeEach(() => vi.clearAllMocks());
 

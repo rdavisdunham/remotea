@@ -45,9 +45,6 @@ import { loadUserLocales } from './user-locales';
 import { WindowManager, supportsBackdropMaterial, supportsTransparency, toWindowMaterial } from './window-manager';
 import { refreshShellIconCache, takeIconChangeNotice } from './icon-cache';
 import { defaultOldStateProbe, oldStateNeedsMove } from './old-state-notice';
-import { CDPBridge } from './cdp-bridge';
-import { CDPProxy } from './cdp-proxy';
-import { keepRenderingLeases } from './browser-keep-rendering';
 import { AgentManager } from './agent-manager';
 import { saveNamedSession, loadNamedSession, listNamedSessions, deleteNamedSession, loadSession } from './session-persistence';
 import { listDir, resolveInRoot, isExecutablePath } from './explorer-fs';
@@ -114,7 +111,6 @@ observeAgentState((r) => {
   }
 });
 const notificationManager = new NotificationManager();
-const cdpBridge = new CDPBridge();
 // `remotea agent spawn` panes are always local (they need a synchronous spawn).
 const agentManager = new AgentManager(localPty);
 const insertionQueue = new SurfaceInsertionQueue();
@@ -288,7 +284,7 @@ export function reapOrphanedPtys(): void {
   );
 }
 
-export function registerIpcHandlers(windowManager: WindowManager, cdpProxyInstance?: CDPProxy): void {
+export function registerIpcHandlers(windowManager: WindowManager): void {
   // Ctrl+wheel captured by the desktop before terminal scrolling consumes it.
   ipcMain.on(IPC_CHANNELS.WINDOW_ZOOM, (event, deltaY: unknown) => {
     if (typeof deltaY !== 'number' || !Number.isFinite(deltaY)) return;
@@ -828,30 +824,6 @@ export function registerIpcHandlers(windowManager: WindowManager, cdpProxyInstan
     if (on) notificationManager.flashTaskbar(win);
     else notificationManager.stopFlash(win);
   });
-
-  ipcMain.on(
-    IPC_CHANNELS.CDP_ATTACH,
-    (event, webContentsId: number, surfaceId?: string | null, workspaceId?: string | null) => {
-      // surfaceId/workspaceId let main route per-caller browser commands to the
-      // right pane so concurrent agents don't collide (issue #62).
-      if (!Number.isInteger(webContentsId) || webContentsId <= 0) return;
-      const guest = webContents.fromId(webContentsId);
-      if (!guest || guest.isDestroyed() || guest.getType() !== 'webview' || guest.hostWebContents !== event.sender) return;
-      cdpBridge.attach(webContentsId, surfaceId, workspaceId);
-      cdpProxyInstance?.setWebContentsId(webContentsId);
-    },
-  );
-  ipcMain.on(IPC_CHANNELS.CDP_DETACH, (_event, webContentsId?: number) => {
-    // Detach only this pane's own target — other open browsers keep their
-    // independent connections (issues #27, #62).
-    cdpBridge.detach(webContentsId);
-    if (webContentsId === undefined || cdpProxyInstance?.currentWebContentsId === webContentsId) {
-      cdpProxyInstance?.setWebContentsId(null);
-    }
-  });
-  // A CDP client driving a hidden pane keeps it painting, as `remotea browser`
-  // does (browser-keep-rendering.ts).
-  cdpProxyInstance?.onBeforeCommand((wcId) => keepRenderingLeases.touch(wcId, cdpBridge.surfaceIdFor(wcId)));
 
   /**
    * A browser pane's back/forward stack (#315). The id comes from the renderer,
@@ -1801,4 +1773,4 @@ export function setupAgentPtyForwarding(surfaceId: string, window: BrowserWindow
   });
 }
 
-export { ptyManager, localPty, remoteHosts, cdpBridge, agentManager };
+export { ptyManager, localPty, remoteHosts, agentManager };

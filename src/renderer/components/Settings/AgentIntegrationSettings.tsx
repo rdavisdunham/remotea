@@ -7,7 +7,7 @@ import type { TranslationKey } from '../../i18n';
  * Settings → Agents → Agent integration (issue #132).
  *
  * remotea writes into ~/.claude, ~/.config/opencode and ~/.kiro so coding agents drive
- * its browser panel, markdown views and sidebar. It used to do that silently on
+ * its markdown views and sidebar. It used to do that silently on
  * every launch, which made deleting any of it pointless — the next launch put it
  * straight back. This panel is the "you can change your mind" half of the fix:
  * the first-launch dialog asks, and this is where the answer lives afterwards.
@@ -16,7 +16,7 @@ import type { TranslationKey } from '../../i18n';
  * observes managed content; neither fact proves a running agent has loaded it.
  */
 
-type Feature = 'instructions' | 'hooks' | 'orchestrator' | 'browserMcp';
+type Feature = 'instructions' | 'hooks' | 'orchestrator';
 
 interface Consent {
   decision: 'unset' | 'granted' | 'declined';
@@ -52,12 +52,6 @@ const FEATURES: Array<{ key: Feature; labelKey: TranslationKey; labelFallback: s
     // that no longer happens — and the hint is the only place a user can see
     // what a checkbox actually touches.
     pathHint: '~/.config/opencode/plugin/',
-  },
-  {
-    key: 'browserMcp',
-    labelKey: 'settings.integration.browserMcp',
-    labelFallback: 'Connect agent MCP tools to the desktop browser',
-    pathHint: '~/.claude.json · ~/.qwen/settings.json',
   },
 ];
 
@@ -151,7 +145,7 @@ export default function AgentIntegrationSettings() {
       <p className="settings-hint">
         {t(
           'settings.integration.hint',
-          'remotea edits files in your home directory so coding agents can drive its browser panel, markdown views and sidebar status. Turning something off here also removes what it wrote.',
+          'remotea edits files in your home directory so coding agents can drive its markdown views and sidebar status. Turning something off here also removes what it wrote.',
         )}
       </p>
 

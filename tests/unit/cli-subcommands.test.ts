@@ -1,20 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { subcommandError, browserRequest } from '../../src/cli/remotea';
+import { subcommandError } from '../../src/cli/remotea';
 
 /**
- * `remotea browser`, `remotea agent` and `remotea pane` with no subcommand printed the
- * literal word `undefined` (issue #156):
+ * `remotea agent` and `remotea pane` with no subcommand printed the literal word
+ * `undefined` (issue #156):
  *
- *     $ remotea browser
- *     Unknown browser command: undefined      (exit 1)
+ *     $ remotea agent
+ *     Unknown agent command: undefined      (exit 1)
  *
  * Each dispatcher interpolated `args[1]` into its error without checking that
  * it existed, so a MISSING subcommand was reported as an UNKNOWN one named
  * `undefined`. `markdown` and `config`, in the same file, already fell back to
- * usage — and `remotea browser --help` cannot cover the gap, because `browser` is
- * passthrough and `--help` is text to send.
+ * usage.
  *
  * The typed `failSubcommand(command: CommandName, …)` makes the other half of
  * the fix a compile-time guarantee rather than a test: the key must exist in
@@ -23,19 +22,19 @@ import { subcommandError, browserRequest } from '../../src/cli/remotea';
  */
 describe('group commands with no subcommand (issue #156)', () => {
   it('never reports a missing subcommand as one named "undefined"', () => {
-    for (const command of ['browser', 'agent', 'pane', 'layout']) {
+    for (const command of ['agent', 'pane', 'layout']) {
       expect(subcommandError(command, undefined)).not.toContain('undefined');
       expect(subcommandError(command, '')).not.toContain('undefined');
     }
   });
 
   it('says which command needs a subcommand, so the usage below it has context', () => {
-    expect(subcommandError('browser', undefined)).toBe('remotea browser needs a subcommand.');
+    expect(subcommandError('pane', undefined)).toBe('remotea pane needs a subcommand.');
     expect(subcommandError('agent', undefined)).toBe('remotea agent needs a subcommand.');
   });
 
   it('still names the offending token when one was actually typed', () => {
-    expect(subcommandError('browser', 'opne')).toBe('Unknown browser subcommand: opne');
+    expect(subcommandError('agent', 'spwan')).toBe('Unknown agent subcommand: spwan');
     expect(subcommandError('pane', 'splt')).toBe('Unknown pane subcommand: splt');
   });
 
@@ -51,7 +50,7 @@ describe('group commands with no subcommand (issue #156)', () => {
   });
 
   it('routes every group command through the usage-printing failure', () => {
-    for (const command of ['browser', 'agent', 'pane', 'layout']) {
+    for (const command of ['agent', 'pane', 'layout']) {
       expect(cli).toContain(`failSubcommand('${command}'`);
     }
   });
@@ -86,14 +85,5 @@ describe('subcommand dispatch reads args[1], not args[0]', () => {
   /** The convention this broke — kept honest for the next subcommand added. */
   it('matches how the other group commands dispatch', () => {
     expect(source).toMatch(/AGENT_CMDS\[args\[1\]\]/);
-  });
-});
-
-describe('browser engine', () => {
-  it('is not a browser verb: a pane has one engine and nothing to switch', () => {
-    expect(browserRequest(['browser', 'engine'])).toBeNull();
-    expect(browserRequest(['browser', 'engine', 'agent'])).toBeNull();
-    const cli = fs.readFileSync(path.join(__dirname, '../../src/cli/remotea.ts'), 'utf-8');
-    expect(cli).not.toMatch(/browser engine/);
   });
 });

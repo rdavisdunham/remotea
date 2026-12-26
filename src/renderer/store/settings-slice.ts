@@ -826,8 +826,7 @@ export interface BrowserPrefs {
    * the system browser, and the panel's entry points (its split and toggle
    * shortcuts, the new-tab menu entry, the palette entries, the Quick launch
    * type, dev-server auto-open and open-on-startup) stay out of the way. Browser
-   * tabs already in a saved layout still load. Agents' `remotea browser` verbs are
-   * not gated by this.
+   * tabs already in a saved layout still load.
    *
    * A new field, so every stored prefs block picks up the default.
    */

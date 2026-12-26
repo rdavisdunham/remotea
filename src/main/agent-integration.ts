@@ -7,8 +7,7 @@ import { clearIntegrationFailures } from './integration-failures';
  * ~/.config/opencode/AGENTS.md, ~/.omp/agent/AGENTS.md and pi's user-scope
  * context file, writes ~/.kiro/steering/remotea.md, registers eight hook families
  * in ~/.claude/settings.json, installs a status extension into
- * ~/.pi/agent/extensions/, points chrome-devtools-mcp at its own CDP proxy, and
- * installs an OpenCode status plugin.
+ * ~/.pi/agent/extensions/, and installs an OpenCode status plugin.
  *
  * All of that used to happen unconditionally on every launch, with no prompt and
  * no record of a decision — so deleting any of it was futile, because the next
@@ -30,7 +29,6 @@ import { clearIntegrationFailures } from './integration-failures';
 import {
   ensureClaudeContext,
   ensureClaudeHooks,
-  ensureChromeDevtoolsConfig,
   removeClaudeContext,
   removeClaudeHooks,
   removeChromeDevtoolsConfig,
@@ -59,7 +57,6 @@ import { ensureAgyPlugin, removeAgyPlugin } from './agy-context';
 import {
   ensureQwenContext,
   ensureQwenHooks,
-  ensureQwenMcp,
   removeQwenContext,
   removeQwenHooks,
   removeQwenMcp,
@@ -69,17 +66,16 @@ import { loadSettings, saveSetting } from './settings-store';
 export type IntegrationDecision = 'unset' | 'granted' | 'declined';
 
 /**
- * The four things remotea writes, split the way a user would reason about them
+ * The three things remotea writes, split the way a user would reason about them
  * rather than the way the code is organised — each one is independently useful
  * and independently refusable.
  */
-export type IntegrationFeature = 'instructions' | 'hooks' | 'orchestrator' | 'browserMcp';
+export type IntegrationFeature = 'instructions' | 'hooks' | 'orchestrator';
 
 export const INTEGRATION_FEATURES: IntegrationFeature[] = [
   'instructions',
   'hooks',
   'orchestrator',
-  'browserMcp',
 ];
 
 export interface IntegrationConsent {
@@ -95,14 +91,13 @@ const ALL_ON: Record<IntegrationFeature, boolean> = {
   instructions: true,
   hooks: true,
   orchestrator: true,
-  browserMcp: true,
 };
 
 export const DEFAULT_CONSENT: IntegrationConsent = { decision: 'unset', features: { ...ALL_ON } };
 
 /** Every file the local integration edits outside remotea's own data directory. */
 export const INTEGRATION_CONSENT_DETAIL =
-  'remotea can teach your coding agents to drive its browser panel, markdown views ' +
+  'remotea can teach your coding agents to drive its markdown views ' +
   'and sidebar status. Doing so edits files in your home directory:\n\n' +
   '  • ~/.claude/CLAUDE.md, ~/.config/opencode/AGENTS.md, ~/.omp/agent/AGENTS.md\n' +
   '    and ~/.pi/agent/AGENTS.md\n' +
@@ -114,7 +109,7 @@ export const INTEGRATION_CONSENT_DETAIL =
   '      reading the ~/.claude/CLAUDE.md section\n' +
   '  • ~/.qwen/QWEN.md and ~/.qwen/settings.json (only if Qwen Code is installed)\n' +
   '      a remotea section in QWEN.md; in settings.json the same status hooks as\n' +
-  '      Claude Code below, plus chrome-devtools-mcp — your own keys untouched\n' +
+  '      Claude Code below — your own keys untouched\n' +
   '  • ~/.claude/settings.json\n' +
   '      eight hook families: PostToolUse, Notification, Stop, SubagentStop,\n' +
   '      SessionStart, UserPromptSubmit, PreToolUse and SessionEnd\n' +
@@ -125,9 +120,7 @@ export const INTEGRATION_CONSENT_DETAIL =
   '  • ~/.gemini/config/plugins/remotea/ (only if the Antigravity CLI is installed)\n' +
   '      an agy plugin of remotea\'s own that reports each pane\'s conversation\n' +
   '  • ~/.config/opencode/plugin/remotea.js\n' +
-  '      the remotea status plugin for OpenCode\n' +
-  '  • ~/.claude/settings.json\n' +
-  '      a pinned chrome-devtools-mcp pointed at the browser panel instead of its own Chrome\n\n' +
+  '      the remotea status plugin for OpenCode\n\n' +
   'Nothing is written until this is turned on. Turning it off removes anything ' +
   'remotea added. You can change this any time, feature by feature, ' +
   'in Settings → Agent integration.';
@@ -202,10 +195,6 @@ function applyFeature(feature: IntegrationFeature, enabled: boolean): void {
       if (enabled) ensureOpencodePlugin();
       else removeOpencodePlugin();
       break;
-    case 'browserMcp':
-      if (enabled) { ensureChromeDevtoolsConfig(); ensureQwenMcp(); }
-      else { removeChromeDevtoolsConfig(); removeQwenMcp(); }
-      break;
   }
 }
 
@@ -227,6 +216,10 @@ export function applyConsent(consent: IntegrationConsent): void {
   for (const feature of INTEGRATION_FEATURES) {
     applyFeature(feature, granted && consent.features[feature]);
   }
+  // Agents can no longer drive a browser through remotea. An entry an older
+  // version wrote would keep aiming them at a port nothing listens on.
+  removeChromeDevtoolsConfig();
+  removeQwenMcp();
 }
 
 /**
@@ -255,7 +248,7 @@ export async function initAgentIntegration(): Promise<IntegrationConsent> {
  *
  * `features` is a *sparse* patch, not a whole record — the panel sends one
  * checkbox at a time. Typing it as `Partial<IntegrationConsent>` would say a
- * caller must supply all four, which is neither true nor what the UI does.
+ * caller must supply all three, which is neither true nor what the UI does.
  */
 export function updateConsent(partial: {
   decision?: IntegrationDecision;
