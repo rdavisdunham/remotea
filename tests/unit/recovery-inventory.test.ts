@@ -12,8 +12,12 @@ import { mergeRecoveryItems, recoveryInventory, shouldShowRecovery, unmergedWork
 import { applyRecoveryChoice, noteRegistryForRecovery, resetRecoveryForTests, useRecovery } from '../../src/renderer/remote-sessions/recovery-runtime';
 import RecoveryDialog, { RecoveryItemRow } from '../../src/renderer/components/RecoveryDialog';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { agentResumeCommand, type EridaniBinding, type SessionRecord, type WorktreeStateInfo } from '../../src/shared/remote-host-protocol';
 import type { RemoteRegistryView } from '../../src/shared/remote-hosts-types';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 const ME = 'dev-me000000';
 

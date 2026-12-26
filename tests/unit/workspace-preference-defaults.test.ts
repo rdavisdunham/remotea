@@ -4,13 +4,18 @@ import { create } from 'zustand';
 import { createSettingsSlice, type SettingsSlice } from '../../src/renderer/store/settings-slice';
 import { createWorkspaceSlice, type WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
 import { getAllPaneIds } from '../../src/renderer/store/split-utils';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 
 const KEY = 'remotea-workspace-prefs';
 function makeStore() {
-  return create<SettingsSlice & WorkspaceSlice>()((...args) => ({
+  const store = create<SettingsSlice & WorkspaceSlice>()((...args) => ({
     ...createSettingsSlice(...args),
     ...createWorkspaceSlice(...args),
   }));
+  // A default host, as the host list gives a running app; set on the state
+  // only, so what these tests read back from storage is what the slice wrote.
+  store.setState((st) => ({ workspacePrefs: { ...st.workspacePrefs, defaultShell: DEFAULT_HOST_SPEC } }));
+  return store;
 }
 
 beforeEach(() => localStorage.clear());

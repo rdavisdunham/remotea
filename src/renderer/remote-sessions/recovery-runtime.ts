@@ -129,6 +129,7 @@ export function openRemoteTerminal(hostId: string, cwd: string | undefined, opts
       title: opts.title || 'Recovered', titleIsDefault: false,
       splitTree: { type: 'leaf', paneId: `pane-${uuid()}` as PaneId, surfaces: [{ ...seed, type: 'terminal' }], activeSurfaceIndex: 0 },
     });
+    if (!wsId) return null;
     st.selectWorkspace(wsId);
     return id;
   }

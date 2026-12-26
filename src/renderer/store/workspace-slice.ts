@@ -6,6 +6,7 @@ import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
 import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, dropUnrestorableSurfaces, mergeStartupCommands } from './split-utils';
 import { closeRemoteGroups, forgetSurfaceLocally, hideRemoteSessionHere, killDroppedSurfaces, killSurfacePty, killTreeTerminalPtys } from './pty-teardown';
 import { allSurfaceIds, forEachSurface, isRemoteWorkspace, remoteHostOf, remoteSurfacesOf, type RemoteCloseRequest } from './remote-close';
+import { addsTerminalWithoutHost, surfaceIdsOf } from './launch-guard';
 import { latestRemoteViews } from '../remote-sessions/registry-cache';
 import { remoteTargetsAllExited } from '../remote-sessions/close-summary';
 // The one module that owns every tab-label rule. It is pure (no React), so the
@@ -144,12 +145,24 @@ export interface WorkspaceSlice {
    */
   pendingCloseWorktree: WorkspaceInfo | null;
   cancelCloseWorktree(): void;
+  /**
+   * The connect screen is up: a terminal was asked for while there is no
+   * default host to open it on. It offers adding one. Runtime-only.
+   */
+  connectScreenOpen: boolean;
+  closeConnectScreen(): void;
 
-  createWorkspace(options?: Partial<WorkspaceInfo>, t?: T): WorkspaceId;
+  /**
+   * Returns null, adding nothing, when a terminal in the new workspace would
+   * name no host (see launch-guard.ts); with no default host that also opens
+   * the connect screen.
+   */
+  createWorkspace(options?: Partial<WorkspaceInfo>, t?: T): WorkspaceId | null;
   /**
    * A workspace from one saved layout, titled `{layout name}-{n}`. Returns null
    * when the layout no longer exists (deleted between a menu render and the
-   * click). Does not select the new workspace.
+   * click), or when createWorkspace refuses it. Does not select the new
+   * workspace.
    */
   createWorkspaceFromLayout(layoutId: string, t?: T): WorkspaceId | null;
   closeWorkspace(id: WorkspaceId): void;
@@ -194,7 +207,12 @@ export interface WorkspaceSlice {
   renameWorkspace(id: WorkspaceId, title: string): void;
   reorderWorkspaces(ids: WorkspaceId[]): void;
   updateWorkspaceMetadata(id: WorkspaceId, partial: Partial<WorkspaceInfo>): void;
-  updateSplitTree(id: WorkspaceId, tree: SplitNode): void;
+  /**
+   * Every layout change of an open workspace. False, changing nothing, when
+   * `tree` adds a terminal that names no host (see launch-guard.ts); with no
+   * default host that also opens the connect screen.
+   */
+  updateSplitTree(id: WorkspaceId, tree: SplitNode): boolean;
   replaceAllWorkspaces(workspaces: Array<Partial<WorkspaceInfo>>, activeIndex?: number, t?: T): void;
   /**
    * Snapshot the active workspace's (or `workspaceId`'s) current pane arrangement (geometry, plus
@@ -259,6 +277,19 @@ function removeWorkspaceEntry(set: SliceSet, get: SliceGet, id: WorkspaceId): vo
   });
 }
 
+/**
+ * The one check behind every action that adds terminals. True when `tree`
+ * would add one that names no host: the caller then adds nothing. With no
+ * default host the answer is the connect screen; with one, only a shell on
+ * this computer is refused, and the caller reports that.
+ */
+function refusesTerminals(set: SliceSet, get: SliceGet, tree: SplitNode, workspaceShell: string | undefined): boolean {
+  const defaultShell = defaultShellOf(get);
+  if (!addsTerminalWithoutHost(tree, workspaceShell, defaultShell, () => surfaceIdsOf(get().workspaces.map((w) => w.splitTree)))) return false;
+  if (!defaultShell) set({ connectScreenOpen: true });
+  return true;
+}
+
 /** Queue a remote close for the dialog; one request per workspace at a time. */
 function enqueueRemoteClose(set: SliceSet, req: RemoteCloseRequest): void {
   set((state) => {
@@ -285,10 +316,17 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
     set({ pendingCloseWorktree: null });
   },
 
-  createWorkspace(options = {}, t = identityT): WorkspaceId {
+  connectScreenOpen: false,
+
+  closeConnectScreen(): void {
+    set({ connectScreenOpen: false });
+  },
+
+  createWorkspace(options = {}, t = identityT): WorkspaceId | null {
     const id: WorkspaceId = `ws-${uuid()}`;
     const resolved = options.splitTree ? { splitTree: options.splitTree } : resolveDefaultLayout(get);
     const splitTree = resolved.splitTree;
+    if (refusesTerminals(set, get, splitTree, options.shell)) return null;
     const workspace: WorkspaceInfo = {
       id,
       // `??`, not `||`: an explicit title — even `--title ""` — is kept as given.
@@ -524,10 +562,13 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
     }));
   },
 
-  updateSplitTree(id: WorkspaceId, tree: SplitNode): void {
+  updateSplitTree(id: WorkspaceId, tree: SplitNode): boolean {
+    const ws = get().workspaces.find((w) => w.id === id);
+    if (ws && refusesTerminals(set, get, tree, ws.shell)) return false;
     set((state) => ({
       workspaces: state.workspaces.map((w) => (w.id === id ? { ...w, splitTree: tree } : w)),
     }));
+    return true;
   },
 
   replaceAllWorkspaces(savedConfigs: Array<Partial<WorkspaceInfo>>, savedActiveIndex?: number, t = identityT): void {

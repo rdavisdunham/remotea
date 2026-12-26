@@ -7,7 +7,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initPipeBridge } from '../../src/renderer/pipe-bridge';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import type { SplitNode, SurfaceRef, WorkspaceId } from '../../src/shared/types';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 const leaf = (paneId: string, surfaces: SurfaceRef[]): SplitNode =>
   ({ type: 'leaf', paneId, surfaces, activeSurfaceIndex: 0 }) as SplitNode;

@@ -60,7 +60,6 @@ import { handleAgentStateV2, setAnswerWriter, deliverAnswer } from './agent-stat
 import { applyHookToAgentState, hookEventName, type HookOrigin } from './agent-hook-bridge';
 import { readMarkdownFile } from './markdown-file';
 import { grantFilePath, clearFileGrants } from './file-grants';
-import { directoryFromArgv } from './shell-context-menu';
 import { reportExplorerCwd } from './explorer-roots';
 import { ensurePowerShellShim } from './powershell-shim';
 import { loadSettings } from './settings-store';
@@ -718,40 +717,16 @@ const gotInstanceLock = app.requestSingleInstanceLock();
 const moveRun = isMoveRun(process.argv);
 if (moveRun) void runMoveMode(gotInstanceLock);
 
-/**
- * Open a folder as a new workspace, for the Explorer context-menu verb
- * ("Open in remotea" — see shell-context-menu.ts, which registers
- * `"remotea.exe" "%V"`).
- *
- * Routed through the same `__remotea_createWorkspace` bridge the CLI's
- * `new-workspace --cwd` uses, so Explorer, the CLI and the UI all land on one
- * store action rather than a fourth way to make a workspace.
- */
-async function openDirectoryAsWorkspace(dirPath: string): Promise<void> {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (!win || win.isDestroyed()) return;
-  try {
-    await win.webContents.executeJavaScript(
-      `window.__remotea_createWorkspace?.(${JSON.stringify({ title: path.basename(dirPath) || dirPath, cwd: dirPath })})`,
-    );
-  } catch {
-    // Renderer not ready or bridge missing — the window is still up, which is
-    // better than failing the launch outright.
-  }
-}
-
-const isDirectory = (p: string): boolean => fs.statSync(p).isDirectory();
-
 if (moveRun) {
   // move-mode.ts exits on its own.
 } else if (!gotInstanceLock) {
   app.quit();
 } else {
-  // Explorer launches `remotea.exe "C:\folder"`. With the single-instance lock held
-  // that becomes a second-instance event on the RUNNING window, carrying the new
-  // process's argv — so the folder has to be read from the event, not from our
-  // own process.argv, which still holds the original launch.
-  app.on('second-instance', (_event, argv) => {
+  // Launching remotea again, with or without a folder (Explorer's "Open in
+  // remotea" runs `remotea.exe "C:\folder"`), only brings the running window
+  // forward. A folder on this computer is not opened: terminals run on remote
+  // hosts, where that path does not exist.
+  app.on('second-instance', () => {
     // A window hidden to the tray (#442) comes back first; launching remotea
     // again is how most people would look for it.
     const win = BrowserWindow.getAllWindows()[0];
@@ -759,8 +734,6 @@ if (moveRun) {
       if (win.isMinimized()) win.restore();
       win.focus();
     }
-    const dir = directoryFromArgv(argv, isDirectory);
-    if (dir) void openDirectoryAsWorkspace(dir);
   });
 }
 
@@ -1415,20 +1388,6 @@ app.whenReady().then(() => {
   // `--smoke` (smoke.ts): drive the window just opened, write a result, exit.
   const smoke = parseSmokeArgs(process.argv, process.env);
   if (smoke) void runSmokeMode(smoke);
-
-  // Cold launch from the Explorer verb: no instance was running, so there is no
-  // second-instance event — the folder is in our own argv. Wait for the renderer
-  // to finish loading, otherwise the __remotea_* bridge is not defined yet and the
-  // folder is silently dropped.
-  const launchDir = directoryFromArgv(process.argv, isDirectory);
-  if (launchDir) {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win && !win.isDestroyed()) {
-      win.webContents.once('did-finish-load', () => {
-        void openDirectoryAsWorkspace(launchDir);
-      });
-    }
-  }
 
   // Initialize auto-updater only when packaged (avoids errors in dev)
   if (app.isPackaged) {

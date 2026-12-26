@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { createSurfaceSlice, isDiffTabDismissed, SurfaceSlice } from '../../src/renderer/store/surface-slice';
 import { getAllPaneIds, splitNode, createLeaf } from '../../src/renderer/store/split-utils';
 import { WorkspaceId, PaneId, SurfaceId, SplitNode } from '../../src/shared/types';
@@ -13,6 +14,7 @@ function makeStore() {
   return create<TestStore>()((...args) => ({
     ...createWorkspaceSlice(...args),
     ...createSurfaceSlice(...args),
+    ...DEFAULT_HOST,
   }));
 }
 

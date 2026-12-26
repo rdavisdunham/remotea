@@ -4,7 +4,11 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { getAllPaneIds } from '../../src/renderer/store/split-utils';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 function savedLayouts(): any[] {
   return (useStore.getState() as any).savedLayouts ?? [];

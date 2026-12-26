@@ -134,30 +134,3 @@ export function uninstallContextMenu(): void {
     }
   }
 }
-
-/**
- * Pull a directory to open out of a process argv.
- *
- * Explorer invokes us as `remotea.exe "C:\some\folder"`, but argv also carries the
- * exe itself, Electron/Chromium switches, and in dev the script path. Anything
- * that is not an existing directory is ignored rather than guessed at, so a
- * stray `--flag` can never be mistaken for a workspace path.
- */
-export function directoryFromArgv(
-  argv: string[],
-  isDirectory: (p: string) => boolean,
-): string | null {
-  for (const raw of argv.slice(1)) {
-    if (!raw || raw.startsWith('-')) continue;
-    // Skip the packed app entry and dev script path.
-    if (/\.(js|asar)$/i.test(raw) || raw === '.') continue;
-    const candidate = raw.replace(/^"|"$/g, '');
-    if (!path.isAbsolute(candidate)) continue;
-    try {
-      if (isDirectory(candidate)) return candidate;
-    } catch {
-      // Unreadable path — not a workspace target.
-    }
-  }
-  return null;
-}

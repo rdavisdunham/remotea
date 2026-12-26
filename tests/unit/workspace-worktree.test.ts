@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import type { WorktreeMetadata } from '../../src/shared/types';
 
 function makeStore() {
-  return create<WorkspaceSlice>()((...args) => ({ ...createWorkspaceSlice(...args) }));
+  return create<WorkspaceSlice>()((...args) => ({ ...createWorkspaceSlice(...args), ...DEFAULT_HOST }));
 }
 
 const sampleWorktree: WorktreeMetadata = {

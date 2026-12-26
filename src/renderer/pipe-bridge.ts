@@ -17,6 +17,7 @@ import { PaneId, SurfaceId, WorkspaceId, SurfaceType, SURFACE_TYPES, type Worksp
 import { promptSummary, type PromptEntry, type PromptSource } from './store/prompt-slice';
 import { v4 as uuid } from 'uuid';
 import { buildManifestTree, describeWorkspaceTree, type ManifestWorkspaceSpec } from './store/manifest-tree';
+import { terminalRefusedMessage } from './store/launch-guard';
 import { translate, type TranslationKey } from './i18n/core';
 import { requestFocusSurface } from './components/Git/open-git';
 import { highlightTerminal } from './utils/terminal-highlight';
@@ -24,6 +25,14 @@ import { highlightTerminal } from './utils/terminal-highlight';
 /** Non-hook context (bridges the main process to the store) — reads the current language directly. */
 const bridgeT = (key: TranslationKey, fallback?: string): string =>
   translate(useStore.getState().language, key, fallback);
+
+/**
+ * The store added nothing because a terminal would have named no host. A pipe
+ * caller has no screen to read that from, so it gets an error.
+ */
+function terminalRefused(): Error {
+  return new Error(terminalRefusedMessage(useStore.getState().workspacePrefs.defaultShell));
+}
 
 /** Notices main may ask for by key (`__remotea_paneNoticeKey`). */
 const PANE_NOTICE_KEYS = ['worktree.restoreMissing'] as const;
@@ -159,6 +168,7 @@ export function initPipeBridge(): void {
       worktree: worktreeMeta,
       ...(splitTree ? { splitTree } : {}),
     }, bridgeT);
+    if (!id) throw terminalRefused();
     return { workspaceId: id };
   };
 
@@ -217,7 +227,7 @@ export function initPipeBridge(): void {
       ? 'vertical' : 'horizontal';
 
     const newTree = splitNode(ws.splitTree, targetPaneId, newPaneId, surfaceType, direction);
-    store.updateSplitTree(wsId, newTree);
+    if (!store.updateSplitTree(wsId, newTree)) throw terminalRefused();
 
     const newLeaf = findLeaf(newTree, newPaneId);
     const surfaceId = newLeaf?.surfaces?.[0]?.id || null;
@@ -285,7 +295,7 @@ export function initPipeBridge(): void {
 
     const surfaceType = wireSurfaceType(params.type);
     const { tree: newTree, newPaneIds } = buildGridLayout(ws.splitTree, anchorPaneId, count, surfaceType);
-    store.updateSplitTree(wsId, newTree);
+    if (!store.updateSplitTree(wsId, newTree)) throw terminalRefused();
 
     // Resolve surface IDs for the newly-created panes so callers can target them directly.
     const newPanes = newPaneIds.map(pid => {
@@ -323,7 +333,7 @@ export function initPipeBridge(): void {
         surfaceType,
       );
       if (!result) return null;
-      store.updateSplitTree(ws.id, result.tree);
+      if (!store.updateSplitTree(ws.id, result.tree)) throw terminalRefused();
 
       const newPanes = result.newPaneIds.map(pid => ({
         paneId: pid,
@@ -370,7 +380,12 @@ export function initPipeBridge(): void {
 
     const type = wireSurfaceType(params?.type);
     const surfaceId = store.addSurface(wsId, paneId, type, { colorScheme: params?.colorScheme });
-    if (!surfaceId) return null;
+    if (!surfaceId) {
+      // The pane is there, so the tab was a terminal the store refused.
+      const ws = store.workspaces.find(w => w.id === wsId);
+      if (ws && findLeaf(ws.splitTree, paneId)) throw terminalRefused();
+      return null;
+    }
     return { surfaceId, paneId };
   };
 
@@ -524,6 +539,7 @@ export function initPipeBridge(): void {
     const store = useStore.getState();
     const { tree, surfaces } = buildManifestTree(spec);
     const id = store.createWorkspace({ title: spec.title, cwd: spec.cwd, splitTree: tree }, bridgeT);
+    if (!id) throw terminalRefused();
     useStore.getState().selectWorkspace(id);
     return { workspaceId: id, surfaces };
   };

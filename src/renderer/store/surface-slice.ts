@@ -1,7 +1,8 @@
 import { StateCreator } from 'zustand';
 import { v4 as uuid } from 'uuid';
 import { WorkspaceId, PaneId, SurfaceId, SurfaceRef, SurfaceType, WorkspaceInfo } from '../../shared/types';
-import { findLeaf, removeLeaf, splitNode, getAllPaneIds } from './split-utils';
+import { activeTerminalShell, findLeaf, removeLeaf, splitNode, getAllPaneIds } from './split-utils';
+import { addsTerminalWithoutHost } from './launch-guard';
 import { forgetSurfaceLocally, killSurfacePty } from './pty-teardown';
 import { forceResumeOnSpawn } from '../hooks/claude-resume-command';
 import { WorkspaceSlice } from './workspace-slice';
@@ -56,8 +57,8 @@ function clearPrIfOwner(
 export interface SurfaceSlice {
   /**
    * Add a new surface (tab) to a pane; returns the new SurfaceId, or null if the
-   * target workspace/pane no longer exists (so callers don't get an id for a
-   * surface that was never created).
+   * target workspace/pane no longer exists, or the tab is a terminal that names
+   * no host (so callers don't get an id for a surface that was never created).
    */
   addSurface: (
     workspaceId: WorkspaceId,
@@ -254,6 +255,13 @@ export interface SurfaceSlice {
     content: string,
     options?: string | { fileName?: string; filePath?: string; mtimeMs?: number; dirty?: boolean },
   ) => void;
+
+  /**
+   * Split a pane, opening a terminal beside it on the host of the pane's
+   * active terminal. Returns the new pane, or null when nothing was split:
+   * the pane is gone, or the new terminal would name no host.
+   */
+  splitPane: (workspaceId: WorkspaceId, paneId: PaneId, direction: 'horizontal' | 'vertical') => PaneId | null;
 
   /** Split a pane and move a surface into the new pane (drag to edge) */
   splitAndMoveSurface: (
@@ -488,8 +496,17 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       activeSurfaceIndex: newActiveSurfaceIndex,
     });
 
-    updateSplitTree(workspaceId, updatedTree);
-    return surfaceId;
+    return updateSplitTree(workspaceId, updatedTree) ? surfaceId : null;
+  },
+
+  splitPane(workspaceId, paneId, direction) {
+    const ws = get().workspaces.find((w) => w.id === workspaceId);
+    if (!ws) return null;
+    const newPaneId = `pane-${uuid()}` as PaneId;
+    const tree = splitNode(ws.splitTree, paneId, newPaneId, 'terminal', direction, activeTerminalShell(findLeaf(ws.splitTree, paneId)));
+    // splitNode hands back the SAME tree when the pane is not in it.
+    if (tree === ws.splitTree) return null;
+    return get().updateSplitTree(workspaceId, tree) ? newPaneId : null;
   },
 
   duplicateSurface(workspaceId, paneId, surfaceId) {
@@ -978,6 +995,14 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       if (removed.length) touched.push({ id: ws.id, tree, removed });
     }
     if (!moved.length) return null;
+    // Asked before anything is taken out of its pane: a destination the store
+    // would refuse must not cost the tabs that were on their way to it.
+    if (addsTerminalWithoutHost(
+      { type: 'leaf', paneId: '' as PaneId, surfaces: moved, activeSurfaceIndex: 0 },
+      into ? state.workspaces.find((w) => w.id === into.workspaceId)?.shell : create.shell,
+      (state as unknown as { workspacePrefs?: { defaultShell?: string } }).workspacePrefs?.defaultShell,
+      () => new Set(),
+    )) return null;
     const wasActive = state.activeWorkspaceId;
     let activeGone = false;
     for (const t of touched) {
@@ -1002,7 +1027,7 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       destId = get().createWorkspace({
         ...create,
         splitTree: { type: 'leaf', paneId: `pane-${uuid()}` as PaneId, surfaces: moved, activeSurfaceIndex: 0 },
-      });
+      })!;
     }
     if (activeGone) set({ activeWorkspaceId: destId } as Partial<SliceState>);
     return destId;

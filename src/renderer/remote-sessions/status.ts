@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import type { EridaniAccountState, HostDTO, HostStatus, WantedDeviceDTO } from '../../shared/remote-hosts-types';
 import { defaultHostSpec } from '../../shared/execution-location';
 import { useStore } from '../store';
+import { openOnFirstHost } from './startup';
 
 interface RemoteHostsState {
   /** False until the first list() answer, so "unknown host" is not claimed too early. */
@@ -48,7 +49,14 @@ export function startRemoteHostStatus(): void {
   const b = bridge();
   if (started || !b) return;
   started = true;
-  b.onStatus((s) => useRemoteHosts.setState((st) => ({ status: { ...st.status, [s.hostId]: s } })));
+  b.onStatus((s) => {
+    // A status for a host this window has not listed: main added it on its own
+    // (an Eridani sign-in found it), so the list, and with it the default
+    // host, is read again.
+    const { loaded, hosts } = useRemoteHosts.getState();
+    useRemoteHosts.setState((st) => ({ status: { ...st.status, [s.hostId]: s } }));
+    if (loaded && !hosts[s.hostId]) void refreshRemoteHosts();
+  });
   b.onEridaniState?.((eridani) => useRemoteHosts.setState({ eridani }));
   b.onWantedDevices?.((wanted) => useRemoteHosts.setState({ wanted }));
   void refreshRemoteHosts();
@@ -62,11 +70,19 @@ export function startRemoteHostStatus(): void {
  * host, and with no host left the default is empty. This also covers a host
  * main added on its own (one seeded for a test run, an approved Eridani
  * device) and a default stored before terminals were remote-only.
+ *
+ * A default that arrives while the connect screen is up is what the screen
+ * was waiting for: it closes, and the terminal that was asked for opens.
  */
 function keepDefaultHost(hostIds: readonly string[]): void {
-  const { workspacePrefs, setWorkspacePrefs } = useStore.getState();
+  const { workspacePrefs, setWorkspacePrefs, connectScreenOpen, closeConnectScreen } = useStore.getState();
   const next = defaultHostSpec(workspacePrefs.defaultShell, hostIds);
-  if (next !== workspacePrefs.defaultShell) setWorkspacePrefs({ defaultShell: next });
+  if (next === workspacePrefs.defaultShell) return;
+  setWorkspacePrefs({ defaultShell: next });
+  if (next && connectScreenOpen) {
+    closeConnectScreen();
+    void openOnFirstHost();
+  }
 }
 
 export async function refreshRemoteHosts(): Promise<void> {

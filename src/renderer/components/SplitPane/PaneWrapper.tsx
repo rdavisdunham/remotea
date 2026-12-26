@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { PaneId, SplitNode, SurfaceId, WorkspaceId, QuickLaunchProfile, ShellInfo } from '../../../shared/types';
 import { workspaceFallbackCwd } from '../../../shared/paths';
 import { listenAppActions } from '../../utils/app-action';
-import { activeTerminalShell, findLeaf, getAllPaneIds, splitNode } from '../../store/split-utils';
+import { activeTerminalShell, findLeaf, getAllPaneIds } from '../../store/split-utils';
 import KeptAliveTerminal from '../Terminal/KeptAliveTerminal';
 import MarkdownPane from '../Markdown/MarkdownPane';
 import DiffPane from '../Diff/DiffPane';
@@ -491,21 +491,14 @@ export default function PaneWrapper({
 
   const splitAndFocus = (direction: 'horizontal' | 'vertical') => {
     if (!activeWorkspaceId) return;
-    const { workspaces, updateSplitTree } = useStore.getState();
-    const ws = workspaces.find(w => w.id === activeWorkspaceId);
-    if (ws) {
-      const newPaneId = `pane-${crypto.randomUUID()}` as PaneId;
-      const newTree = splitNode(ws.splitTree, paneId, newPaneId, 'terminal', direction,
-        activeTerminalShell(findLeaf(ws.splitTree, paneId)));
-      if (newTree === ws.splitTree) return; // pane not in the tree: no split, nothing to focus
-      updateSplitTree(activeWorkspaceId, newTree);
-      // Deferred, not called inline: the button's click goes on to bubble up to
-      // the leaf's onClick in SplitContainer (the layout menu too — portals
-      // bubble through the React tree), which focuses THIS pane. Both updates
-      // land in one batch and the last one wins, so an inline call would hand
-      // focus straight back to the pane that was split.
-      queueMicrotask(() => onFocusPane?.(newPaneId));
-    }
+    const newPaneId = useStore.getState().splitPane(activeWorkspaceId, paneId, direction);
+    if (!newPaneId) return; // no split, nothing to focus
+    // Deferred, not called inline: the button's click goes on to bubble up to
+    // the leaf's onClick in SplitContainer (the layout menu too — portals
+    // bubble through the React tree), which focuses THIS pane. Both updates
+    // land in one batch and the last one wins, so an inline call would hand
+    // focus straight back to the pane that was split.
+    queueMicrotask(() => onFocusPane?.(newPaneId));
   };
 
   const handleSplitRight = () => splitAndFocus('horizontal');

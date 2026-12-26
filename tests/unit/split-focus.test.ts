@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PaneId } from '../../src/shared/types';
 import { useKeyboardShortcuts } from '../../src/renderer/hooks/useKeyboardShortcuts';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { createLeaf, findLeaf, getAllPaneIds } from '../../src/renderer/store/split-utils';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -55,15 +59,14 @@ describe.each([
 ])('$action shell inheritance', ({ key, shiftKey }) => {
   it('inherits the active terminal launch spec', () => {
     const leaf = createLeaf();
-    leaf.surfaces[0].shell = 'cmd.exe';
+    leaf.surfaces[0].shell = 'remote:desk';
     leaf.surfaces.push({
       id: 'surf-active' as any,
       type: 'terminal',
-      launchShell: 'wsl.exe -d Ubuntu',
-      resolvedShell: 'C:\\Windows\\System32\\wsl.exe',
+      launchShell: 'remote:k7 claude',
     });
     leaf.activeSurfaceIndex = 1;
-    useStore.getState().createWorkspace({ title: 'ws', shell: 'powershell.exe', splitTree: leaf });
+    useStore.getState().createWorkspace({ title: 'ws', splitTree: leaf });
     mount(leaf.paneId);
 
     act(() => {
@@ -77,14 +80,14 @@ describe.each([
     const target = findLeaf(tree, targetPane)!;
     const created = target.surfaces[target.activeSurfaceIndex];
     expect(created.id).not.toBe('surf-active');
-    expect(created.shell).toBe('wsl.exe -d Ubuntu');
+    expect(created.shell).toBe('remote:k7 claude');
   });
 });
 
 describe('split focus (PR #383)', () => {
   it('Ctrl+D focuses the pane the split created', () => {
     const leaf = createLeaf();
-    useStore.getState().createWorkspace({ title: 'ws', shell: 'pwsh', splitTree: leaf });
+    useStore.getState().createWorkspace({ title: 'ws', splitTree: leaf });
     mount(leaf.paneId);
     pressSplitRight();
     const panes = getAllPaneIds(useStore.getState().workspaces[0].splitTree);
@@ -95,7 +98,7 @@ describe('split focus (PR #383)', () => {
 
   it('a split that does not happen moves no focus', () => {
     const leaf = createLeaf();
-    useStore.getState().createWorkspace({ title: 'ws', shell: 'pwsh', splitTree: leaf });
+    useStore.getState().createWorkspace({ title: 'ws', splitTree: leaf });
     mount('pane-not-in-tree' as PaneId);
     pressSplitRight();
     expect(getAllPaneIds(useStore.getState().workspaces[0].splitTree)).toEqual([leaf.paneId]);

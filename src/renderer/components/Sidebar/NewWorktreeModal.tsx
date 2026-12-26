@@ -113,7 +113,7 @@ export default function NewWorktreeModal({ onClose, cwd }: NewWorktreeModalProps
           },
           t,
         );
-        selectWorkspace(newId);
+        if (newId) selectWorkspace(newId);
         onClose();
         return;
       }

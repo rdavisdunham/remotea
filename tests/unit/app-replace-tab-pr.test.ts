@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { tryReplaceTabSpawn } from '../../src/renderer/App';
 import { createLeaf } from '../../src/renderer/store/split-utils';
 import { PaneId, SurfaceId, WorkspaceInfo } from '../../src/shared/types';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 // Issue #4 (continued), blocker 1 from external review: `--replace-tab` agent
 // spawn (PR #85) destroys the pane's sole idle terminal directly via

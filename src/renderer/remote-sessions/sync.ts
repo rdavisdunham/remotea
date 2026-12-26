@@ -134,7 +134,7 @@ export function applySyncActions(actions: SyncAction[]): void {
           splitTree: leafNode(surfaces),
           remoteGroups: { [a.hostId]: a.groupId },
         });
-        agreedMeta.set(`${wsId}|${a.hostId}`, { name: a.title, color: a.color });
+        if (wsId) agreedMeta.set(`${wsId}|${a.hostId}`, { name: a.title, color: a.color });
         break;
       }
       case 'create-task-workspace': {

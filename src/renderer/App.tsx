@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
 import { setFocusedPaneReader, markRemoteLayoutReady } from './remote-sessions/sync';
-import { remoteSessionsWillPopulate } from './remote-sessions/startup';
+import { openWhenNothingRestored } from './remote-sessions/startup';
 import { refreshRemoteHosts } from './remote-sessions/status';
 import { startGpuProbe } from './utils/gpu-watchdog';
 import { installWheelZoom, nextPaneZoom, paneIdAt } from './utils/wheel-zoom';
@@ -48,6 +48,7 @@ import ConfirmCloseSurfaceDialog from './components/ConfirmCloseSurfaceDialog';
 import { inactivePaneDimAlpha } from '../shared/inactive-pane-dim';
 import { ExplorerPanel } from './components/Explorer/ExplorerPanel';
 import Tutorial from './components/Tutorial/Tutorial';
+import ConnectScreen from './components/Connections/ConnectScreen';
 import { TOGGLE_TEA_EVENT } from './components/Tea/tea-events';
 import SplitPreviewOverlay from './components/SplitPane/SplitPreviewOverlay';
 import { initPipeBridge } from './pipe-bridge';
@@ -562,7 +563,11 @@ export default function App() {
     setAgentMeta,
     addNotification,
     toggleSidebar,
+    connectScreenOpen,
+    closeConnectScreen,
   } = useStore(useShallow((s) => ({
+    connectScreenOpen: s.connectScreenOpen,
+    closeConnectScreen: s.closeConnectScreen,
     workspaces: s.workspaces,
     activeWorkspaceId: s.activeWorkspaceId,
     createWorkspace: s.createWorkspace,
@@ -820,18 +825,12 @@ export default function App() {
       // 'fresh' means main deliberately wants this window empty — a named
       // session must not be cloned into it (issue #143).
       if (outcome !== 'fresh' && await restoreNamedSession(t, setSidebarWidth)) return;
-      // remotea: a fresh device whose default shell is remote gets its
-      // workspaces from the server (sync places them); a default workspace
-      // here would only start new, empty sessions next to them.
-      if (outcome !== 'fresh' && await remoteSessionsWillPopulate()) return;
-      // Nothing to restore — create the default workspace. No splitTree here on
-      // purpose: createWorkspace resolves it, and since #212 that resolution is
-      // the SAME one every other entry point gets (the default layout if one is
-      // marked, else the configured pane count/arrangement). Passing a shape in
-      // is what let first launch, the sidebar `+` and the CLI disagree.
-      if (useStore.getState().workspaces.length === 0) {
-        createWorkspace(undefined, t);
-      }
+      // Nothing to restore. remotea: a fresh device gets its workspaces from
+      // the default host when it has sessions (sync places them); a default
+      // workspace here would only start new, empty sessions next to them.
+      // Otherwise one new workspace on that host, or the connect screen when
+      // there is no host.
+      await openWhenNothingRestored(t, outcome === 'fresh');
     })().finally(() => {
       // remotea: only now may remote sessions be placed — earlier, they would
       // be added a second time on top of the layout being restored.
@@ -1434,8 +1433,9 @@ export default function App() {
   const handleCreateWorkspace = useCallback(() => {
     // No splitTree: createWorkspace resolves the one shared answer (#212). No
     // title either: it names the workspace after the tabs it opens with.
+    // null: there is no host to open it on, and the connect screen is up.
     const newId = createWorkspace(undefined, t);
-    selectWorkspace(newId);
+    if (newId) selectWorkspace(newId);
   }, [createWorkspace, selectWorkspace, t]);
 
   // Same result as the palette's `New Workspace: {name}`.
@@ -1896,6 +1896,12 @@ export default function App() {
           {/* Every terminal in the window, mounted once and moved into the
               pane slot that shows it (#346). Renders no DOM of its own here. */}
           <TerminalHost />
+          {connectScreenOpen && (
+            <ConnectScreen
+              onOpenHosts={() => openSettings('Hosts')}
+              onClose={workspaces.length > 0 ? closeConnectScreen : undefined}
+            />
+          )}
         </div>
 
         {/* Right: file explorer panel. */}

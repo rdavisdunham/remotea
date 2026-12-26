@@ -17,6 +17,8 @@ Create a workspace and select a local shell in Settings → Workspace. New works
 
 Settings → Remote hosts connects this desktop to a Remotea session server using its URL and token. Host terminals can survive desktop disconnection while the host and service remain available. WSL on this same PC is still a host; PC sleep or shutdown can stop it. Offline terminal status is unknown.
 
+While no host is set up, asking for a terminal (a new workspace, tab or split) shows a connect screen instead. It offers Eridani sign-in and adding a host; once a host is added, a terminal opens on it.
+
 ## Arrange workspaces, panes and tabs
 
 <a id="workspace"></a>

@@ -10,6 +10,7 @@ import {
 import { createWorkspaceSlice, WorkspaceSlice, resolveDefaultSplitTree, layoutInstanceTitle } from '../../src/renderer/store/workspace-slice';
 import { resolveWireLayout } from '../../src/renderer/pipe-bridge';
 import { DEFAULT_WORKSPACE_PREFS } from '../../src/renderer/store/settings-slice';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import type { SplitNode } from '../../src/shared/types';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -89,7 +90,7 @@ describe('resolveDefaultSplitTree — one answer for every entry point', () => {
   function storeWith(prefs: any, savedLayouts: any[] = []) {
     const s = create<WorkspaceSlice>()((...args) => ({
       ...createWorkspaceSlice(...args),
-      workspacePrefs: prefs,
+      workspacePrefs: { ...prefs, defaultShell: DEFAULT_HOST_SPEC },
       savedLayouts,
     }) as any);
     return s;
@@ -162,7 +163,7 @@ describe('createWorkspace — the title of an untitled workspace', () => {
   function storeWith(prefs: any = DEFAULT_WORKSPACE_PREFS, savedLayouts: any[] = []) {
     return create<WorkspaceSlice>()((...args) => ({
       ...createWorkspaceSlice(...args),
-      workspacePrefs: prefs,
+      workspacePrefs: { ...prefs, defaultShell: DEFAULT_HOST_SPEC },
       savedLayouts,
     }) as any);
   }
@@ -268,7 +269,7 @@ describe('createWorkspaceFromLayout', () => {
   function storeWith(savedLayouts: any[]) {
     return create<WorkspaceSlice>()((...args) => ({
       ...createWorkspaceSlice(...args),
-      workspacePrefs: DEFAULT_WORKSPACE_PREFS,
+      workspacePrefs: { ...DEFAULT_WORKSPACE_PREFS, defaultShell: DEFAULT_HOST_SPEC },
       savedLayouts,
     }) as any);
   }

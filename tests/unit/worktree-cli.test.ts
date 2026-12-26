@@ -3,6 +3,10 @@ import { COMMAND_SPECS } from '../../src/cli/remotea';
 import { validateWorkspaceCreateParams, prepareWorkspaceCreateParams, handleBridgeV2 } from '../../src/main/v2-bridge';
 import { initPipeBridge } from '../../src/renderer/pipe-bridge';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 describe('CLI worktree flags and parameter validation', () => {
   it('COMMAND_SPECS new-workspace includes --worktree and --base in value flags', () => {

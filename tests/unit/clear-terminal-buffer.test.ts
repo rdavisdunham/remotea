@@ -7,10 +7,14 @@ import type { PaneId } from '../../src/shared/types';
 import { useTerminal } from '../../src/renderer/hooks/useTerminal';
 import { useKeyboardShortcuts } from '../../src/renderer/hooks/useKeyboardShortcuts';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { createLeaf } from '../../src/renderer/store/split-utils';
 import { DEFAULT_SHORTCUTS } from '../../src/renderer/store/settings-slice';
 import CommandPalette from '../../src/renderer/components/CommandPalette/CommandPalette';
 import { __resetPromptLog, handlePromptMark } from '../../src/renderer/utils/prompt-log';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -59,7 +63,7 @@ beforeEach(async () => {
   const leaf = createLeaf();
   paneId = leaf.paneId;
   surfaceId = leaf.surfaces[0].id;
-  useStore.getState().createWorkspace({ title: 'ws', shell: 'pwsh', splitTree: leaf });
+  useStore.getState().createWorkspace({ title: 'ws', splitTree: leaf });
   terminal = new Terminal({ cols: 40, rows: 4, allowProposedApi: true });
   // Wired the way useTerminal wires a live terminal (issue #207's OSC 133 handler).
   terminal.parser.registerOscHandler(133, (data) => handlePromptMark(terminal, surfaceId, data));

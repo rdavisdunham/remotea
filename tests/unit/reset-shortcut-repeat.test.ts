@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PaneId } from '../../src/shared/types';
 import { useKeyboardShortcuts } from '../../src/renderer/hooks/useKeyboardShortcuts';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { createLeaf } from '../../src/renderer/store/split-utils';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,7 +42,7 @@ beforeEach(() => {
   document.addEventListener('remotea:reset-terminal', onReset);
   useStore.setState({ language: 'en', workspaces: [], activeWorkspaceId: null });
   const leaf = createLeaf();
-  useStore.getState().createWorkspace({ title: 'ws', shell: 'pwsh', splitTree: leaf });
+  useStore.getState().createWorkspace({ title: 'ws', splitTree: leaf });
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

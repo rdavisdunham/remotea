@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { listenAppActions } from '../utils/app-action';
 import { useStore } from '../store';
 import { ShortcutBinding, ShortcutAction } from '../store/settings-slice';
-import { activeTerminalShell, splitNode, removeLeaf, getAllPaneIds, findLeaf, adjustPaneRatio } from '../store/split-utils';
+import { activeTerminalShell, removeLeaf, getAllPaneIds, findLeaf, adjustPaneRatio } from '../store/split-utils';
 import { rollupAgents } from '../store/agent-rollup';
 import { focusAgentTarget } from '../store/focus-agent';
 import { PaneId, SplitNode } from '../../shared/types';
@@ -12,7 +12,6 @@ import { matchIndexShortcut, resolveIndexTarget } from '../utils/index-shortcuts
 import { isSafeToIntercept } from '../utils/shortcut-binding';
 import { followOutputFor, togglePinnedPromptFor, togglePromptOutlineFor } from '../store/prompt-actions';
 import { openGitView } from '../components/Git/open-git';
-import { v4 as uuid } from 'uuid';
 import { useT } from '../i18n';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -170,18 +169,12 @@ export function useKeyboardShortcuts(
 
     const doSplit = (dir: 'horizontal' | 'vertical') => {
       if (!activeWorkspaceId || !focusedPaneId) return;
-      const ws = activeWs();
-      if (!ws) return;
-      const newPaneId = `pane-${uuid()}` as PaneId;
-      const newTree = splitNode(ws.splitTree, focusedPaneId, newPaneId, 'terminal', dir,
-        activeTerminalShell(findLeaf(ws.splitTree, focusedPaneId)));
-      // splitNode hands back the SAME tree when the target is not in it; focusing
-      // newPaneId then would point focus at a pane that does not exist, and the
-      // fallback effect in App only re-runs on a tree change, so nothing repairs it.
-      if (newTree === ws.splitTree) return;
-      updateSplitTree(activeWorkspaceId, newTree);
+      // null when nothing was split; focusing a pane that does not exist would
+      // leave focus nowhere, and the fallback effect in App only re-runs on a
+      // tree change, so nothing would repair it.
+      const newPaneId = useStore.getState().splitPane(activeWorkspaceId, focusedPaneId, dir);
       // The pane the user just asked for is the one they mean to type into.
-      onFocusPane?.(newPaneId);
+      if (newPaneId) onFocusPane?.(newPaneId);
     };
 
     const doFocus = (dir: 'left' | 'right' | 'up' | 'down') => {
@@ -348,7 +341,8 @@ export function useKeyboardShortcuts(
         const res = await window.remotea?.system?.pickFolder?.();
         if (!res || res.canceled || !res.path) return;
         const segments = String(res.path).split(/[\\/]/).filter(Boolean);
-        selectWorkspace(createWorkspace({ cwd: res.path, title: segments[segments.length - 1] || res.path }));
+        const id = createWorkspace({ cwd: res.path, title: segments[segments.length - 1] || res.path });
+        if (id) selectWorkspace(id);
       })();
     };
 
@@ -359,7 +353,10 @@ export function useKeyboardShortcuts(
     //    new actions just add an entry. `find`/`copyMode` are handled at the
     //    PaneWrapper level and short-circuited before this lookup. ─────────────
     const handlers: Partial<Record<ShortcutAction, () => void>> = {
-      newWorkspace: () => selectWorkspace(createWorkspace(undefined, t)),
+      newWorkspace: () => {
+        const id = createWorkspace(undefined, t);
+        if (id) selectWorkspace(id);
+      },
       newWindow: () => window.remotea?.window?.create?.(),
       // Routed through the close guard (issue #90): prompts when the opt-in
       // confirmWorkspaceClose pref is on, closes immediately otherwise.

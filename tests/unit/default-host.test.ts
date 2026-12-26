@@ -11,7 +11,7 @@ import { remoteHostOf } from '../../src/renderer/store/remote-close';
 import { buildLocalIndex } from '../../src/renderer/remote-sessions/sync';
 import { remoteSessionsWillPopulate } from '../../src/renderer/remote-sessions/startup';
 import { refreshRemoteHosts } from '../../src/renderer/remote-sessions/status';
-import type { SplitNode, SurfaceRef } from '../../src/shared/types';
+import type { SplitNode, SurfaceRef, WorkspaceInfo } from '../../src/shared/types';
 
 const WORKSPACE_PREFS_KEY = 'remotea-workspace-prefs';
 
@@ -43,7 +43,10 @@ afterEach(() => {
 describe('readers of the default host', () => {
   it('with an empty default, a tab that names no host is local to all three', async () => {
     installHosts(() => Promise.resolve([host('k7')]), [{ hostId: 'k7', deviceId: 'dev-1', connected: true, sessions: [{ id: 'surf-x', hiddenBy: [] }] }]);
-    useStore.getState().createWorkspace({ title: 'W', splitTree: leaf([bareTab]) });
+    // Put in the state directly: with no default host the store would not add
+    // this tab. It is what is left on screen when the last host is removed.
+    const left = { id: 'ws-left', title: 'W', pinned: false, shell: '', unreadCount: 0, splitTree: leaf([bareTab]) } as WorkspaceInfo;
+    useStore.setState({ workspaces: [left], activeWorkspaceId: left.id });
 
     expect(remoteHostOf(bareTab, '', defaultShell())).toBeNull();
     expect(buildLocalIndex().surfaces).toEqual([]);
