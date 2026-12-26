@@ -924,35 +924,9 @@ export const cs: Translation = {
   'settings.workspacePanel.removeCommandLine': 'Odstranit tento řádek',
   'settings.workspacePanel.addCommandLine': 'Přidat řádek',
   'settings.workspacePanel.restoreAppDefault': 'Obnovit výchozí nastavení aplikace',
-  // Prohlížeč — režim webu a ovládání agentem
-  'addressBar.engineGroup': 'Režim prohlížeče',
-  'addressBar.engineWeb': 'web',
-  'addressBar.engineAgent': 'agent',
-  'addressBar.engineWebTitle': 'Procházejte web v tomto panelu. remotea ovládá stránku přímo — nic dalšího se neinstaluje.',
-  'addressBar.engineAgentTitle':
-    'Předejte tuto kartu skutečnému Chromu mimo remotea a zde sledujte, co v něm agent dělá. Vyžaduje jednorázovou instalaci.',
-  'addressBar.backAgent': 'Historie není dostupná, když prohlížeč ovládá agent',
-  'addressBar.reloadViewer': 'Znovu načíst přehled aktivity (neobnoví stránku, kterou používá agent)',
+  // Prohlížeč
   'browser.blank.title': 'Není otevřená žádná stránka',
   'browser.blank.hint': 'Zadejte adresu URL nahoře nebo nastavte úvodní stránku v Nastavení → Prohlížeč.',
-  'agentBrowser.setupTitle': 'Nechte agenta ovládat skutečný Chrome',
-  'agentBrowser.setupBody':
-    'agent-browser přidělí této kartě skutečný Chrome místo vestavěného panelu: vlastní profily, rozšíření i přístup k webům, které vložený prohlížeč odmítají. Uvidíte živý náhled a chronologický přehled všech příkazů, které agent spouští.',
-  'agentBrowser.setupCost': 'Jednorázové stažení přibližně 240 MB (nástroj a jeho vlastní Chrome).',
-  'agentBrowser.installHint':
-    'Instalace otevře terminálový panel a spustí v něm tyto příkazy, abyste při případných potížích mohli sledovat výstup.',
-  'agentBrowser.installing':
-    'Instalace probíhá v terminálovém panelu níže — sledujte její průběh. Tato karta se po dokončení sama přepne.',
-  'agentBrowser.installFailed':
-    'remotea nemohl otevřít terminálový panel pro instalaci. Spusťte oba výše uvedené příkazy v libovolném terminálu a poté znovu vyberte režim agent.',
-  'agentBrowser.install': 'Nainstalovat',
-  'agentBrowser.waiting': 'Čekání…',
-  'agentBrowser.cancel': 'Zrušit',
-  'agentBrowser.noDashTitle': 'Přehled aktivity se nespustil',
-  'agentBrowser.noDashBody':
-    'Agent z této karty nadále ovládá skutečný Chrome — všechny příkazy prohlížeče fungují. Nedostupný je pouze živý náhled a přehled aktivity na http://127.0.0.1:4848. Tento port může používat jiný program.',
-  'agentBrowser.retry': 'Zkusit znovu',
-  'agentBrowser.backToWeb': 'Zpět do vestavěného prohlížeče',
   // Přehled a navigace agentů — počty bez závislosti na skloňování
   'agentRoster.needYou': 'Čeká na vás: {count}',
   'agentRoster.allBusy': 'Pracuje: {count}',

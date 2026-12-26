@@ -81,3 +81,14 @@ describe('worktree preload bridge', () => {
     expect(result).toEqual({ repoRoot: 'C:\\repo', currentBranch: 'main' });
   });
 });
+
+describe('browser preload bridge', () => {
+  it('has no channel for switching a browser pane to another engine', () => {
+    expect(Object.keys(IPC_CHANNELS).filter((key) => key.startsWith('AGENT_BROWSER_'))).toEqual([]);
+  });
+
+  it('has no member for switching a browser pane to another engine', () => {
+    expect(bridge).toBeDefined();
+    expect(bridge).not.toHaveProperty('agentBrowser');
+  });
+});

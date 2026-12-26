@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
 import { planQuit, PTY_EXIT_DRAIN_MS } from '../../src/main/quit-sequence';
 import { correlateShutdown } from '../../src/cli/remotea';
 
@@ -19,7 +21,7 @@ import { correlateShutdown } from '../../src/cli/remotea';
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('planQuit', () => {
-  const base = { ptysAtQuit: 0, agentBrowserPending: false, alreadyDeferred: false };
+  const base = { ptysAtQuit: 0, alreadyDeferred: false };
 
   it('does not defer, and does not exit hard, when nothing is outstanding', () => {
     // A hard exit skips Chromium's own shutdown. That is a treatment for a
@@ -43,18 +45,22 @@ describe('planQuit', () => {
     expect(planQuit({ ...base, ptysAtQuit: 1 }).drainMs).toBe(PTY_EXIT_DRAIN_MS);
   });
 
-  it('defers for agent-browser teardown with no drain, since it has no PTY callbacks', () => {
-    const plan = planQuit({ ...base, agentBrowserPending: true });
-    expect(plan.defer).toBe(true);
-    expect(plan.hardExit).toBe(true);
-    expect(plan.drainMs).toBe(0);
+  it('holds the quit for live PTYs and for nothing else', () => {
+    // The will-quit handler carries out the plan and adds no wait of its own:
+    // the only asynchronous step left in it is the PTY drain timer.
+    const handler = /app\.on\('will-quit'[\s\S]*?\n\}\);/.exec(
+      fs.readFileSync(path.join(__dirname, '../../src/main/index.ts'), 'utf8'),
+    )?.[0];
+    expect(handler).toBeDefined();
+    expect(handler).toContain('planQuit({ ptysAtQuit, alreadyDeferred: quitDeferred })');
+    expect(handler).not.toMatch(/\.then\(/);
   });
 
   it('holds a second pass without restarting or shortening the first', () => {
     // `window-all-closed` fires app.quit() again while the drain timer is
     // pending. Re-entering must not exit early — cutting the drain short is
     // precisely the failure this exists to prevent.
-    const plan = planQuit({ ptysAtQuit: 6, agentBrowserPending: true, alreadyDeferred: true });
+    const plan = planQuit({ ptysAtQuit: 6, alreadyDeferred: true });
     expect(plan.defer).toBe(true);       // preventDefault, so Electron does not unwind
     expect(plan.hardExit).toBe(false);   // but do nothing else; a sequence is in flight
     expect(plan.reason).toBe('in-flight');

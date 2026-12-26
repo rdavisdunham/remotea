@@ -47,7 +47,7 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 | Local files/Git/worktrees | Retained; supplied source-aware IPC requests reject remote/unknown ownership; legacy cwd-only calls retain desktop-local semantics |
 | Remote files | Source-bound file routing, optimistic save protection and change statistics retained |
 | Prompt history, resume and detection | Retained; help describes what is saved, restarted or inferred |
-| Browser engines and automation | Retained as desktop-owned services, including their existing capability boundaries |
+| Browser pane and automation | The built-in browser pane and its automation are retained as desktop-owned services, including their existing capability boundaries. The agent-browser engine was removed (2026-12-26) |
 | Legacy orchestration | Removed (2026-11-18). Its design is recorded in `docs/remotea/orchestrator-architecture.md`. The OpenCode status plugin keeps the `orchestrator` consent key |
 | Phone console | Default-off listener, pairing, viewer/control permissions and separate input dispatch retained |
 

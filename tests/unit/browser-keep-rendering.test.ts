@@ -196,7 +196,7 @@ describe('renderer leases', () => {
 });
 
 describe('webviewHiding', () => {
-  const base = { overlay: false, isBlank: false, isAgent: false, visible: true, keepRendering: false };
+  const base = { isBlank: false, visible: true, keepRendering: false };
 
   it('leaves a pane on screen alone, lease or not', () => {
     expect(webviewHiding(base)).toEqual({});
@@ -214,16 +214,10 @@ describe('webviewHiding', () => {
     expect(KEEP_RENDERING_STYLE).toEqual({ visibility: 'visible', opacity: 0, pointerEvents: 'none' });
   });
 
-  it('never applies to agent mode, whose webview only shows the dashboard', () => {
-    expect(webviewHiding({ ...base, isAgent: true, visible: false, keepRendering: true })).toEqual({});
-  });
-
-  it('still hides the webview behind the setup card and on a blank page', () => {
-    for (const extra of [{ overlay: true }, { isBlank: true }]) {
-      for (const visible of [true, false]) {
-        expect(webviewHiding({ ...base, ...extra, visible, keepRendering: true }))
-          .toEqual({ style: { visibility: 'hidden' } });
-      }
+  it('still hides the webview on a blank page', () => {
+    for (const visible of [true, false]) {
+      expect(webviewHiding({ ...base, isBlank: true, visible, keepRendering: true }))
+        .toEqual({ style: { visibility: 'hidden' } });
     }
   });
 });
@@ -247,7 +241,7 @@ describe('every parent that hides a browser pane says so', () => {
 
   it('the webview takes its hiding from webviewHiding, not a hand-written style', () => {
     const pane = read('renderer/components/Browser/BrowserPane.tsx');
-    expect(pane).toMatch(/\{\.\.\.webviewHiding\(\{ overlay, isBlank, isAgent, visible, keepRendering \}\)\}/);
+    expect(pane).toMatch(/\{\.\.\.webviewHiding\(\{ isBlank, visible, keepRendering \}\)\}/);
     expect(pane).toMatch(/const keepRendering = useKeepRendering\(surfaceId\)/);
   });
 });

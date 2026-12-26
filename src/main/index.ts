@@ -11,7 +11,6 @@ import { logDiagnostic, getDiagnosticsPath } from './crash-diagnostics';
 import { armExitWatchdog } from './exit-watchdog';
 import { planQuit } from './quit-sequence';
 import { handleBrowserV2 } from './v2-browser';
-import { pickBrowserSurface } from './browser-engine-surface';
 import {
   windowOpenPolicy,
   willNavigatePolicy,
@@ -22,15 +21,7 @@ import {
 import { decidePermission } from './security-policy';
 import { parseSmokeArgs, runSmoke, shutdownSmoke, type SmokeOptions } from './smoke';
 import { isMoveRun, runMoveMode } from './move-mode';
-import { correctedDashboardHeaders, DASHBOARD_HEADER_FILTER } from './dashboard-content-type';
-import {
-  agentBrowserNeedsTeardown,
-  agentBrowserTeardownDeps,
-  QUIT_TEARDOWN_BUDGET_MS,
-  reconcileOrphanSessions,
-  teardownAgentBrowser,
-  withDeadline,
-} from './agent-browser-runtime';
+import { withDeadline } from './with-deadline';
 import { verifyRestoredWorktrees } from './git-worktree';
 import { handleBridgeV2 } from './v2-bridge';
 import { distributeAgents, PaneLoadInfo } from './agent-manager';
@@ -44,7 +35,7 @@ import {
 import { PipeServer } from './pipe-server';
 import { PortScanner } from './port-scanner';
 import { CDPProxy } from './cdp-proxy';
-import { IPC_CHANNELS, SurfaceId, BrowserEngine, PaneId, WorkspaceId } from '../shared/types';
+import { IPC_CHANNELS, SurfaceId, PaneId, WorkspaceId } from '../shared/types';
 import { getPipePath, getAppDataDir, ensurePipeToken, getAppUserModelId } from '../shared/instance';
 import { isFileEditTool } from '../shared/agent-tools';
 import { resolveUserDataDir } from './chromium-profile';
@@ -107,206 +98,6 @@ import os from 'os';
 import path from 'path';
 import { RELAYED_RPC_METHODS } from '../shared/remote-host-protocol';
 
-// ─── browser.get_engine / browser.set_engine ────────────────────────────────
-//
-// These are handled here rather than in v2-browser.ts's `handleBrowserV2`
-// (out of scope for this change) even though their names start with
-// `browser.` — `routeSpecialV2` below checks for them BEFORE the generic
-// `browser.*` delegation, or they would fall into `runBrowserCommandForTarget`'s
-// verb switch and be rejected as `Unknown: browser.get_engine`.
-
-/** What resolving a terminal `caller` to ITS bound browser surface found. */
-type CallerBrowserResolution =
-  | { kind: 'found'; surfaceId: string }
-  // No browser surface exists yet in the caller's workspace. Carries the
-  // window + workspaceId so a `set` can create one there; a `get` just
-  // answers 'web' without creating anything (see handleBrowserEngineV2).
-  | { kind: 'none'; win: BrowserWindow; workspaceId: string }
-  | { kind: 'ambiguous' }
-  | { kind: 'unresolved' };
-
-/**
- * Resolve which browser surface a terminal `caller` (e.g. $REMOTEA_SURFACE_ID) is
- * effectively bound to, for `browser.get_engine` / `browser.set_engine`.
- *
- * `remotea browser <verb>` already resolves a caller to ITS OWN browser surface
- * (issue #62) — but that binding (`callerBrowserSurface` in v2-browser.ts) is
- * a private module-level map in a file this change does not touch. So this
- * does NOT read or write that map; it re-derives an answer from the same
- * renderer bridge globals v2-browser.ts's `resolveBrowserWcId` uses
- * (`__remotea_getWorkspaceIdForSurface`, `__remotea_listBrowserSurfaces`,
- * `__remotea_splitPane`) — the ones that actually own the split-tree state.
- *
- * That is safe, not just convenient: a surface this creates is never added to
- * v2-browser.ts's private `boundBrowserSurfaces` set either, so it is still
- * "unowned" and gets adopted normally the first time the same caller runs a
- * REAL browser verb — the two paths agree without sharing state.
- *
- * More than one existing browser surface in the caller's workspace (e.g. two
- * agents that already each own one) is refused rather than guessed at:
- * silently picking one risks flipping the WRONG agent's browser, exactly the
- * cross-talk issue #62 exists to prevent.
- */
-async function resolveCallerBrowserSurface(caller: string): Promise<CallerBrowserResolution> {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    const workspaceId: string | null = await win.webContents.executeJavaScript(
-      `window.__remotea_getWorkspaceIdForSurface?.(${JSON.stringify(caller)}) ?? null`,
-    );
-    if (!workspaceId) continue;
-    const existing: string[] = await win.webContents.executeJavaScript(
-      `window.__remotea_listBrowserSurfaces?.(${JSON.stringify(workspaceId)}) ?? []`,
-    );
-    const picked = pickBrowserSurface(caller, existing);
-    if (picked.kind !== 'none') return picked;
-    return { kind: 'none', win, workspaceId };
-  }
-  return { kind: 'unresolved' };
-}
-
-/** Ask every window whether `surfaceId` is a browser surface, and its engine. */
-async function readBrowserEngine(surfaceId: string): Promise<BrowserEngine> {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    const engine = await win.webContents.executeJavaScript(
-      `window.__remotea_getBrowserEngine?.(${JSON.stringify(surfaceId)}) ?? 'web'`,
-    );
-    if (engine === 'agent') return 'agent';
-  }
-  return 'web';
-}
-
-/** Ask every window to flip `surfaceId`'s engine. True the moment one takes it. */
-async function writeBrowserEngine(surfaceId: string, engine: BrowserEngine): Promise<boolean> {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    const ok = await win.webContents.executeJavaScript(
-      `window.__remotea_setBrowserEngine?.(${JSON.stringify(surfaceId)}, ${JSON.stringify(engine)}) ?? false`,
-    );
-    if (ok) return true;
-  }
-  return false;
-}
-
-/**
- * Failure branches shared by get/set once a `caller` (no explicit
- * `surfaceId`) needs resolving. Split out of the get/set handlers below
- * purely to keep each of THEIR cognitive complexity down — every branch here
- * ends in `respondError` and returns, so the caller only has to check for a
- * truthy return to know whether it already answered.
- */
-function respondResolutionFailure(
-  method: string,
-  caller: string,
-  resolution: Extract<CallerBrowserResolution, { kind: 'ambiguous' | 'unresolved' }>,
-  respondError: (code: number, message: string) => void,
-): void {
-  if (resolution.kind === 'ambiguous') {
-    respondError(-32000, `${method}: surface ${caller} has more than one browser pane in its workspace — pass --surface <id> to pick one`);
-  } else {
-    respondError(-32000, `${method}: no workspace found for surface ${caller} — is it a live terminal surface?`);
-  }
-}
-
-/** `browser.get_engine`. See `handleBrowserEngineV2` for the params contract. */
-async function handleGetEngine(
-  params: any,
-  respond: (result: any) => void,
-  respondError: (code: number, message: string) => void,
-): Promise<void> {
-  let surfaceId: string | undefined = params?.surfaceId;
-  if (!surfaceId) {
-    const caller: string | undefined = params?.caller;
-    if (!caller) {
-      respondError(-32602, 'browser.get_engine: surface required — pass --surface <id>, or run from inside a pane so $REMOTEA_SURFACE_ID is set');
-      return;
-    }
-    const resolution = await resolveCallerBrowserSurface(caller);
-    if (resolution.kind === 'found') {
-      surfaceId = resolution.surfaceId;
-    } else if (resolution.kind === 'none') {
-      // Nothing bound yet: the next REAL browser verb from this caller would
-      // create a 'web' pane by default, so that is the honest answer — no
-      // need to create anything just to answer a query.
-      respond({ engine: 'web' });
-      return;
-    } else {
-      respondResolutionFailure('browser.get_engine', caller, resolution, respondError);
-      return;
-    }
-  }
-  if (!surfaceId) { respondError(-32000, 'browser.get_engine: could not resolve a browser surface'); return; }
-  respond({ engine: await readBrowserEngine(surfaceId) });
-}
-
-/** `browser.set_engine`. See `handleBrowserEngineV2` for the params contract. */
-async function handleSetEngine(
-  params: any,
-  respond: (result: any) => void,
-  respondError: (code: number, message: string) => void,
-): Promise<void> {
-  const engine: BrowserEngine | undefined = params?.engine;
-  if (engine !== 'web' && engine !== 'agent') {
-    respondError(-32602, `browser.set_engine: engine must be "web" or "agent" (got ${JSON.stringify(params?.engine)})`);
-    return;
-  }
-
-  let surfaceId: string | undefined = params?.surfaceId;
-  if (!surfaceId) {
-    const caller: string | undefined = params?.caller;
-    if (!caller) {
-      respondError(-32602, 'browser.set_engine: surface required — pass --surface <id>, or run from inside a pane so $REMOTEA_SURFACE_ID is set');
-      return;
-    }
-    const resolution = await resolveCallerBrowserSurface(caller);
-    if (resolution.kind === 'found') {
-      surfaceId = resolution.surfaceId;
-    } else if (resolution.kind === 'none') {
-      const created = await resolution.win.webContents.executeJavaScript(
-        `window.__remotea_splitPane?.({ direction: 'horizontal', type: 'browser', workspaceId: ${JSON.stringify(resolution.workspaceId)} }) ?? null`,
-      );
-      if (!created?.surfaceId) {
-        respondError(-32000, `browser.set_engine: could not create a browser pane for surface ${caller}`);
-        return;
-      }
-      surfaceId = created.surfaceId;
-    } else {
-      respondResolutionFailure('browser.set_engine', caller, resolution, respondError);
-      return;
-    }
-  }
-  if (!surfaceId) { respondError(-32000, 'browser.set_engine: could not resolve a browser surface'); return; }
-
-  const ok = await writeBrowserEngine(surfaceId, engine);
-  if (!ok) {
-    respondError(-32000, `browser.set_engine: surface ${surfaceId} does not exist or is not a browser surface`);
-    return;
-  }
-  respond({ engine });
-}
-
-/**
- * `browser.get_engine` / `browser.set_engine`.
- *
- * Params carry either an explicit `surfaceId` (a known browser surface —
- * always used as-is) or a `caller` (a terminal surface, the shape every other
- * `browser.*` verb already accepts, forwarded here by `cmdBrowser`'s existing
- * `--surface`/`$REMOTEA_SURFACE_ID` handling with no CLI-side special-casing).
- * Neither present is the one case Part 2 asks for directly: -32602, since
- * there is nothing to resolve.
- */
-function handleBrowserEngineV2(
-  method: string,
-  params: any,
-  respond: (result: any) => void,
-  respondError: (code: number, message: string) => void,
-): void {
-  const task = method === 'browser.set_engine'
-    ? handleSetEngine(params, respond, respondError)
-    : handleGetEngine(params, respond, respondError);
-  task.catch((err: any) => respondError(-32000, err?.message ?? String(err)));
-}
-
 // Route the V2 methods that live in their own modules: browser.* (per-caller
 // isolated routing, issue #62) and the uniform renderer-bridge methods. Returns
 // true when the method was handled here so the main switch can be skipped.
@@ -330,13 +121,6 @@ function routeSpecialV2(
   // that owns the other workspace.* methods. None of them can grant trust.
   if (WORKSPACE_MANIFEST_METHODS.has(request.method)) {
     handleWorkspaceManifestV2(request.method, request.params, respond, respondError, manifestHost);
-    return true;
-  }
-  // get_engine/set_engine must be caught BEFORE the generic browser.*
-  // delegation just below, or they fall into handleBrowserV2's verb switch
-  // and are rejected as `Unknown: browser.get_engine` (-32601).
-  if (request.method === 'browser.get_engine' || request.method === 'browser.set_engine') {
-    handleBrowserEngineV2(request.method, request.params, respond, respondError);
     return true;
   }
   if (request.method.startsWith('browser.')) {
@@ -1330,16 +1114,6 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
   finish({ ...result }, result.ok ? 0 : 1);
 }
 
-// The agent-browser dashboard answers its own deep link as octet-stream, which
-// Chromium turns into a Save dialog over the window (#269). Webviews have no
-// partition, so they share the default session. See dashboard-content-type.ts.
-function fixDashboardContentType(): void {
-  session.defaultSession.webRequest.onHeadersReceived(DASHBOARD_HEADER_FILTER, (details, callback) => {
-    const responseHeaders = correctedDashboardHeaders(details.url, details.resourceType, details.responseHeaders);
-    callback(responseHeaders ? { responseHeaders } : {});
-  });
-}
-
 // Lifecycle truth for sidebar agent lines: hooks, not output parsing, decide
 // when agents are finished (spec 2026-07-22, issue #81 class). SubagentStop
 // marks a single parallel subagent done; Stop marks the whole surface done.
@@ -1682,7 +1456,6 @@ app.whenReady().then(() => {
 
   hardenWebContents();
   restrictPermissions();
-  fixDashboardContentType();
 
   // Find out whether PowerShell will run the .ps1 shim before the renderer asks
   // for its first PTY (issue #154). Unawaited on purpose: the answer only
@@ -1814,23 +1587,6 @@ app.whenReady().then(() => {
   // PTYs about to be created, and the reap itself is async and unawaited so
   // startup never blocks on it.
   reapOrphanedPtys();
-
-  // The agent-browser half of the same problem. A crashed remotea leaves its
-  // sessions' Chromes resident for exactly the reason its PTY subtrees survive
-  // above, and the in-memory SessionRegistry starts empty, so those survivors
-  // are invisible to this process — ground truth is `agent-browser session
-  // list`. Sessions are ephemeral by design, so every `remotea-` session with no
-  // live surface is garbage; nothing without that prefix is ever touched.
-  //
-  // Unawaited, and it exits immediately when agent-browser is not installed, so
-  // a machine that has never used the feature pays one function call. Ordered
-  // before the restore below for the same tidiness reason the PTY reap is —
-  // and `reconcileOrphanSessions` re-checks the registry immediately before
-  // each close, so a pane restored into agent mode while the list is in flight
-  // cannot be swept up by it.
-  reconcileOrphanSessions(agentBrowserTeardownDeps).catch((err: Error) => {
-    console.warn('[remotea] agent-browser session reconcile failed:', err?.message);
-  });
 
   // Clear stale session data on version change (clean start for upgrades/fresh installs)
   const previousVersion = savedVersion();
@@ -2722,29 +2478,19 @@ app.on('browser-window-created', (_event, win) => {
 });
 
 /**
- * Whether the agent-browser teardown pass has already been started.
- *
- * `will-quit` is SYNCHRONOUS, and closing an agent-browser session is not: it
- * is a child process per session plus a dashboard stop. The only way to do it
- * at quit is to `preventDefault()` the first pass, run the async teardown, and
- * call `app.quit()` again — so this flag is what keeps the second pass from
- * preventing the quit it was asked to complete. Everything else in the handler
- * is idempotent by inspection (`killAll` on an empty map; every `stop()` here
- * nulls what it closed), so the second pass repeating them is a no-op.
- */
-let agentBrowserTornDown = false;
-
-/**
  * Whether a `will-quit` pass has already taken charge of finishing the quit.
  *
- * Separate from `agentBrowserTornDown` since #214: the quit is now deferred for
- * PTY draining too, on machines that have never opened an agent-mode pane, so
- * "is a teardown in flight" and "have the browser sessions been closed" stopped
- * being the same question. Conflating them let a second pass — `app.quit()`
- * from `window-all-closed` arriving mid-drain — fall through to the normal exit
- * and end the drain early, which is the race this all exists to close.
+ * The quit is deferred for PTY draining (#214). A second pass — `app.quit()`
+ * from `window-all-closed` arriving mid-drain — must not fall through to the
+ * normal exit and end the drain early, which is the race this exists to close.
  */
 let quitDeferred = false;
+
+/**
+ * How long a quit may take before the exit watchdog ends the process. Far past
+ * the PTY drain, which is the only thing a quit waits for.
+ */
+const EXIT_WATCHDOG_DEADLINE_MS = 20_000;
 
 app.on('will-quit', (event) => {
   terminalVisits.flush();
@@ -2753,12 +2499,12 @@ app.on('will-quit', (event) => {
   // A quit that wedges in native teardown never runs JS again (#289: alive 16 h
   // after `exit via=app.exit`). Another process is the only thing that can end
   // it, so arm one now — it leaves on its own as soon as this process is gone.
-  // The deadline is past the longest legitimate quit (teardown budget + the
-  // force-quit margin + the PTY drain) by a wide berth.
+  // The deadline is past the longest legitimate quit (the PTY drain) by a wide
+  // berth.
   armExitWatchdog({
     pid: process.pid,
     execPath: process.execPath,
-    deadlineMs: QUIT_TEARDOWN_BUDGET_MS + 15_000,
+    deadlineMs: EXIT_WATCHDOG_DEADLINE_MS,
     logPath: getDiagnosticsPath(),
   });
   // Remote Console (#254): synchronous teardown — this handler cannot wait on
@@ -2779,19 +2525,13 @@ app.on('will-quit', (event) => {
   portScanner.stop();
   sshDetector.stop();
 
-  // Sessions are ephemeral (agent-browser-session.ts): quit is the moment every
-  // one of them stops being legitimate. Not closing them here leaks a Chrome
-  // per agent pane — on Windows a dead parent does not take its descendants
-  // with it, which is the whole of issue #139.
-  const agentBrowserPending = !agentBrowserTornDown && agentBrowserNeedsTeardown();
-  const plan = planQuit({ ptysAtQuit, agentBrowserPending, alreadyDeferred: quitDeferred });
+  const plan = planQuit({ ptysAtQuit, alreadyDeferred: quitDeferred });
 
   if (!plan.defer) return;   // nothing outstanding — let Electron unwind normally
   event.preventDefault();
   if (!plan.hardExit) return;  // a sequence is already in flight; do not restart or shorten it
 
   quitDeferred = true;
-  if (agentBrowserPending) agentBrowserTornDown = true;
 
   // The one place the process is allowed to leave once quit has been deferred.
   // `app.exit()` rather than `app.quit()`: quit would re-enter this handler with
@@ -2803,19 +2543,10 @@ app.on('will-quit', (event) => {
     app.exit(0);
   };
 
-  // Bounded twice over. `teardownAgentBrowser` caps itself, and this timer caps
-  // IT — because the one outcome worse than leaking a browser is a remotea the
-  // user cannot quit.
-  const forceQuit = setTimeout(leave, QUIT_TEARDOWN_BUDGET_MS + 2_000);
-  const finish = (): void => {
-    clearTimeout(forceQuit);
-    // The drain: the PTYs were killed at the top of this handler, so their exit
-    // callbacks are already on their way. This is the window in which they can
-    // land against a healthy environment instead of a dying one.
-    setTimeout(leave, plan.drainMs);
-  };
-  if (agentBrowserPending) teardownAgentBrowser(agentBrowserTeardownDeps).then(finish, finish);
-  else finish();
+  // The drain: the PTYs were killed at the top of this handler, so their exit
+  // callbacks are already on their way. This is the window in which they can
+  // land against a healthy environment instead of a dying one.
+  setTimeout(leave, plan.drainMs);
 });
 
 app.on('window-all-closed', () => {

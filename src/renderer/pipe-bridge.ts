@@ -14,7 +14,7 @@ import { selectWorkspaceLabels } from './components/SplitPane/use-osc-title';
 import { openLinkFromBridge } from './utils/open-link';
 import { readScreenReport } from './utils/screen-report';
 import { grantKeepRendering } from './utils/browser-keep-rendering';
-import { PaneId, SurfaceId, WorkspaceId, SurfaceType, engineOf, type BrowserEngine, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
+import { PaneId, SurfaceId, WorkspaceId, SurfaceType, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
 import { promptSummary, type PromptEntry, type PromptSource } from './store/prompt-slice';
 import { v4 as uuid } from 'uuid';
 import { buildManifestTree, describeWorkspaceTree, type ManifestWorkspaceSpec } from './store/manifest-tree';
@@ -216,57 +216,6 @@ export function initPipeBridge(): void {
       }
     }
     return ids;
-  };
-
-  /**
-   * Which engine backs a browser surface — `web` (the Electron <webview>) or
-   * `agent` (vercel-labs agent-browser driving a real Chrome).
-   *
-   * The split tree lives here, in the Zustand store, and main has no copy of
-   * it, so main asks this before routing any `browser.*` verb (see
-   * `engineForSurface` in v2-browser.ts).
-   *
-   * An UNKNOWN surface answers `web`, and that is the safe answer rather than a
-   * lazy one: `web` needs no external binary and can always render, so a stale
-   * id, a surface on another window, or a race against a pane being created can
-   * only ever degrade to today's behaviour. Read through `engineOf` rather than
-   * off the raw field so a corrupt persisted value (the session file is
-   * user-editable) degrades identically here and in main.
-   */
-  w.__remotea_getBrowserEngine = (surfaceId: string): BrowserEngine => {
-    const store = useStore.getState();
-    for (const ws of store.workspaces) {
-      for (const paneId of getAllPaneIds(ws.splitTree)) {
-        const leaf = findLeaf(ws.splitTree, paneId);
-        const surface = leaf?.surfaces?.find(s => s.id === surfaceId);
-        if (surface) return engineOf(surface);
-      }
-    }
-    return 'web';
-  };
-
-  /**
-   * Flip a browser surface's engine. Returns whether it took.
-   *
-   * Refuses a non-browser surface outright instead of writing the field
-   * anyway: `engineOf` would ignore `browserEngine` on a terminal surface, so
-   * the write would persist a value that reads back as `web` forever — a
-   * mutation that "succeeds" while changing nothing, which is the #143 failure
-   * mode.
-   */
-  w.__remotea_setBrowserEngine = (surfaceId: string, engine: BrowserEngine): boolean => {
-    const store = useStore.getState();
-    for (const ws of store.workspaces) {
-      for (const paneId of getAllPaneIds(ws.splitTree)) {
-        const leaf = findLeaf(ws.splitTree, paneId);
-        const surface = leaf?.surfaces?.find(s => s.id === surfaceId);
-        if (!surface) continue;
-        if (surface.type !== 'browser') return false;
-        store.updateSurface(ws.id, paneId, surfaceId as SurfaceId, { browserEngine: engine });
-        return true;
-      }
-    }
-    return false;
   };
 
   /**

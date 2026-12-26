@@ -31,7 +31,7 @@ export function shutdownSmoke(deps: {
   const ptysAtQuit = deps.ptyCount();
   try { deps.killAll(); } catch { /* preserve the smoke result even if cleanup fails */ }
   // The hard timeout remains an immediate emergency exit; normal pass/fail reuses the established drain.
-  const drainMs = code === 2 ? 0 : planQuit({ ptysAtQuit, agentBrowserPending: false, alreadyDeferred: false }).drainMs;
+  const drainMs = code === 2 ? 0 : planQuit({ ptysAtQuit, alreadyDeferred: false }).drainMs;
   if (drainMs > 0) deps.defer(() => deps.exit(code), drainMs);
   else deps.exit(code);
 }

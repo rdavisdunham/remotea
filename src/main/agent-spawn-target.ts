@@ -26,8 +26,8 @@ import { distributeAgents, PaneLoadInfo } from './agent-manager';
  * Pure, with the renderer lookups injected. The split tree lives in the Zustand
  * store and main has no copy, so every question here is a round trip into a
  * renderer — which is exactly what makes the decision worth separating from the
- * asking. This is the shape `close-guard.ts` and `agent-browser-verbs.ts` use
- * for the same reason: a rule you can test without an Electron app.
+ * asking. This is the shape `close-guard.ts` uses for the same reason: a rule
+ * you can test without an Electron app.
  */
 
 export interface SpawnTargetLookups {

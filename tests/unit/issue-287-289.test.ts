@@ -77,7 +77,8 @@ describe('exit watchdog (#289)', () => {
     const index = read('src/main/index.ts');
     const willQuit = index.slice(index.indexOf("app.on('will-quit'"));
     expect(willQuit.slice(0, 1500)).toMatch(/armExitWatchdog\(\{/);
-    expect(willQuit.slice(0, 1500)).toMatch(/deadlineMs: QUIT_TEARDOWN_BUDGET_MS \+ 15_000/);
+    expect(willQuit.slice(0, 1500)).toMatch(/deadlineMs: EXIT_WATCHDOG_DEADLINE_MS,/);
+    expect(index).toMatch(/const EXIT_WATCHDOG_DEADLINE_MS = 20_000;/);
   });
 
   it('runs as the app\'s own binary in Node mode, never through a shell script', () => {

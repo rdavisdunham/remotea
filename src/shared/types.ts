@@ -36,19 +36,6 @@ export type SurfaceType = (typeof SURFACE_TYPES)[number];
  */
 export const QUICK_LAUNCH_SURFACE_TYPES: readonly SurfaceType[] = ['terminal', 'browser', 'markdown'];
 
-/**
- * Which engine backs a `browser` surface.
- *
- * `web`   — the Electron <webview>. The default, always, and what every
- *           browser surface was before agent-browser existed.
- * `agent` — vercel-labs/agent-browser: a real Chrome driven by the CLI, shown
- *           through its own dashboard.
- *
- * Absent means `web`, so an older saved session restores correctly with no
- * migration (session-persistence.ts superset rule, #145).
- */
-export type BrowserEngine = 'web' | 'agent';
-
 export interface WorktreeMetadata {
   repoRoot: string;      // the MAIN checkout, not this one
   branch: string;
@@ -168,12 +155,6 @@ export interface SurfaceRef {
   url?: string;
   /** A browser surface's back/forward stack, restored on mount (#315). See shared/browser-history.ts. */
   browserHistory?: BrowserHistory;
-  /**
-   * Which engine backs this browser surface. Absent ⇒ 'web'. Read through
-   * `engineOf()` rather than directly, so an absent or corrupt value can only
-   * ever degrade to the safe engine.
-   */
-  browserEngine?: BrowserEngine;
   /** Rendered markdown content for a `markdown` surface (issue #54). Persisted so
    *  the content survives split-tree restructures that remount the pane. */
   markdownContent?: string;
@@ -923,30 +904,6 @@ export const IPC_CHANNELS = {
   CDP_EVAL: 'cdp:eval',
   CDP_WAIT: 'cdp:wait',
   /**
-   * agent-browser engine control for ONE browser surface (renderer → main).
-   *
-   * Distinct from the `browser.*`/CDP channels above, which run a verb against
-   * whichever engine a surface already has: these change WHICH engine it has,
-   * plus the install flow that makes `agent` reachable at all. The renderer
-   * cannot do any of it itself — the binary, the session registry and the
-   * dashboard refcount all live in main.
-   *
-   * `CURRENT_URL` and `OPEN` are the two exceptions to that framing, and they
-   * exist because the pane's address bar was lying. In agent mode the bar can
-   * only show the last URL the PANE asked for, while the agent navigates the
-   * real Chrome independently — so the two drift and the bar reports a page
-   * nobody is on. `CURRENT_URL` reads where the session actually is.
-   * `OPEN` is its counterpart: the pane used to reuse `ENABLE` to mean
-   * "navigate", which re-acquired the dashboard and re-bound the stream on
-   * every address-bar Enter.
-   */
-  AGENT_BROWSER_ENABLE: 'agent-browser:enable',
-  AGENT_BROWSER_DISABLE: 'agent-browser:disable',
-  AGENT_BROWSER_STATUS: 'agent-browser:status',
-  AGENT_BROWSER_INSTALL: 'agent-browser:install',
-  AGENT_BROWSER_CURRENT_URL: 'agent-browser:current-url',
-  AGENT_BROWSER_OPEN: 'agent-browser:open',
-  /**
    * The back/forward stack of a browser pane's webview, read so it can be
    * persisted (#315). Takes the guest's webContentsId and answers only for a
    * guest hosted by the window that asks.
@@ -1081,17 +1038,6 @@ export type NotificationSoundPickResult =
   | { canceled: true }
   | { error: 'unsupported_type' | 'unreadable' | 'too_large' }
   | { dataUrl: string; extension: string; name: string };
-
-/**
- * The engine a surface actually runs on. Never trust the raw field: it is
- * persisted to a user-editable session file, and every unknown value must
- * degrade to `web` — the engine that needs no external binary and so can
- * always be rendered.
- */
-export function engineOf(surface: { type: SurfaceType; browserEngine?: BrowserEngine }): BrowserEngine {
-  if (surface.type !== 'browser') return 'web';
-  return surface.browserEngine === 'agent' ? 'agent' : 'web';
-}
 
 /** Keep Windows awake (issue #363). Owned and persisted by main's awake-manager.ts. */
 export type KeepAwakeMode = 'smart' | 'always' | 'off';

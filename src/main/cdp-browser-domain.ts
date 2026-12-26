@@ -25,9 +25,8 @@
  * modern client speaks down to the single unsessioned debugger Electron gives
  * us. That translation is what lives here.
  *
- * Pure on purpose, and for the same reason `agent-browser-verbs.ts` is: this is
- * the piece most likely to drift as clients evolve, and it must be exhaustively
- * testable with no Chrome, no Electron and no port. The impure half — the
+ * Pure on purpose: this is the piece most likely to drift as clients evolve,
+ * and it must be exhaustively testable with no Chrome, no Electron and no port. The impure half — the
  * socket, the debugger, the event plumbing — stays in `cdp-proxy.ts`.
  *
  * ── The two details that are easy to get wrong ──────────────────────────────

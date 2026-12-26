@@ -17,7 +17,7 @@ Search matches translated labels, compatibility aliases, field names and shortcu
 | Terminal & input | `Terminal`: font, rendering and input; `Prompts`: prompt history and presentation |
 | Agents & Eridani | `Agents`: desktop integration consent/features, file effects and separate Eridani authority |
 | Connections | `Hosts`: execution host definitions; `Remote`: Phone access, pairing and permissions |
-| Browser & files | `Browser`: desktop browser engines and preferences; file-explorer preferences remain in Workspace and searchable there |
+| Browser & files | `Browser`: desktop browser preferences; file-explorer preferences remain in Workspace and searchable there |
 | Notifications & attention | `Notifications`: attention, sound and badges |
 | Keyboard shortcuts | `Shortcuts`: action bindings and both number-row families |
 | Help & about | `Help`: searchable task help, product links and updates; `Changelog`: release history |
@@ -286,7 +286,7 @@ Audio accepts aac/flac/m4a/mp3/oga/ogg/opus/wav/webm, max10MiB (`main/ipc-handle
 | Open links in the system browser | `openLinksExternally=false` | on/off; terminal/markdown clicked links, Ctrl+click inverse; in mouse-owning apps Ctrl+click uses configured preference | Browser:87–106 |
 | DevTools icon | `devToolsIcon='default'` | Default / Compact / Hidden | Browser:114–126 |
 
-File-only `browser.dev-ports` adds detection ports (below). No default browser engine or agent-browser executable-path setting is exposed in this UI or parsed UserConfig; `agentBrowserPath(configured?)` exists as an API but is not proof of a supported user setting. Per-browser-surface web/agent engine is a workspace/session surface state, not this preference block.
+File-only `browser.dev-ports` adds detection ports (below).
 
 ## Profiles
 
@@ -389,8 +389,7 @@ Supported exposed settings are all accounted for above. The following are not ad
 - `appearancePrefs.uiModeDefaultRev=1`, `hubDefaultRev=1`, `promptPrefs.promptDefaultRev=0`, plus `remotea-shortcut-defaults` revision: migration bookkeeping to promote old untouched defaults. Editing them can reapply promotions; do not include in human-facing settings export controls (`S:353,948,1235,1253,1298–1310`).
 - Runtime only: `sidebarVisible=true`, `localeRevision`, `broadcastInputActive=false`, `transparencyNeedsRestart=false`, importStatus/importUndo=null. Import undo survives a Settings tab change, not restart; broadcast is deliberately not persisted (`S:1433–1454,1566–1579`).
 - `remotea-focus-mode` localStorage (`'1'`/`'0'`, defaultoff) toggled outside Settings; affects pane dimming/layout presentation. `remotea-tutorial-seen` localStorage `'1'` records tutorial dismissal (`App.tsx:626–630,778–784`). Their storage differs from stable file-backed preferences and can be origin/path scoped.
-- Saved workspace/session data (selected tab, split tree, explicit titles/colors, pinned state, cwd, shell, browser surface engine, explorer state, remote placements/hidden sessions) is user state and per-workspace overrides, not a global setting. The main analysis and connection sections distinguish remote placement and server scope. Do not conflate “restore settings”, “restore layout”, “resume local agent conversation”, “reattach remote session”, and “restart exited remote process”.
-- Agent-browser API accepts an optional configured binary path, but no current parsed config setting or Browser Settings field supplies one; do not document a nonexistent path preference merely from comments in `agent-browser-cli.ts`.
+- Saved workspace/session data (selected tab, split tree, explicit titles/colors, pinned state, cwd, shell, explorer state, remote placements/hidden sessions) is user state and per-workspace overrides, not a global setting. The main analysis and connection sections distinguish remote placement and server scope. Do not conflate “restore settings”, “restore layout”, “resume local agent conversation”, “reattach remote session”, and “restart exited remote process”.
 
 ## Alignment delivered and remaining follow-ups
 

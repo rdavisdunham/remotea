@@ -41,7 +41,7 @@
  * ## Why this is a decision function and not four `if`s in the handler
  *
  * `will-quit` is not reachable from a unit test — it needs a real Electron app
- * object, a real PTY manager and a real agent-browser daemon. The part worth
+ * object and a real PTY manager. The part worth
  * pinning is the *decision*: when to defer, how long to drain, and when leaving
  * hard is justified. So the decision is pure and lives here, and the handler
  * does nothing but carry it out.
@@ -81,8 +81,6 @@ export interface QuitPlan {
 export function planQuit(input: {
   /** Live PTYs at the moment `will-quit` was entered — BEFORE `killAll()`. */
   ptysAtQuit: number;
-  /** Are there agent-browser sessions or a dashboard still to close? */
-  agentBrowserPending: boolean;
   /** Has an earlier `will-quit` pass already taken charge of finishing? */
   alreadyDeferred: boolean;
 }): QuitPlan {
@@ -93,17 +91,14 @@ export function planQuit(input: {
     return { defer: true, drainMs: 0, hardExit: false, reason: 'in-flight' };
   }
 
-  // No PTYs and no browser sessions: no exit callbacks to race, nothing to
-  // close. Quit the ordinary way.
-  if (input.ptysAtQuit <= 0 && !input.agentBrowserPending) {
+  // No PTYs: no exit callbacks to race. Quit the ordinary way.
+  if (input.ptysAtQuit <= 0) {
     return { defer: false, drainMs: 0, hardExit: false, reason: 'nothing-outstanding' };
   }
 
   return {
     defer: true,
-    // Only PTYs need the drain. An agent-browser-only quit still leaves hard,
-    // because it is already deferred and there is nothing to gain by unwinding.
-    drainMs: input.ptysAtQuit > 0 ? PTY_EXIT_DRAIN_MS : 0,
+    drainMs: PTY_EXIT_DRAIN_MS,
     hardExit: true,
     reason: 'drain-ptys',
   };

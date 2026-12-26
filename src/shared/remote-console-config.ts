@@ -12,7 +12,7 @@
  */
 import type { RemoteScope } from './remote-console-protocol';
 
-/** Clear of the bridge (9787), CDP (9222-9230), agent-browser (9300+) and the dashboard (4848). */
+/** Clear of the bridge (9787) and CDP (9222-9230). */
 export const REMOTE_DEFAULT_PORT = 9790;
 /**
  * Vite's manifest, emitted at `dist/renderer/remote-manifest.json` rather than

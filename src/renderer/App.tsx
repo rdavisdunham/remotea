@@ -891,11 +891,10 @@ export default function App() {
       });
     };
     // Which workspace owns this pane (#242). The split tree lives here and main
-    // has no copy, so this is the only thing that can answer it — the same
-    // reason `__remotea_getBrowserEngine` exists. Returns null rather than the
-    // active workspace when the pane is unknown: "I don't have it" and "it's
-    // this one" must stay distinguishable, or main cannot tell a pane in
-    // another window from a stale id.
+    // has no copy, so this is the only thing that can answer it. Returns null
+    // rather than the active workspace when the pane is unknown: "I don't have
+    // it" and "it's this one" must stay distinguishable, or main cannot tell a
+    // pane in another window from a stale id.
     (window as any).__remotea_getWorkspaceIdForPane = (paneId: string) => {
       if (!paneId) return null;
       for (const ws of useStore.getState().workspaces) {

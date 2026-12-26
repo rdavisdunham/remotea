@@ -6,9 +6,9 @@ import { formatRemoteStatus } from '../../src/cli/remotea';
 
 // ─── module seams for the behavioural half ─────────────────────────────────
 // ipc-handlers reaches Electron and the app data dir at import time
-// (`PtyLedger.takeOver()` rewrites the ledger), so both are redirected — the
-// same seams agent-browser-ipc.test.ts uses. `ipcMain` RECORDS registrations
-// so the Remote Console handlers can be invoked directly.
+// (`PtyLedger.takeOver()` rewrites the ledger), so both are redirected.
+// `ipcMain` RECORDS registrations so the Remote Console handlers can be
+// invoked directly.
 const ipcHandlers = new Map<string, (...args: any[]) => unknown>();
 const ipcListeners = new Map<string, (...args: any[]) => unknown>();
 vi.mock('../../src/shared/instance', async (importOriginal) => ({

@@ -657,33 +657,10 @@ export const zhTW: Translation = {
   'addressBar.reload': '重新載入',
   'addressBar.openDevTools': '為這個頁面開啟開發者工具',
   'addressBar.devTools': '開發者工具',
-  // 瀏覽器面板 — 引擎切換與 agent-browser 設定卡。
-  // 大多數使用者沒聽過 agent-browser，所以這裡每個字串都說明
-  // 它做什麼，而不是它叫什麼。
-  'addressBar.engineGroup': '瀏覽器引擎',
-  'addressBar.engineWeb': 'web',
-  'addressBar.engineAgent': 'agent',
-  'addressBar.engineWebTitle': '在這個面板中瀏覽。由 remotea 自己操作頁面——不需要額外安裝。',
-  'addressBar.engineAgentTitle': '讓這個分頁改用 remotea 外部的完整 Chrome，並在這裡觀看 agent 的操作。首次使用需要安裝。',
-  'addressBar.backAgent': 'agent 操作瀏覽器時無法使用瀏覽紀錄',
-  'addressBar.reloadViewer': '重新載入活動檢視器（不會重新載入 agent 所在的頁面）',
   // 還沒有頁面的瀏覽器分頁 (#232)。remotea 以前會開啟自己的
   // GitHub repo，之後還把它當成使用者自己選的網址記住。
   'browser.blank.title': '沒有開啟任何頁面',
   'browser.blank.hint': '在上方輸入網址，或到「設定 → 瀏覽器」設定起始頁面。',
-  'agentBrowser.setupTitle': '讓你的 agent 操作真正的 Chrome',
-  'agentBrowser.setupBody': 'agent-browser 讓這個分頁改用真正的 Chrome，而不是內建面板：可以使用 Chrome 的設定檔與擴充功能，也能開啟拒絕內嵌瀏覽器的網站。你會看到即時畫面，以及依時間順序列出的每一筆 agent 指令紀錄。',
-  'agentBrowser.setupCost': '需下載約 240 MB，只需下載一次（包含工具本身及隨附的 Chrome）。',
-  'agentBrowser.installHint': '按「安裝」會開一個終端機窗格並在裡面執行這些指令，萬一出錯你可以看輸出內容。',
-  'agentBrowser.installing': '正在下方的終端機窗格安裝——請在那裡查看進度。完成後這個分頁會自動切換。',
-  'agentBrowser.installFailed': 'remotea 無法開啟終端機窗格來安裝。請在任一終端機執行上面兩個指令，再切回 agent。',
-  'agentBrowser.install': '安裝',
-  'agentBrowser.waiting': '等待中…',
-  'agentBrowser.cancel': '取消',
-  'agentBrowser.noDashTitle': '活動檢視器沒有啟動',
-  'agentBrowser.noDashBody': '你的 agent 仍然可以從這個分頁操作真正的 Chrome——每個瀏覽器指令都能用。只有即時畫面和活動動態（執行於 http://127.0.0.1:4848）無法使用，可能有其他程式占用了這個連接埠。',
-  'agentBrowser.retry': '再試一次',
-  'agentBrowser.backToWeb': '回到內建瀏覽器',
   // 指令面板 — 側邊欄模式切換（先前漏掉的零星項）
   'palette.modeTrace': '模式：TRACE — 即時電路側邊欄',
   'palette.modeClassic': '模式：經典側邊欄',
