@@ -17,7 +17,7 @@ remotea started as a fork of [wmux](https://github.com/amirlehmam/wmux) (MIT, by
 |---|---|
 | `remote-server/` | WSL session server. It has its own `package.json` and `node_modules` (node-pty built for Linux Node, not Electron). Run its tests from WSL with `npm --prefix remote-server test`. |
 | `src/shared/remote-host-protocol.ts` | Wire protocol shared by the server and app main. Pure: no Node or DOM imports. |
-| `src/main/terminal-router.ts` | Every terminal operation in main goes through it: local surfaces to `PtyManager` (`pty-manager.ts`), remote ones to that host's `RemoteHostClient`. |
+| `src/main/terminal-router.ts` | Every terminal operation in main goes through it. Terminals open on remote hosts only: `create()` hands a `remote:<host>` shell to that host's `RemoteHostClient` and refuses anything else, so nothing starts a process on this computer. |
 | `src/main/remote-hosts/` | Remote host client: connection state machine, registry mirror, reconcile, placement, pending intents. |
 | `src/renderer/remote-sessions/` | Applies server-driven placement to the store and syncs workspace metadata back. |
 | `docs/remotea/architecture.md` | What each main, renderer and preload file does, the design decisions the code depends on, and the pipe methods. Read it before changing a part you don't know. |

@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ThemeConfig, QuickLaunchProfile, SurfaceType, QUICK_LAUNCH_SURFACE_TYPES } from '../shared/types';
+import { isFormerlyLocalLaunch, isWindowsPath } from '../shared/execution-location';
 import { parseThemeFileContent, loadBundledThemes } from './theme-loader';
 
 // ---------------------------------------------------------------------------
@@ -263,7 +264,9 @@ export function parseWindowsTerminalConfig(): ThemeConfig | null {
 /**
  * Coerce one raw config entry into a validated QuickLaunchProfile, or null.
  * An entry that names no kind is a terminal; one that names a kind the app
- * does not have is dropped.
+ * does not have is dropped, and so is a terminal entry written for this
+ * computer (terminals open on remote hosts only). A host entry that names a
+ * Windows folder loses the folder.
  */
 function sanitizeProfile(raw: any, index: number, source: 'global' | 'project'): QuickLaunchProfile | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -271,6 +274,10 @@ function sanitizeProfile(raw: any, index: number, source: 'global' | 'project'):
   if (!name) return null;
   const type: SurfaceType = raw.type === undefined ? 'terminal' : raw.type;
   if (!QUICK_LAUNCH_SURFACE_TYPES.includes(type)) return null;
+  const shell = typeof raw.shell === 'string' ? raw.shell : undefined;
+  const cwd = typeof raw.cwd === 'string' ? raw.cwd : undefined;
+  if (type === 'terminal' && isFormerlyLocalLaunch(shell, cwd)) return null;
+  const keepCwd = cwd !== undefined && !(type === 'terminal' && isWindowsPath(cwd));
   const startupCommands = Array.isArray(raw.startupCommands)
     ? raw.startupCommands.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0)
     : undefined;
@@ -280,8 +287,8 @@ function sanitizeProfile(raw: any, index: number, source: 'global' | 'project'):
     type,
     source,
     ...(typeof raw.icon === 'string' ? { icon: raw.icon } : {}),
-    ...(typeof raw.shell === 'string' ? { shell: raw.shell } : {}),
-    ...(typeof raw.cwd === 'string' ? { cwd: raw.cwd } : {}),
+    ...(shell !== undefined ? { shell } : {}),
+    ...(keepCwd ? { cwd } : {}),
     ...(startupCommands && startupCommands.length ? { startupCommands } : {}),
   };
 }

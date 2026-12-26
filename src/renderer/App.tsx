@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
 import { setFocusedPaneReader, markRemoteLayoutReady } from './remote-sessions/sync';
 import { remoteSessionsWillPopulate } from './remote-sessions/startup';
+import { refreshRemoteHosts } from './remote-sessions/status';
 import { startGpuProbe } from './utils/gpu-watchdog';
 import { installWheelZoom, nextPaneZoom, paneIdAt } from './utils/wheel-zoom';
 import { useShallow } from 'zustand/react/shallow';
@@ -201,7 +202,9 @@ async function restoreAutoSaved(t: T, setWidth: SetWidth): Promise<'restored' | 
     if (autoSaved && Array.isArray(autoSaved.workspaces) && autoSaved.workspaces.length > 0) {
       useStore.getState().replaceAllWorkspaces(autoSaved.workspaces, autoSaved.activeIndex, t);
       if (autoSaved.sidebarWidth) setWidth(autoSaved.sidebarWidth);
-      return 'restored';
+      // Every saved tab can be one this build cannot open. Then nothing was
+      // restored, and startup goes on as it does with nothing saved.
+      return useStore.getState().workspaces.length > 0 ? 'restored' : 'none';
     }
     return (autoSaved as { fresh?: boolean } | null | undefined)?.fresh ? 'fresh' : 'none';
   } catch {
@@ -228,7 +231,8 @@ async function restoreNamedSession(t: T, setWidth: SetWidth): Promise<boolean> {
     useStore.getState().replaceAllWorkspaces(session.workspaces, undefined, t);
     if (session.sidebarWidth) setWidth(session.sidebarWidth);
     if (session.terminalPrefs) useStore.getState().setTerminalPrefs(session.terminalPrefs);
-    return true;
+    // As in restoreAutoSaved: a session with no tab left restored nothing.
+    return useStore.getState().workspaces.length > 0;
   } catch {
     return false;
   }
@@ -808,6 +812,9 @@ export default function App() {
   // restart users with no manually-saved snapshot lost their workspaces.
   useEffect(() => {
     (async () => {
+      // The host list first: reading it settles the default host, which the
+      // steps below read, and which every terminal they create opens on.
+      await refreshRemoteHosts();
       const outcome = await restoreAutoSaved(t, setSidebarWidth);
       if (outcome === 'restored') return;
       // 'fresh' means main deliberately wants this window empty — a named

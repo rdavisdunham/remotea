@@ -3,7 +3,7 @@ import './smoke-env';
 import { app, BrowserWindow, ipcMain, powerMonitor, session, shell } from 'electron';
 import { buildSharedTerminals } from './remote-console/shared-terminals';
 import { createHash as hashTerminalIdentity } from 'node:crypto';
-import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, agentManager, ptyManager, remoteHosts, setupAgentPtyForwarding, reapOrphanedPtys, sshDetector, agentIdentity, replayRemoteBindings } from './ipc-handlers';
+import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, agentManager, ptyManager, remoteHosts, reapOrphanedPtys, sshDetector, agentIdentity, replayRemoteBindings } from './ipc-handlers';
 import { sequenceFrom, splitSequencedReport } from './ssh-detect';
 import { handleDetectionV2 } from './detection-rpc';
 import { isPtyCrashGuardInstalled } from './pty-manager';
@@ -16,17 +16,9 @@ import { isMoveRun, runMoveMode } from './move-mode';
 import { withDeadline } from './with-deadline';
 import { verifyRestoredWorktrees } from './git-worktree';
 import { handleBridgeV2 } from './v2-bridge';
-import { distributeAgents, PaneLoadInfo } from './agent-manager';
-import {
-  resolveSpawnTarget,
-  resolveSpawnWorkspace,
-  resolveSpawnPaneLoads,
-  SpawnTargetError,
-  type SpawnTargetLookups,
-} from './agent-spawn-target';
 import { PipeServer } from './pipe-server';
 import { PortScanner } from './port-scanner';
-import { IPC_CHANNELS, SurfaceId, PaneId, WorkspaceId } from '../shared/types';
+import { IPC_CHANNELS, SurfaceId } from '../shared/types';
 import { getPipePath, getAppDataDir, ensurePipeToken, getAppUserModelId } from '../shared/instance';
 import { isFileEditTool } from '../shared/agent-tools';
 import { resolveUserDataDir } from './chromium-profile';
@@ -129,102 +121,6 @@ function routeSpecialV2(
   // Declared agent state (issue #128) — pane.report_agent and friends.
   if (handleAgentStateV2(request.method, request.params, respond, respondError)) return true;
   return handleBridgeV2(request.method, request.params, respond, respondError);
-}
-
-// The impure half of agent-spawn-target.ts (#242): every question it asks is a
-// round trip into a renderer, because the split tree lives in the Zustand store
-// and main has no copy of it.
-//
-// Two rules:
-//
-//  - ASK EVERY WINDOW, first real answer wins. A workspace is not a window
-//    (#143), so the first window's store knows nothing about a pane in the
-//    second — and here a miss is not a benign fallback, it is the -32602 the
-//    caller gets told their live pane does not exist.
-//  - `?.` and a `.catch` on every call, so a renderer that is reloading, a
-//    destroyed webContents, or a window that predates these globals degrades to
-//    "this window doesn't have it" instead of failing the whole spawn.
-const spawnTargetLookups: SpawnTargetLookups = {
-  async workspaceForPane(paneId: string): Promise<string | null> {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (win.isDestroyed()) continue;
-      const owner = await win.webContents
-        .executeJavaScript(`window.__remotea_getWorkspaceIdForPane?.(${JSON.stringify(paneId)}) ?? null`)
-        .catch(() => null);
-      if (owner) return owner as string;
-    }
-    return null;
-  },
-  // The caller's own workspace (#246), through the same `__remotea_locateSurface`
-  // resolveCallerTarget uses for layout/pane verbs, so "the caller's workspace"
-  // cannot mean two different things depending on which verb asked.
-  async workspaceForSurface(surfaceId: string): Promise<string | null> {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (win.isDestroyed()) continue;
-      const found = await win.webContents
-        .executeJavaScript(`window.__remotea_locateSurface?.(${JSON.stringify(surfaceId)})?.workspaceId ?? null`)
-        .catch(() => null);
-      if (found) return found as string;
-    }
-    return null;
-  },
-  async activeWorkspaceId(): Promise<string | null> {
-    const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
-    if (!win) return null;
-    return await win.webContents
-      .executeJavaScript('window.__remotea_getActiveWorkspaceId?.() ?? null')
-      .catch(() => null);
-  },
-  async paneLoads(workspaceId: string): Promise<PaneLoadInfo[]> {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (win.isDestroyed()) continue;
-      const loads = await win.webContents
-        .executeJavaScript(`window.__remotea_getPaneLoads?.(${JSON.stringify(workspaceId)}) ?? []`)
-        .catch(() => []);
-      if (Array.isArray(loads) && loads.length > 0) return loads as PaneLoadInfo[];
-    }
-    return [];
-  },
-};
-
-// Pick which pane each agent in a batch lands in, per distribution strategy.
-function resolveAgentAssignments(strategy: string, count: number, paneLoads: any[]): string[] {
-  if (strategy === 'stack') {
-    const sorted = [...paneLoads].sort((a, b) => a.tabCount - b.tabCount);
-    return Array.from({ length: count }, () => sorted[0].paneId);
-  }
-  if (strategy !== 'distribute') {
-    console.warn('[remotea] split strategy not yet implemented, falling back to distribute');
-  }
-  return distributeAgents(count, paneLoads);
-}
-
-// Spawn each agent in a batch into its assigned pane, broadcasting updates.
-// Per-agent failures are captured as { error } so one bad agent can't fail the batch.
-function spawnAgentBatch(
-  agentParams: any[],
-  assignments: string[],
-  workspaceId: any,
-  win: BrowserWindow | undefined,
-): any[] {
-  const results: any[] = [];
-  agentParams.forEach((p, i) => {
-    try {
-      const agentCmd = p.cmd || p.prompt; // accept both 'cmd' and 'prompt'
-      if (!agentCmd) { results.push({ error: `Agent ${i}: missing required field 'cmd'` }); return; }
-      const result = agentManager.spawn({ ...p, cmd: agentCmd, paneId: assignments[i] as any, workspaceId });
-      if (win && !win.isDestroyed()) setupAgentPtyForwarding(result.surfaceId, win);
-      BrowserWindow.getAllWindows().forEach((w) => {
-        if (!w.isDestroyed()) {
-          w.webContents.send(IPC_CHANNELS.AGENT_UPDATE, {
-            type: 'spawned', ...result, paneId: assignments[i], workspaceId, label: p.label,
-          });
-        }
-      });
-      results.push(result);
-    } catch (err: any) { results.push({ error: err.message }); }
-  });
-  return results;
 }
 
 const windowManager = new WindowManager();
@@ -2128,76 +2024,6 @@ app.whenReady().then(() => {
               `window.__remotea_listWorkspaces?.()`
             );
             respond({ workspaces: workspaces || [] });
-          } catch (err: any) { respondError(-32000, err.message); }
-        })();
-        break;
-      }
-
-      case 'agent.spawn': {
-        (async () => {
-          try {
-            const params = request.params;
-            // The pane and the workspace are resolved TOGETHER (#242). They used
-            // to be independent — active workspace here, `params.paneId`
-            // verbatim there — so a pane from a non-active workspace was filed
-            // under the active one and every lookup through that record then
-            // failed on a live, running agent. See agent-spawn-target.ts.
-            let target;
-            try {
-              target = await resolveSpawnTarget(params, spawnTargetLookups);
-            } catch (err) {
-              if (err instanceof SpawnTargetError) { respondError(err.code, err.message); return; }
-              throw err;
-            }
-            const { paneId, workspaceId } = target;
-
-            // Accept both 'cmd' and 'prompt' field names (plugins may use either)
-            const cmd = params.cmd || params.prompt;
-            if (!cmd) { respondError(-32602, 'Missing required field: cmd'); return; }
-            // Cast to the branded ids: both were just CONFIRMED against a live
-            // split tree by resolveSpawnTarget — the pane because a window
-            // claimed it, the workspace because it is either that pane's owner
-            // or a renderer's own active id. That is a stronger guarantee than
-            // the old code had, which passed `params.paneId` through as `any`.
-            const result = agentManager.spawn({
-              cmd, label: params.label, cwd: params.cwd, env: params.env,
-              paneId: paneId as PaneId, workspaceId: workspaceId as WorkspaceId,
-            });
-
-            const win = BrowserWindow.getAllWindows()[0];
-            if (win && !win.isDestroyed()) setupAgentPtyForwarding(result.surfaceId, win);
-
-            BrowserWindow.getAllWindows().forEach(w => {
-              if (!w.isDestroyed()) w.webContents.send(IPC_CHANNELS.AGENT_UPDATE, { type: 'spawned', ...result, paneId, workspaceId, label: params.label, replaceTab: !!params.replaceTab });
-            });
-            respond(result);
-          } catch (err: any) { respondError(-32000, err.message); }
-        })();
-        break;
-      }
-
-      case 'agent.spawn_batch': {
-        (async () => {
-          try {
-            const { agents: agentParams, strategy = 'distribute', workspaceId: wsId, caller } = request.params;
-            // The batch half of #242: the panes must come from the workspace
-            // this batch is being filed under, not from whichever one happens
-            // to be active. `--workspace` used to be honoured for the record
-            // and ignored for the panes. With no --workspace, the CALLER's
-            // workspace comes before the active one (#246), for the loads too.
-            let workspaceId: string;
-            let paneLoads;
-            try {
-              workspaceId = await resolveSpawnWorkspace(wsId, spawnTargetLookups, caller);
-              paneLoads = await resolveSpawnPaneLoads(workspaceId, spawnTargetLookups);
-            } catch (err) {
-              if (err instanceof SpawnTargetError) { respondError(err.code, err.message); return; }
-              throw err;
-            }
-
-            const assignments = resolveAgentAssignments(strategy, agentParams.length, paneLoads);
-            const win = BrowserWindow.getAllWindows()[0];
-            respond({ agents: spawnAgentBatch(agentParams, assignments, workspaceId, win) });
           } catch (err: any) { respondError(-32000, err.message); }
         })();
         break;

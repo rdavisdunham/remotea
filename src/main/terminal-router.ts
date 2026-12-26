@@ -1,18 +1,19 @@
 import { remoteDirectoryIssue } from '../shared/execution-location';
 /**
- * Every terminal operation in main goes through here: local surfaces to the
- * ConPTY-backed PtyManager, remote surfaces (shell `remote:<host>`) to that
- * host's RemoteHostClient.
+ * Every terminal operation in main goes through here. A terminal opens on a
+ * remote host only: create() takes a `remote:<host>` shell and hands it to
+ * that host's RemoteHostClient, and refuses anything else.
  *
  * It keeps PtyManager's method names on purpose, so the dozens of existing
  * call sites (pipe verbs, the phone console, agent answers, startup commands)
- * work for remote panes without knowing they exist. The few places where the
- * two genuinely differ are explicit:
+ * work for remote panes without knowing they exist. The local PtyManager is
+ * still behind the other methods, for a surface no client owns, but create()
+ * no longer reaches it, so it holds no process. Where the two differ:
  *   - create() is async (a remote host may need to reconnect first);
- *   - killAll() kills LOCAL processes but only DETACHES remote ones — quitting
- *     the app must never end the work running on the server;
+ *   - killAll() only DETACHES remote sessions: quitting the app must never
+ *     end the work running on the server;
  *   - getPid()/liveSurfaceIds()/count() are local-only: they feed Win32
- *     process probes and the "N terminals will be closed" guard.
+ *     process probes and the quit drain, and remote sessions are in neither.
  */
 import { v4 as uuidv4 } from 'uuid';
 import type { PtyManager, CreateOptions, CreateResult } from './pty-manager';
@@ -52,7 +53,10 @@ export class TerminalRouter {
     const spec = parseRemoteShellSpec(options.shell);
     if (!spec) {
       if (options.shell?.startsWith('remote:')) throw new Error('Invalid remote host launch specification. Select a configured remote host.');
-      return this.local.create(options.shell === 'local:' ? { ...options, shell: '' } : options);
+      // Nothing starts a process on this computer: not saved state, not the
+      // CLI or the pipe, not a caller that forgot to name a host.
+      const reason = options.shell ? `'${options.shell}' is a local shell` : 'no host was named';
+      throw new Error(`remotea opens terminals on remote hosts only; ${reason}.`);
     }
     const directoryIssue = remoteDirectoryIssue(options.cwd);
     if (directoryIssue) throw new Error(directoryIssue);

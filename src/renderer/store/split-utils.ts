@@ -1,5 +1,6 @@
 import { v4 as uuid } from 'uuid';
 import { SplitNode, PaneId, SurfaceId, SurfaceType, SurfaceRef, WorkspaceId, WorkspaceLayout, SURFACE_TYPES } from '../../shared/types';
+import { isFormerlyLocalLaunch, isWindowsPath } from '../../shared/execution-location';
 
 // ─── Leaf factory ────────────────────────────────────────────────────────────
 
@@ -122,11 +123,12 @@ export function buildDefaultSplitTree(): SplitNode {
 // id it will get, THEN rewrite, so a reference can be resolved no matter which
 // pane of the tree its target lives in.
 //
-// A layout saved by an older build can hold tabs of a kind this build no longer
-// has. They are left out first, so a workspace made from the layout never gets
-// a tab nothing can draw; a layout that held nothing else becomes one terminal.
+// A layout saved by an older build can hold tabs this build cannot open: a kind
+// it no longer has, or a terminal saved on this computer. They are left out
+// first, so a workspace made from the layout never gets a tab that cannot
+// start; a layout that held nothing else becomes one terminal.
 export function instantiateLayout(template: SplitNode): SplitNode {
-  const usable = dropUnrenderableSurfaces(template).tree ?? createLeaf();
+  const usable = dropUnrestorableSurfaces(template).tree ?? createLeaf();
   const idMap = new Map<SurfaceId, SurfaceId>();
   collectMintedIds(usable, idMap);
   return applyMintedIds(usable, idMap);
@@ -477,9 +479,45 @@ export function dropSurfaces(tree: SplitNode, shouldDrop: (surface: SurfaceRef) 
 
 const KNOWN_SURFACE_TYPES: ReadonlySet<string> = new Set(SURFACE_TYPES);
 
-/** `dropSurfaces` for tabs whose kind is not one the app has (`SURFACE_TYPES`). */
-export function dropUnrenderableSurfaces(tree: SplitNode): DroppedSurfaces {
-  return dropSurfaces(tree, (s) => !KNOWN_SURFACE_TYPES.has(s.type));
+/**
+ * `dropSurfaces` for the tabs saved state can hold that this build cannot
+ * open: a tab whose kind is not one the app has (`SURFACE_TYPES`), and a
+ * terminal saved while it ran on this computer (`isFormerlyLocalLaunch`).
+ * `workspaceShell` is the shell the tab's workspace was saved with, which a
+ * terminal with no shell of its own inherited.
+ *
+ * A terminal that is kept and names a Windows folder loses the folder: it runs
+ * on a host, which cannot open it.
+ */
+export function dropUnrestorableSurfaces(tree: SplitNode, workspaceShell?: string): DroppedSurfaces {
+  const pass = dropSurfaces(tree, (s) =>
+    !KNOWN_SURFACE_TYPES.has(s.type)
+    || (s.type === 'terminal' && isFormerlyLocalLaunch(s.shell || workspaceShell, s.cwd)));
+  return pass.tree ? { tree: clearWindowsTerminalCwds(pass.tree), dropped: pass.dropped } : pass;
+}
+
+/** A tree nothing was changed in is returned as the same object. */
+function clearWindowsTerminalCwds(tree: SplitNode): SplitNode {
+  if (tree.type === 'leaf') {
+    if (!tree.surfaces.some(hasWindowsTerminalCwd)) return tree;
+    return {
+      ...tree,
+      surfaces: tree.surfaces.map((s) => {
+        if (!hasWindowsTerminalCwd(s)) return s;
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to OMIT it
+        const { cwd, ...rest } = s;
+        return rest as SurfaceRef;
+      }),
+    };
+  }
+  const first = clearWindowsTerminalCwds(tree.children[0]);
+  const second = clearWindowsTerminalCwds(tree.children[1]);
+  if (first === tree.children[0] && second === tree.children[1]) return tree;
+  return { ...tree, children: [first, second] };
+}
+
+function hasWindowsTerminalCwd(s: SurfaceRef): boolean {
+  return s.type === 'terminal' && !!s.cwd && isWindowsPath(s.cwd);
 }
 
 /**

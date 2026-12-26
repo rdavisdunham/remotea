@@ -104,6 +104,19 @@ describe('closeDialogCopy', () => {
     expect(copy.detail).not.toMatch(/terminated/);
   });
 
+  // Terminals on a remote host are not in the count: closing detaches them.
+  it('says terminals on remote hosts keep running when the last window closes', () => {
+    const copy = closeDialogCopy({ lastWindow: true, ptyCount: 0 });
+    expect(copy.detail).toContain('Terminals on remote hosts keep running');
+    expect(copy.detail).toContain('reconnects to them');
+  });
+
+  it('says the same for a secondary window, and that nothing in it is terminated', () => {
+    const copy = closeDialogCopy({ lastWindow: false, ptyCount: 0 });
+    expect(copy.detail).toContain('Terminals on remote hosts keep running');
+    expect(copy.detail).not.toMatch(/terminated/);
+  });
+
   it('says "close" for a secondary window and names no count it cannot know', () => {
     // Main does not track PTYs per window; a wrong number is worse than none.
     const copy = closeDialogCopy({ lastWindow: false, ptyCount: 9 });

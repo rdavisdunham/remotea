@@ -44,3 +44,22 @@ describe('agent integration on this computer', () => {
     expect(Object.values(IPC_CHANNELS).filter((channel) => channel.startsWith('integration:'))).toEqual([]);
   });
 });
+
+// `agent.spawn` started a process on this computer through AgentManager, which
+// is built on the local PTY manager and never passes through the terminal
+// router, so the router's refusal of local shells would not have stopped it.
+describe('spawning an agent on this computer over the pipe', () => {
+  it('the pipe has no agent.spawn or agent.spawn_batch method, so both answer "Method not found"', () => {
+    const main = read('src/main/index.ts');
+    expect(main).not.toMatch(/case 'agent\.spawn(_batch)?'/);
+    expect(main).toContain('respondError(-32601, `Method not found: ${request.method}`)');
+  });
+
+  it('nothing in the app calls AgentManager.spawn', () => {
+    const callers = sourceFiles('src')
+      .filter((rel) => rel !== 'src/main/agent-manager.ts')
+      .filter((rel) => /agentManager\.spawn\(/.test(read(rel)));
+    expect(callers).toEqual([]);
+  });
+});
+

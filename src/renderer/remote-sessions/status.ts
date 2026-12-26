@@ -5,6 +5,8 @@
  */
 import { create } from 'zustand';
 import type { EridaniAccountState, HostDTO, HostStatus, WantedDeviceDTO } from '../../shared/remote-hosts-types';
+import { defaultHostSpec } from '../../shared/execution-location';
+import { useStore } from '../store';
 
 interface RemoteHostsState {
   /** False until the first list() answer, so "unknown host" is not claimed too early. */
@@ -52,6 +54,21 @@ export function startRemoteHostStatus(): void {
   void refreshRemoteHosts();
 }
 
+/**
+ * New terminals open on the default host, so the default has to name a host
+ * that exists. Hosts are saved in main and the default is a renderer
+ * preference, so it is settled here, each time the host list is read: the
+ * first host saved becomes the default, removing the default promotes another
+ * host, and with no host left the default is empty. This also covers a host
+ * main added on its own (one seeded for a test run, an approved Eridani
+ * device) and a default stored before terminals were remote-only.
+ */
+function keepDefaultHost(hostIds: readonly string[]): void {
+  const { workspacePrefs, setWorkspacePrefs } = useStore.getState();
+  const next = defaultHostSpec(workspacePrefs.defaultShell, hostIds);
+  if (next !== workspacePrefs.defaultShell) setWorkspacePrefs({ defaultShell: next });
+}
+
 export async function refreshRemoteHosts(): Promise<void> {
   const b = bridge();
   if (!b) return;
@@ -78,6 +95,7 @@ export async function refreshRemoteHosts(): Promise<void> {
       status[h.id] = h.status;
     }
     useRemoteHosts.setState({ loaded: true, loadError: false, hosts, status, eridani, wanted });
+    keepDefaultHost(list.map((h) => h.id));
   } catch {
     useRemoteHosts.setState({ loaded: true, loadError: true });
   }

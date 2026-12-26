@@ -51,7 +51,7 @@ export const cs: Translation = {
   "settings.tab.prompts": "Historie zadání",
   "settings.tab.profiles": "Spouštěcí profily",
 
-  "settings.workspacePanel.confirmAppCloseHint": "Zeptat se před zavřením tohoto okna. Místní terminály a jejich agenti se ukončí. Terminály na hostiteli se odpojí; zavření okna nežádá jejich ukončení. Při aktualizaci, restartu ani vypnutí Windows se potvrzení nezobrazuje; místní procesy se přesto ukončí.",
+  "settings.workspacePanel.confirmAppCloseHint": "Zeptat se před zavřením tohoto okna. Terminály na hostiteli se odpojí a běží dál; zavření okna nežádá jejich ukončení. Při aktualizaci, restartu ani vypnutí Windows se potvrzení nezobrazuje.",
   // Nastavení — rám okna
   'settings.title': 'Nastavení',
   'settings.tab.general': 'Obecné',

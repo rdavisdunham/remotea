@@ -13,14 +13,13 @@ import { toRemoteRosterSource } from './utils/remote-roster';
 import { selectWorkspaceLabels } from './components/SplitPane/use-osc-title';
 import { openLinkFromBridge } from './utils/open-link';
 import { readScreenReport } from './utils/screen-report';
-import { PaneId, SurfaceId, WorkspaceId, SurfaceType, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
+import { PaneId, SurfaceId, WorkspaceId, SurfaceType, SURFACE_TYPES, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
 import { promptSummary, type PromptEntry, type PromptSource } from './store/prompt-slice';
 import { v4 as uuid } from 'uuid';
 import { buildManifestTree, describeWorkspaceTree, type ManifestWorkspaceSpec } from './store/manifest-tree';
 import { translate, type TranslationKey } from './i18n/core';
 import { requestFocusSurface } from './components/Git/open-git';
 import { highlightTerminal } from './utils/terminal-highlight';
-import { isPosixPath } from '../shared/paths';
 
 /** Non-hook context (bridges the main process to the store) — reads the current language directly. */
 const bridgeT = (key: TranslationKey, fallback?: string): string =>
@@ -106,6 +105,19 @@ async function createWorktreeFor(
   return created.worktree as WorktreeMetadata;
 }
 
+/**
+ * The tab kind a pipe caller asked for; none means a terminal. A kind the app
+ * does not have is refused here, before anything is added to a split tree: a
+ * script written for an older build would otherwise get a tab nothing can draw.
+ */
+function wireSurfaceType(type: string | undefined): SurfaceType {
+  if (!type) return 'terminal';
+  if (!(SURFACE_TYPES as readonly string[]).includes(type)) {
+    throw new Error(`Unknown surface type '${type}'. Valid types: ${SURFACE_TYPES.join(', ')}.`);
+  }
+  return type as SurfaceType;
+}
+
 export function initPipeBridge(): void {
   const w = window as any;
 
@@ -140,10 +152,9 @@ export function initPipeBridge(): void {
     const splitTree = wants ? buildWorkspaceTree(shape.panes, shape.layout) : undefined;
     const id = store.createWorkspace({
       title: params?.title ?? worktreeMeta?.branch,
-      // A POSIX folder only exists inside WSL. Since #397 a Windows pane never
-      // takes a POSIX workspace cwd, so a workspace asked for on one (an agent
-      // inside WSL passing $PWD) opens WSL panes unless a shell was named.
-      shell: params?.shell || (targetCwd && isPosixPath(targetCwd) ? 'wsl.exe' : undefined),
+      // No shell named: the workspace names none either, so its terminals open
+      // on the default host, in `cwd` when that is a host path.
+      shell: params?.shell || undefined,
       cwd: targetCwd,
       worktree: worktreeMeta,
       ...(splitTree ? { splitTree } : {}),
@@ -201,7 +212,7 @@ export function initPipeBridge(): void {
     if (!targetPaneId) return null;
 
     const newPaneId = `pane-${uuid()}` as PaneId;
-    const surfaceType = (params?.type || 'terminal') as SurfaceType;
+    const surfaceType = wireSurfaceType(params?.type);
     const direction = params?.direction === 'down' || params?.direction === 'vertical'
       ? 'vertical' : 'horizontal';
 
@@ -272,7 +283,7 @@ export function initPipeBridge(): void {
     if (!anchorPaneId) anchorPaneId = paneIds[0];
     if (!anchorPaneId) return null;
 
-    const surfaceType = (params.type || 'terminal') as SurfaceType;
+    const surfaceType = wireSurfaceType(params.type);
     const { tree: newTree, newPaneIds } = buildGridLayout(ws.splitTree, anchorPaneId, count, surfaceType);
     store.updateSplitTree(wsId, newTree);
 
@@ -290,6 +301,7 @@ export function initPipeBridge(): void {
 
   w.__remotea_layoutAgents = (params: { count: number; type?: string; coordinatorRatio?: number; anchorSurfaceId?: string; anchorPaneId?: string; workspaceId?: string }) => {
     const store = useStore.getState();
+    const surfaceType = wireSurfaceType(params.type);
     const candidates = params.workspaceId
       ? store.workspaces.filter(w => w.id === params.workspaceId)
       : store.workspaces;
@@ -308,7 +320,7 @@ export function initPipeBridge(): void {
       });
       const result = buildAgentLayout(
         ws.splitTree, anchorPaneId, params.count, size, params.coordinatorRatio,
-        (params.type || 'terminal') as SurfaceType,
+        surfaceType,
       );
       if (!result) return null;
       store.updateSplitTree(ws.id, result.tree);
@@ -356,7 +368,7 @@ export function initPipeBridge(): void {
     }
     if (!paneId) return null;
 
-    const type = (params?.type || 'terminal') as SurfaceType;
+    const type = wireSurfaceType(params?.type);
     const surfaceId = store.addSurface(wsId, paneId, type, { colorScheme: params?.colorScheme });
     if (!surfaceId) return null;
     return { surfaceId, paneId };

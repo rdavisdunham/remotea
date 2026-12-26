@@ -23,7 +23,7 @@ export type SplitNode =
  * Every kind of tab the app can show. `SurfaceType` is derived from this list,
  * so the two cannot drift: taking a kind out of the list both removes it from
  * the type and makes saved state that still holds it load without those tabs
- * (`dropUnrenderableSurfaces` in the renderer's split-utils).
+ * (`dropUnrestorableSurfaces` in the renderer's split-utils).
  */
 export const SURFACE_TYPES = ['terminal', 'markdown', 'diff', 'code', 'prompts', 'git'] as const;
 export type SurfaceType = (typeof SURFACE_TYPES)[number];

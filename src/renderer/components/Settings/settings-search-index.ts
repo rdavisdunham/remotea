@@ -555,7 +555,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.confirmAppCloseHint",
-      "label": "Ask before closing this window with × or Alt+F4. Local terminals in the window end, including agents. Host terminals detach; closing the window does not request that they stop. Updates, restarts and Windows shutdown never prompt; local processes still end."
+      "label": "Ask before closing this window with × or Alt+F4. Terminals on remote hosts detach and keep running; closing the window does not ask them to stop. Updates, restarts and Windows shutdown never prompt."
     },
     {
       "key": "settings.workspacePanel.closeToTray",

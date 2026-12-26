@@ -193,7 +193,7 @@ describe('createWorkspace — the title of an untitled workspace', () => {
     const tree: SplitNode = {
       type: 'branch', direction: 'horizontal', ratio: 0.5,
       children: [
-        { type: 'leaf', paneId: 'pane-a' as any, activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a' as any, type: 'terminal', cwd: 'D:\\notes' }] },
+        { type: 'leaf', paneId: 'pane-a' as any, activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a' as any, type: 'terminal', cwd: '/srv/notes' }] },
         { type: 'leaf', paneId: 'pane-b' as any, activeSurfaceIndex: 0, surfaces: [{ id: 'surf-b' as any, type: 'prompts' }] },
       ],
     };
@@ -205,7 +205,7 @@ describe('createWorkspace — the title of an untitled workspace', () => {
   it('names a workspace built from the default layout after that layout', () => {
     const layout = {
       id: 'L1', name: 'dev', createdAt: 0,
-      splitTree: { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a', type: 'terminal', shell: 'pwsh.exe' }] },
+      splitTree: { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a', type: 'terminal', shell: 'remote:k7', cwd: '/srv/api' }] },
     };
     const store = storeWith({ ...DEFAULT_WORKSPACE_PREFS, defaultLayoutId: 'L1' }, [layout]);
     expect(titleOf(store, store.getState().createWorkspace())).toBe('dev-1');
@@ -218,10 +218,10 @@ describe('createWorkspace — the title of an untitled workspace', () => {
   it('falls back to the tab-derived title when the default layout has no name', () => {
     const layout = {
       id: 'L1', name: '  ', createdAt: 0,
-      splitTree: { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a', type: 'terminal', shell: 'pwsh.exe' }] },
+      splitTree: { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a', type: 'terminal', shell: 'remote:k7', cwd: '/srv/api' }] },
     };
     const store = storeWith({ ...DEFAULT_WORKSPACE_PREFS, defaultLayoutId: 'L1' }, [layout]);
-    expect(titleOf(store, store.getState().createWorkspace())).toBe('PowerShell');
+    expect(titleOf(store, store.getState().createWorkspace())).toBe('api');
   });
 
   it('leaves restored titles exactly as they were saved', () => {
@@ -264,7 +264,7 @@ describe('layoutInstanceTitle — `Work-1`, `Work-2`, …', () => {
 });
 
 describe('createWorkspaceFromLayout', () => {
-  const tree = { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a', type: 'terminal', shell: 'pwsh.exe' }] };
+  const tree = { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a', type: 'terminal', shell: 'remote:k7', cwd: '/srv/api' }] };
   function storeWith(savedLayouts: any[]) {
     return create<WorkspaceSlice>()((...args) => ({
       ...createWorkspaceSlice(...args),
@@ -294,7 +294,7 @@ describe('createWorkspaceFromLayout', () => {
   it('uses the tab-derived title for a layout with a blank name', () => {
     const store = storeWith([{ id: 'L1', name: '', createdAt: 0, splitTree: tree }]);
     const id = store.getState().createWorkspaceFromLayout('L1')!;
-    expect(store.getState().workspaces.find((w) => w.id === id)!.title).toBe('PowerShell');
+    expect(store.getState().workspaces.find((w) => w.id === id)!.title).toBe('api');
   });
 
   it('returns null and creates nothing for a layout that no longer exists', () => {

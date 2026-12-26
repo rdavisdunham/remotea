@@ -258,7 +258,7 @@ export default function WorkspaceSettings() {
       <p className="settings-hint">
         {t(
           'settings.workspacePanel.confirmAppCloseHint',
-          "Ask before the window's × button or Alt+F4 quits remotea — closing the window ends every terminal session in it, agents included. Updates, restarts and Windows shutdown never prompt.",
+          "Ask before closing this window with × or Alt+F4. Terminals on remote hosts detach and keep running; closing the window does not ask them to stop. Updates, restarts and Windows shutdown never prompt.",
         )}
       </p>
 

@@ -54,7 +54,7 @@ export const zhTW: Translation = {
   "settings.tab.prompts": "提示紀錄",
   "settings.tab.profiles": "啟動設定檔",
 
-  "settings.workspacePanel.confirmAppCloseHint": "關閉此視窗前先詢問。本機終端機及其中的 agent 會結束。主機終端機只會中斷連線；關閉視窗不會要求終止它們。更新、重新啟動與 Windows 關機時不詢問，本機程序仍會結束。",
+  "settings.workspacePanel.confirmAppCloseHint": "關閉此視窗前先詢問。主機終端機只會中斷連線並繼續執行；關閉視窗不會要求終止它們。更新、重新啟動與 Windows 關機時不詢問。",
   // 設定 — 視窗外框
   'settings.title': '設定',
   'settings.tab.general': '一般',

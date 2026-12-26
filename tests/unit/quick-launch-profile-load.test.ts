@@ -27,4 +27,21 @@ describe('stored quick-launch profiles', () => {
     const profiles = await loadWith([{ id: 'p-0', name: 'Old panel', type: 'legacy-kind' }, terminal]);
     expect(profiles).toEqual([terminal]);
   });
+
+  it('leaves out a terminal profile written for this computer', async () => {
+    const onHost = { id: 'p-host', name: 'Agent', type: 'terminal', shell: 'remote:k7', cwd: '/srv/app' };
+    const bare = { id: 'p-bare', name: 'Shell', type: 'terminal', cwd: 'src/app' };
+    const profiles = await loadWith([
+      { id: 'p-pwsh', name: 'PowerShell', type: 'terminal', shell: 'pwsh.exe', startupCommands: ['dir'] },
+      { id: 'p-win', name: 'Repo', type: 'terminal', cwd: 'C:\\Users\\x\\repo' },
+      onHost,
+      bare,
+    ]);
+    expect(profiles).toEqual([onHost, bare]);
+  });
+
+  it('keeps a host profile saved with a Windows folder, without the folder', async () => {
+    const profiles = await loadWith([{ id: 'p-1', name: 'Agent', type: 'terminal', shell: 'remote:k7', cwd: 'C:\\Users\\x', startupCommands: ['claude'] }]);
+    expect(profiles).toEqual([{ id: 'p-1', name: 'Agent', type: 'terminal', shell: 'remote:k7', startupCommands: ['claude'] }]);
+  });
 });

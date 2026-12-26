@@ -297,7 +297,7 @@ export const en = {
   'notification.oldState.title': 'Settings not moved yet',
   'notification.oldState.text': 'Run `npm run move` to bring over your settings from the old names.',
   'notification.tabsNotRestored.title': 'Saved tabs not restored',
-  'notification.tabsNotRestored.text': 'Tabs left out: {n}. remotea no longer has that kind of tab.',
+  'notification.tabsNotRestored.text': 'Tabs left out: {n}. remotea can no longer open them.',
   'notification.gpuRestarted.title': 'remotea restarted its graphics process',
   'notification.gpuRestarted.text':
     'The window had stopped painting while you were using it. Terminals and agents were not affected.',
@@ -821,7 +821,7 @@ export const en = {
   "settings.workspacePanel.confirmClose": "Confirm before closing a local workspace",
   "settings.workspacePanel.confirmCloseHint": "Ask before closing a local workspace with the \u00d7 button, context menu or Ctrl+Shift+W. CLI and agent closes never prompt. Host tabs always have a separate Hide or End decision.",
   'settings.workspacePanel.confirmAppClose': 'Confirm before closing remotea',
-  "settings.workspacePanel.confirmAppCloseHint": "Ask before closing this window with \u00d7 or Alt+F4. Local terminals in the window end, including agents. Host terminals detach; closing the window does not request that they stop. Updates, restarts and Windows shutdown never prompt; local processes still end.",
+  "settings.workspacePanel.confirmAppCloseHint": "Ask before closing this window with \u00d7 or Alt+F4. Terminals on remote hosts detach and keep running; closing the window does not ask them to stop. Updates, restarts and Windows shutdown never prompt.",
   "settings.workspacePanel.sessionSnapshot": "Save layout snapshots every",
   'settings.workspacePanel.sessionSnapshotOff': 'Never',
   'settings.workspacePanel.sessionSnapshot5': '5 minutes',

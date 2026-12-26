@@ -94,3 +94,85 @@ describe('replaceAllWorkspaces leaves out tabs of a kind the app no longer has',
     expect(fire).not.toHaveBeenCalled();
   });
 });
+
+// The app opens terminals on remote hosts only. A terminal saved while it ran
+// on this computer cannot be restored, and is not moved to a host: its saved
+// startup commands were written for Windows.
+describe('replaceAllWorkspaces leaves out terminals saved on this computer', () => {
+  let fire: ReturnType<typeof vi.fn>;
+  const hostTerm = (id: string, extra: Partial<SurfaceRef> = {}): SurfaceRef =>
+    ({ id: id as SurfaceId, type: 'terminal', shell: 'remote:k7', ...extra });
+
+  beforeEach(() => {
+    fire = vi.fn();
+    vi.stubGlobal('window', { remotea: { notification: { fire } } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('drops a tab saved with a local shell and one saved in a Windows folder, and counts both in one notice', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      {
+        title: 'mixed',
+        splitTree: leaf('pane-a', [
+          { id: 'surf-pwsh' as SurfaceId, type: 'terminal', shell: 'pwsh.exe' },
+          { id: 'surf-win' as SurfaceId, type: 'terminal', cwd: 'C:\\Users\\x\\repo' },
+          hostTerm('surf-host', { cwd: '/home/x/repo' }),
+          { id: 'surf-posix' as SurfaceId, type: 'terminal', cwd: '/home/x/other' },
+        ], 2),
+      },
+    ]);
+    const tree = store.getState().workspaces[0].splitTree as SplitNode & { type: 'leaf' };
+    expect(tree.surfaces).toEqual([
+      hostTerm('surf-host', { cwd: '/home/x/repo' }),
+      { id: 'surf-posix', type: 'terminal', cwd: '/home/x/other' },
+    ]);
+    expect(tree.activeSurfaceIndex).toBe(0);
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire.mock.calls[0][0].text).toContain('2');
+  });
+
+  it('keeps a host tab saved with a Windows folder, without the folder', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      { title: 'host', splitTree: leaf('pane-a', [hostTerm('surf-host', { cwd: 'C:\\Users\\x' })]) },
+    ]);
+    const tree = store.getState().workspaces[0].splitTree as SplitNode & { type: 'leaf' };
+    expect(tree.surfaces).toEqual([hostTerm('surf-host')]);
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('judges a tab with no shell of its own by the shell its workspace was saved with, then clears that shell', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      {
+        title: 'was local',
+        shell: 'pwsh.exe',
+        splitTree: leaf('pane-a', [{ id: 'surf-inherit' as SurfaceId, type: 'terminal', cwd: '/home/x' }, hostTerm('surf-host')]),
+      },
+      { title: 'on host', shell: 'remote:k7 claude', splitTree: leaf('pane-b', [term('surf-b')]) },
+    ]);
+    const [wasLocal, onHost] = store.getState().workspaces;
+    expect((wasLocal.splitTree as SplitNode & { type: 'leaf' }).surfaces).toEqual([hostTerm('surf-host')]);
+    // New tabs in this workspace take the default host, not the saved local shell.
+    expect(wasLocal.shell).toBe('');
+    expect(onHost.shell).toBe('remote:k7 claude');
+    expect((onHost.splitTree as SplitNode & { type: 'leaf' }).surfaces).toEqual([term('surf-b')]);
+    expect(fire.mock.calls[0][0].text).toContain('1');
+  });
+
+  it('restores no workspace when every saved tab ran on this computer', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      { title: 'a', shell: 'pwsh.exe', splitTree: leaf('pane-a', [term('surf-1'), term('surf-2')]) },
+      { title: 'b', splitTree: leaf('pane-b', [{ id: 'surf-3' as SurfaceId, type: 'terminal', shell: 'cmd.exe' }]) },
+    ], 1);
+    expect(store.getState().workspaces).toEqual([]);
+    expect(store.getState().activeWorkspaceId).toBeNull();
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire.mock.calls[0][0].text).toContain('3');
+  });
+});

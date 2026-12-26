@@ -1,6 +1,8 @@
 import { StateCreator } from 'zustand';
 import { QuickLaunchProfile, QUICK_LAUNCH_SURFACE_TYPES, SavedLayout } from '../../shared/types';
 import { DEFAULT_INACTIVE_PANE_DIM_PCT } from '../../shared/inactive-pane-dim';
+import { isFormerlyLocalLaunch, isWindowsPath, remoteDirectoryIssue } from '../../shared/execution-location';
+import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
 import { INDEX_MODIFIER_CHOICES, IndexModifiers, reconcileIndexModifiers } from '../utils/index-shortcuts';
 import { bindingsEqual } from '../utils/shortcut-binding';
 import type { BellStyle } from '../utils/terminal-bell';
@@ -94,12 +96,20 @@ function loadPersistedArray<T>(key: string): T[] {
 }
 
 /**
- * The stored quick-launch profiles, without any whose kind the app does not
- * have: such a profile has nothing it can open.
+ * The stored quick-launch profiles, without any that has nothing it can open:
+ * one whose kind the app does not have, and a terminal profile written for
+ * this computer. A host profile that names a Windows folder loses the folder.
  */
 export function loadQuickLaunchProfiles(): QuickLaunchProfile[] {
   return loadPersistedArray<QuickLaunchProfile>(STORAGE_KEYS.quickLaunchProfiles)
-    .filter((p) => QUICK_LAUNCH_SURFACE_TYPES.includes(p?.type));
+    .filter((p) => QUICK_LAUNCH_SURFACE_TYPES.includes(p?.type))
+    .filter((p) => p.type !== 'terminal' || !isFormerlyLocalLaunch(p.shell, p.cwd))
+    .map((p) => {
+      if (p.type !== 'terminal' || !p.cwd || !isWindowsPath(p.cwd)) return p;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to OMIT it
+      const { cwd, ...rest } = p;
+      return rest;
+    });
 }
 
 // Scalar-valued settings (the UI language, issue #56) need their own loader:
@@ -674,10 +684,18 @@ export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
   sessionSnapshotMinutes: 5,
 };
 
-/** Load saved workspace preferences and promote the former shipped pane default once. */
+/**
+ * Load saved workspace preferences and promote the former shipped pane default once.
+ *
+ * Every new tab inherits the default shell and starting directory, and
+ * terminals open on remote hosts only. So a default shell that is not a host,
+ * and a starting directory that is not a host path, are not loaded.
+ */
 export function loadWorkspacePrefs(): WorkspacePrefs {
   const saved = loadPersisted<WorkspacePrefs>(STORAGE_KEYS.workspacePrefs);
   const prefs = { ...DEFAULT_WORKSPACE_PREFS, ...saved };
+  if (!isRemoteShellSpec(prefs.defaultShell)) prefs.defaultShell = '';
+  if (remoteDirectoryIssue(prefs.defaultCwd)) prefs.defaultCwd = '';
   if ((saved.newWorkspaceDefaultsRev ?? 0) < 1) {
     if (saved.newWorkspacePanes === 3 && (saved.newWorkspaceLayout ?? 'grid') === 'grid') {
       prefs.newWorkspacePanes = 1;

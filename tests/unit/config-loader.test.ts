@@ -500,4 +500,18 @@ describe('loadProjectProfiles', () => {
     write([{ id: 'plain', name: 'Shell' }]);
     expect(loadProjectProfiles(dir)).toEqual([{ id: 'plain', name: 'Shell', type: 'terminal', source: 'project' }]);
   });
+
+  it('leaves out a terminal profile written for this computer', () => {
+    write([
+      { id: 'ps', name: 'PowerShell', shell: 'pwsh.exe', startupCommands: ['dir'] },
+      { id: 'win', name: 'Repo', cwd: 'C:\\Users\\x\\repo' },
+      { id: 'rel', name: 'Sub folder', cwd: 'packages/app' },
+    ]);
+    expect(loadProjectProfiles(dir)).toEqual([{ id: 'rel', name: 'Sub folder', type: 'terminal', source: 'project', cwd: 'packages/app' }]);
+  });
+
+  it('keeps a host profile that names a Windows folder, without the folder', () => {
+    write([{ id: 'agent', name: 'Agent', shell: 'remote:k7 claude', cwd: 'C:\\Users\\x' }]);
+    expect(loadProjectProfiles(dir)).toEqual([{ id: 'agent', name: 'Agent', type: 'terminal', source: 'project', shell: 'remote:k7 claude' }]);
+  });
 });

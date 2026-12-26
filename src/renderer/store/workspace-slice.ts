@@ -2,7 +2,8 @@ import { StateCreator } from 'zustand';
 import { v4 as uuid } from 'uuid';
 import { WorkspaceId, WorkspaceInfo, SplitNode, SavedLayout, PaneId, SurfaceId } from '../../shared/types';
 import { isPosixPath } from '../../shared/paths';
-import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, dropUnrenderableSurfaces, mergeStartupCommands } from './split-utils';
+import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
+import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, dropUnrestorableSurfaces, mergeStartupCommands } from './split-utils';
 import { closeRemoteGroups, forgetSurfaceLocally, hideRemoteSessionHere, killDroppedSurfaces, killSurfacePty, killTreeTerminalPtys } from './pty-teardown';
 import { allSurfaceIds, forEachSurface, isRemoteWorkspace, remoteHostOf, remoteSurfacesOf, type RemoteCloseRequest } from './remote-close';
 import { latestRemoteViews } from '../remote-sessions/registry-cache';
@@ -41,7 +42,7 @@ function defaultShellOf(get: () => unknown): string | undefined {
  */
 function announceDroppedSurfaces(get: () => unknown, count: number, workspaceId: WorkspaceId | null, t: T): void {
   const title = t('notification.tabsNotRestored.title', 'Saved tabs not restored');
-  const text = t('notification.tabsNotRestored.text', 'Tabs left out: {n}. remotea no longer has that kind of tab.')
+  const text = t('notification.tabsNotRestored.text', 'Tabs left out: {n}. remotea can no longer open them.')
     .replace('{n}', String(count));
   const addNotification = (get() as {
     addNotification?: (n: { surfaceId: SurfaceId; workspaceId: WorkspaceId; title: string; text: string }) => unknown;
@@ -530,17 +531,18 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
   },
 
   replaceAllWorkspaces(savedConfigs: Array<Partial<WorkspaceInfo>>, savedActiveIndex?: number, t = identityT): void {
-    // Saved state can hold tabs of a kind this build no longer has. Every
-    // restore comes through here, so this is where they are left out: a
-    // workspace with no tab left is not restored, and the active index follows
-    // the workspace it named.
+    // Saved state can hold tabs this build cannot open: a kind it no longer
+    // has, or a terminal saved while it ran on this computer. Every restore
+    // comes through here, so this is where they are left out: a workspace with
+    // no tab left is not restored, and the active index follows the workspace
+    // it named.
     let droppedSurfaces = 0;
     let activeIndex = savedActiveIndex;
     const workspaceConfigs: Array<Partial<WorkspaceInfo>> = [];
     savedConfigs.forEach((config, savedIndex) => {
       let kept = config;
       if (config.splitTree) {
-        const pass = dropUnrenderableSurfaces(config.splitTree);
+        const pass = dropUnrestorableSurfaces(config.splitTree, config.shell);
         droppedSurfaces += pass.dropped;
         if (!pass.tree) return;
         if (pass.tree !== config.splitTree) kept = { ...config, splitTree: pass.tree };
@@ -554,7 +556,9 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       title: config.title ?? t('workspace.defaultTitle', 'Workspace {n}').replace('{n}', String(i + 1)),
       titleIsDefault: config.title === undefined ? true : config.titleIsDefault,
       pinned: config.pinned ?? false,
-      shell: config.shell || '',
+      // A shell saved for this computer is not carried over: new tabs in the
+      // workspace inherit it, and they open on the default host instead.
+      shell: isRemoteShellSpec(config.shell) ? config.shell! : '',
       splitTree: config.splitTree ?? resolveDefaultSplitTree(get),
       unreadCount: 0,
       customColor: config.customColor,

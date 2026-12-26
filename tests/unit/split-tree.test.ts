@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { activeTerminalShell, createLeaf, splitNode, removeLeaf, findLeaf, updateRatio, getAllPaneIds, buildGridLayout, replaceSoleTerminalSurface, freezeSurfaceCwds, instantiateLayout, buildDefaultSplitTree, patchLeafPrimarySurface, mergeStartupCommands, dropEphemeralSurfaces, dropSurfaces, dropUnrenderableSurfaces } from '../../src/renderer/store/split-utils';
+import { activeTerminalShell, createLeaf, splitNode, removeLeaf, findLeaf, updateRatio, getAllPaneIds, buildGridLayout, replaceSoleTerminalSurface, freezeSurfaceCwds, instantiateLayout, buildDefaultSplitTree, patchLeafPrimarySurface, mergeStartupCommands, dropEphemeralSurfaces, dropSurfaces, dropUnrestorableSurfaces } from '../../src/renderer/store/split-utils';
 
 describe('activeTerminalShell', () => {
   it.each([
@@ -445,12 +445,12 @@ describe('instantiateLayout', () => {
 
   it('preserves shell/cwd/startupCommands on each surface', () => {
     const template = createLeaf('pane-tpl' as any, 'terminal') as any;
-    template.surfaces[0] = { ...template.surfaces[0], shell: 'pwsh.exe', cwd: 'C:\\proj', startupCommands: ['npm run dev'] };
+    template.surfaces[0] = { ...template.surfaces[0], shell: 'remote:k7', cwd: '/srv/proj', startupCommands: ['npm run dev'] };
 
     const result = instantiateLayout(template) as any;
     expect(result.surfaces[0].id).not.toBe(template.surfaces[0].id);
-    expect(result.surfaces[0].shell).toBe('pwsh.exe');
-    expect(result.surfaces[0].cwd).toBe('C:\\proj');
+    expect(result.surfaces[0].shell).toBe('remote:k7');
+    expect(result.surfaces[0].cwd).toBe('/srv/proj');
     expect(result.surfaces[0].startupCommands).toEqual(['npm run dev']);
   });
 
@@ -644,9 +644,9 @@ describe('dropSurfaces', () => {
   });
 });
 
-describe('dropUnrenderableSurfaces', () => {
+describe('dropUnrestorableSurfaces', () => {
   it('removes a tab whose kind the app does not know and keeps every kind it does', () => {
-    const out = dropUnrenderableSurfaces({
+    const out = dropUnrestorableSurfaces({
       type: 'leaf', paneId: 'pane-1', activeSurfaceIndex: 0,
       surfaces: [
         { id: 'surf-old', type: 'legacy-kind' },
@@ -682,5 +682,81 @@ describe('instantiateLayout with a tab of a kind the app no longer has', () => {
     expect(result.surfaces[0].type).toBe('terminal');
     expect(result.surfaces[0].shell).toBe('remote:k7');
     expect(result.activeSurfaceIndex).toBe(0);
+  });
+});
+
+describe('dropUnrestorableSurfaces and terminals saved on this computer', () => {
+  const leaf = (surfaces: any[]): any => ({ type: 'leaf', paneId: 'pane-1', surfaces, activeSurfaceIndex: 0 });
+
+  it('removes a terminal whose saved shell is a local one', () => {
+    const out = dropUnrestorableSurfaces(leaf([
+      { id: 'surf-local', type: 'terminal', shell: 'pwsh.exe', cwd: 'C:\\Users\\x' },
+      { id: 'surf-host', type: 'terminal', shell: 'remote:k7', cwd: '/home/x/repo' },
+    ]));
+    expect((out.tree as any).surfaces).toEqual([{ id: 'surf-host', type: 'terminal', shell: 'remote:k7', cwd: '/home/x/repo' }]);
+    expect(out.dropped).toBe(1);
+  });
+
+  it('removes a terminal with no shell of its own when its workspace was saved with a local shell', () => {
+    const out = dropUnrestorableSurfaces(leaf([{ id: 'surf-1', type: 'terminal', cwd: '/home/x' }]), 'wsl.exe');
+    expect(out.tree).toBeNull();
+    expect(out.dropped).toBe(1);
+  });
+
+  it('removes a terminal that names no shell anywhere and sits in a Windows folder', () => {
+    const out = dropUnrestorableSurfaces(leaf([{ id: 'surf-1', type: 'terminal', cwd: 'C:\\Users\\x\\repo' }]));
+    expect(out.tree).toBeNull();
+    expect(out.dropped).toBe(1);
+  });
+
+  it('hands back the same tree for a host terminal in a host folder', () => {
+    const tree = leaf([{ id: 'surf-1', type: 'terminal', shell: 'remote:k7', cwd: '/home/x/repo' }]);
+    const out = dropUnrestorableSurfaces(tree);
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('keeps a terminal that names no shell and sits in a host folder, or in none', () => {
+    const tree = leaf([{ id: 'surf-1', type: 'terminal', cwd: '/home/x/repo' }, { id: 'surf-2', type: 'terminal' }]);
+    const out = dropUnrestorableSurfaces(tree);
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('keeps a host terminal saved with a Windows folder and clears the folder', () => {
+    const out = dropUnrestorableSurfaces(leaf([
+      { id: 'surf-own', type: 'terminal', shell: 'remote:k7', cwd: 'C:\\Users\\x', startupCommands: ['claude'] },
+    ]));
+    expect((out.tree as any).surfaces).toEqual([{ id: 'surf-own', type: 'terminal', shell: 'remote:k7', startupCommands: ['claude'] }]);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('keeps a terminal that takes its host from the workspace and clears its Windows folder', () => {
+    const out = dropUnrestorableSurfaces(leaf([{ id: 'surf-1', type: 'terminal', cwd: 'D:\\work' }]), 'remote:k7');
+    expect((out.tree as any).surfaces).toEqual([{ id: 'surf-1', type: 'terminal' }]);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('leaves a tab that is not a terminal alone, whatever folder it names', () => {
+    const tree = leaf([{ id: 'surf-md', type: 'markdown', cwd: 'C:\\docs', markdownPath: 'C:\\docs\\a.md' }]);
+    const out = dropUnrestorableSurfaces(tree, 'pwsh.exe');
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+});
+
+describe('instantiateLayout with a pane saved on this computer', () => {
+  it('instantiates the layout without the local terminal', () => {
+    const result: any = instantiateLayout({
+      type: 'branch', direction: 'horizontal', ratio: 0.5,
+      children: [
+        { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-local', type: 'terminal', shell: 'cmd.exe', startupCommands: ['dir'] }] },
+        { type: 'leaf', paneId: 'pane-b', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-host', type: 'terminal', shell: 'remote:k7', cwd: 'C:\\repo' }] },
+      ],
+    } as any);
+    expect(result.type).toBe('leaf');
+    expect(result.surfaces).toHaveLength(1);
+    expect(result.surfaces[0]).toMatchObject({ type: 'terminal', shell: 'remote:k7' });
+    expect(result.surfaces[0].cwd).toBeUndefined();
   });
 });

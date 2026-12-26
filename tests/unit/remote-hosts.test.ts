@@ -170,7 +170,7 @@ describe('device identity and pending intents', () => {
 });
 
 describe('TerminalRouter', () => {
-  it('routes by spec, keeps local behaviour, and only detaches remote sessions on killAll', async () => {
+  it('routes by spec and only detaches remote sessions on killAll', async () => {
     const { TerminalRouter } = await import('../../src/main/terminal-router');
     const local = {
       create: vi.fn(() => ({ id: 'surf-l', shell: 'pwsh.exe', startupCommandsConsumed: false, reused: false })),
@@ -199,8 +199,6 @@ describe('TerminalRouter', () => {
     await expect(router.create({ shell: 'remote:???', cwd: '', env: {} })).rejects.toThrow(/Invalid remote/);
     expect(local.create).not.toHaveBeenCalled();
     await expect(router.create({ shell: 'remote:nowhere', cwd: '', env: {} })).rejects.toThrow(/Unknown remote host/);
-    await router.create({ shell: 'local:', cwd: '', env: {} });
-    expect(local.create).toHaveBeenCalledWith(expect.objectContaining({ shell: '' }));
     expect(() => router.kill('surf-never-mounted' as never, 'remote:removed')).toThrow(/Unknown remote host/);
     expect(local.kill).not.toHaveBeenCalled();
     router.write('surf-r' as never, 'a');
@@ -216,6 +214,37 @@ describe('TerminalRouter', () => {
     expect(local.killAll).toHaveBeenCalled();
     expect(remote.detachAllNow).toHaveBeenCalled();
     expect(router.count()).toBe(2);
+  });
+
+  it('refuses a launch that names no remote host and starts no process on this computer', async () => {
+    const { TerminalRouter } = await import('../../src/main/terminal-router');
+    const local = { create: vi.fn(() => ({ id: 'surf-l', shell: 'pwsh.exe', startupCommandsConsumed: false, reused: false })) };
+    const client = { create: vi.fn(async () => ({ reused: false })) };
+    const remote = { client: () => client };
+    const router = new TerminalRouter(local as never, remote as never);
+
+    await expect(router.create({ shell: '', cwd: '', env: {} })).rejects.toThrow(/remote hosts only; no host was named/);
+    await expect(router.create({ cwd: 'C:\\Users\\x', env: {} })).rejects.toThrow(/remote hosts only/);
+    await expect(router.create({ shell: 'local:', cwd: '', env: {} })).rejects.toThrow(/remote hosts only; 'local:' is a local shell/);
+    await expect(router.create({ shell: 'cmd.exe', cwd: '', env: {} })).rejects.toThrow(/remote hosts only; 'cmd\.exe' is a local shell/);
+    await expect(router.create({ shell: 'wsl.exe', cwd: '/home/x', env: {} })).rejects.toThrow(/'wsl\.exe' is a local shell/);
+
+    expect(local.create).not.toHaveBeenCalled();
+    expect(client.create).not.toHaveBeenCalled();
+  });
+
+  it('counts no terminal toward quitting when every terminal is on a host, so quit does not wait for a drain', async () => {
+    const { TerminalRouter } = await import('../../src/main/terminal-router');
+    const { planQuit } = await import('../../src/main/quit-sequence');
+    const { PtyManager } = await import('../../src/main/pty-manager');
+    const client = { create: vi.fn(async () => ({ reused: false })) };
+    const remote = { client: () => client };
+    const router = new TerminalRouter(new PtyManager(), remote as never);
+    for (const id of ['surf-1', 'surf-2', 'surf-3']) {
+      await router.create({ shell: 'remote:k7', cwd: '', env: {}, surfaceId: id as never });
+    }
+    expect(client.create).toHaveBeenCalledTimes(3);
+    expect(planQuit({ ptysAtQuit: router.count(), alreadyDeferred: false })).toMatchObject({ defer: false });
   });
 });
 

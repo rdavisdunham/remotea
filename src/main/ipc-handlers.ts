@@ -107,7 +107,9 @@ observeAgentState((r) => {
   }
 });
 const notificationManager = new NotificationManager();
-// `remotea agent spawn` panes are always local (they need a synchronous spawn).
+// Built on the local PTY manager, so it could only start a process on this
+// computer. Nothing calls its spawn any more (the pipe has no agent.spawn); it
+// still answers agent.list, agent.status and agent.kill, with nothing to report.
 const agentManager = new AgentManager(localPty);
 const insertionQueue = new SurfaceInsertionQueue();
 const surfaceOwners = new Map<SurfaceId, number>();
