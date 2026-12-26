@@ -4,7 +4,7 @@ export const SETTINGS_GROUPS = [
   { label: 'General & appearance', sections: ['General', 'Sidebar'] },
   { label: 'Workspaces & launches', sections: ['Workspace', 'Profiles'] },
   { label: 'Terminal & input', sections: ['Terminal', 'Prompts'] },
-  { label: 'Agents & Eridani', sections: ['Agents', 'Tea'] },
+  { label: 'Agents & Eridani', sections: ['Tea'] },
   { label: 'Connections', sections: ['Hosts', 'Remote'] },
   { label: 'Notifications & attention', sections: ['Notifications'] },
   { label: 'Keyboard shortcuts', sections: ['Shortcuts'] },
@@ -14,7 +14,7 @@ export type SettingsSection = typeof SETTINGS_GROUPS[number]['sections'][number]
 
 /**
  * The section Settings opens on for a requested ID. An ID this build does not
- * have (a section that was removed, such as `Browser`) opens the default
+ * have (a section that was removed, such as `Browser` or `Agents`) opens the default
  * section instead of an empty window.
  */
 export function resolveSettingsSection(id: string | undefined): SettingsSection {
@@ -34,7 +34,6 @@ const aliases: Partial<Record<SettingsSection, string>> = {
   Hosts: 'connection ssh server remote host eridani recovery activity',
   Tea: 'dani tea assistant api key provider connection base url anthropic openai model effort naming names summaries background',
   Remote: 'phone access remote console pairing mobile',
-  Agents: 'eridani integration consent hooks detection readiness manual status agent',
   Profiles: 'quick launch profiles commands shell location',
   Prompts: 'prompt history sticky outline',
   General: 'appearance theme language remotea transparency',

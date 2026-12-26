@@ -514,10 +514,6 @@ export const sv: Translation = {
   'notificationSound.none': 'Inget',
   // SplitPane — profilmärke i menyn för ny flik (missad sträng)
   'surfaceTab.profileBadge': 'projekt',
-  // Inställningar — samtycke till agentintegration (issue #132)
-  'settings.integration.section': 'Agentintegration',
-  'settings.integration.instructions': 'Instruktioner för agenter',
-  'settings.integration.hooks': 'Statuskrokar',
   // Sidopanel — svara en blockerad agent utan att lämna sin ruta (issue #128)
   'workspaceRow.answerSent': 'Skickat — väntar…',
   'workspaceRow.answerTitle': 'Svara utan att växla till den här rutan',

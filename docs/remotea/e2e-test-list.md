@@ -18,8 +18,7 @@ Do these first, in this order. Quit remotea from the tray before starting.
 ## 2. Commands and hooks
 
 1. On a host, run `remotea` inside a remotea terminal and in a plain SSH shell. Both show help. Inside the terminal, `remotea identify` answers too.
-2. On a Windows machine that also has wmux installed, turn on Settings → Agent integration. Confirm wmux's own entries in `%USERPROFILE%\.claude\settings.json` are unchanged and remotea's sit beside them. Turn it off again: only remotea's entries go.
-3. Agents report status from every integration you use: Claude Code, Codex, OpenCode, pi, Grok, Qwen, agy.
+2. Agents report status from every integration you use: Claude Code, Codex, OpenCode, pi, Grok, Qwen, agy.
 
 ## 3. First launch (clean profile)
 

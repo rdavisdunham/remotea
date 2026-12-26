@@ -525,10 +525,6 @@ export const ja: Translation = {
   'notificationSound.none': 'なし',
   // SplitPane — 新規タブメニューのプロファイルバッジ (取りこぼし)
   'surfaceTab.profileBadge': 'プロジェクト',
-  // 設定 — エージェント統合の同意 (issue #132)
-  'settings.integration.section': 'エージェント統合',
-  'settings.integration.instructions': 'エージェントの指示',
-  'settings.integration.hooks': 'ステータスフック',
   // サイドバー — ブロックされたエージェントにペイン外から回答する (issue #128)
   'workspaceRow.answerSent': '送信済み — 待機中…',
   'workspaceRow.answerTitle': 'このペインに切り替えずに回答',

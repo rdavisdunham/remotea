@@ -1,17 +1,14 @@
-import { reportIntegrationFailure } from './integration-failures';
 /**
- * Qwen Code (Alibaba's `qwen` CLI) integration — the Claude Code integration,
- * pointed at ~/.qwen.
+ * Qwen Code (Alibaba's `qwen` CLI): the hook entries remotea registers in its
+ * settings.json. The session server writes them on a host
+ * (remote-server/src/hooks-install.ts), into ~/.qwen/settings.json.
  *
  * Qwen Code is a Gemini CLI fork whose hooks (0.14.0+) were rebuilt on Claude
  * Code's contract: the same event names, the same `{matcher, hooks:[{type:
  * 'command', command}]}` entries, the same snake_case stdin payload with
  * `session_id` on every event. Unlike Grok it does NOT read
- * ~/.claude/settings.json, so nothing remotea wrote for Claude reaches it — every
- * piece below is the Claude piece written again into Qwen's own files:
- *
- *   ~/.qwen/QWEN.md         the remotea block, between markers (instructions)
- *   ~/.qwen/settings.json   `hooks` — the Claude set plus StopFailure (hooks)
+ * ~/.claude/settings.json, so the Claude set is written again into Qwen's own
+ * file, plus StopFailure.
  *
  * ── Why every hook carries `--provider qwen` ────────────────────────────────
  *
@@ -22,101 +19,7 @@ import { reportIntegrationFailure } from './integration-failures';
  * names (`run_shell_command`, not `Bash`) and `UserPromptSubmit`, which Qwen
  * also fires for tool-result continuations (only `submitted_prompt` is text a
  * human typed).
- *
- * ── Never on a machine that has not run Qwen ────────────────────────────────
- *
- * Every write is gated on Qwen's home directory existing: creating ~/.qwen on a
- * machine that has never run Qwen would be the #132 mistake. `QWEN_HOME` is
- * honoured when remotea's own environment carries an ABSOLUTE value (Grok's rule —
- * a relative one means something different in every pane), and removal sweeps
- * the default home too, so an uninstall reaches what an earlier launch wrote.
  */
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
-import { injectRemoteaBlock, readRenderedInstructions } from './agent-instructions';
-import { isLegacyRemoteaQwenStub, stripLegacyHookEntries } from '../shared/legacy-cleanup';
-import { LEGACY_PLUGIN_FILES } from '../shared/legacy-names';
-import type { OwnershipContext } from '../shared/artifact-ownership';
-import { desktopOwnershipContext } from './ownership-context';
-import {
-  getHookScriptPath,
-  stripChromeDevtoolsMcp,
-  stripLegacyBlocks,
-  stripRemoteaBlock,
-} from './claude-context';
-
-function defaultQwenHome(): string {
-  return path.join(os.homedir(), '.qwen');
-}
-
-/** `$QWEN_HOME`, default ~/.qwen — where settings.json and QWEN.md live. */
-export function getQwenHome(env: NodeJS.ProcessEnv = process.env): string {
-  const override = env.QWEN_HOME?.trim();
-  return override && path.isAbsolute(override) ? path.normalize(override) : defaultQwenHome();
-}
-
-/** Every home remotea may have written into: the current one and the default. */
-function qwenHomes(): string[] {
-  return [...new Set([getQwenHome(), defaultQwenHome()])];
-}
-
-const contextPathIn = (home: string) => path.join(home, 'QWEN.md');
-const settingsPathIn = (home: string) => path.join(home, 'settings.json');
-
-export function getQwenContextPath(): string {
-  return contextPathIn(getQwenHome());
-}
-
-export function getQwenSettingsPath(): string {
-  return settingsPathIn(getQwenHome());
-}
-
-function isDirectory(p: string): boolean {
-  try { return fs.statSync(p).isDirectory(); } catch { return false; }
-}
-
-// ─── Instructions: ~/.qwen/QWEN.md ───────────────────────────────────────────
-
-/** Ensures ~/.qwen/QWEN.md carries the remotea block. No-op when Qwen never ran here. */
-export function ensureQwenContext(): void {
-  try {
-    if (!isDirectory(getQwenHome())) return;
-    // Rendered, not read: carries this install's absolute CLI path (#158).
-    const remoteaBlock = readRenderedInstructions();
-    if (remoteaBlock === null) return;
-    const contextPath = getQwenContextPath();
-    const existing = fs.existsSync(contextPath) ? fs.readFileSync(contextPath, 'utf-8') : '';
-    const next = injectRemoteaBlock(existing, remoteaBlock, stripLegacyBlocks);
-    if (next === existing) return; // already current; don't churn the mtime
-    fs.writeFileSync(contextPath, next, 'utf-8');
-    console.log('[remotea] Updated remotea context in', contextPath);
-  } catch (err) {
-    reportIntegrationFailure('Qwen Code', 'write', err);
-    console.warn('[remotea] Failed to update Qwen context:', err);
-  }
-}
-
-/** Takes the block back out; a file that held nothing else is deleted (#132). */
-export function removeQwenContext(): void {
-  for (const home of qwenHomes()) {
-    try {
-      const contextPath = contextPathIn(home);
-      if (!fs.existsSync(contextPath)) continue;
-      const existing = fs.readFileSync(contextPath, 'utf-8');
-      const next = stripRemoteaBlock(existing);
-      if (next === null || next === existing) continue;
-      if (next.trim() === '') fs.unlinkSync(contextPath);
-      else fs.writeFileSync(contextPath, next, 'utf-8');
-      console.log('[remotea] Removed remotea context from', contextPath);
-    } catch (err) {
-      reportIntegrationFailure('Qwen Code', 'remove', err);
-      console.warn('[remotea] Failed to remove Qwen context:', err);
-    }
-  }
-}
-
-// ─── Hooks: ~/.qwen/settings.json `hooks` ────────────────────────────────────
 
 /** Appended to every command remotea registers in Qwen's settings. */
 export const QWEN_PROVIDER_ARG = '--provider qwen';
@@ -131,7 +34,7 @@ const QWEN_TRACKED_TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Grep', 'Glob', 'Ag
 
 /**
  * Lifecycle events, and whether each runs in the background. Claude's set
- * (claude-context.ts explains each choice) plus StopFailure, which Qwen fires
+ * (src/shared/claude-hooks.ts) plus StopFailure, which Qwen fires
  * INSTEAD of Stop on an API error or loop detection — without it such a turn
  * left the pane reading `working`. remotea-hook.js reports it as `Stop`.
  * `async` needs Qwen 0.15.0+; older versions ignore the field.
@@ -178,55 +81,11 @@ export function qwenEventHookCommand(hookScript: string, event: string): string 
 }
 
 /**
- * Every shape remotea has written: the quoted path to resources/cli/remotea-hook.js
- * (≤ 2.42.0) and the bare or quoted path to the stub in Qwen's home.
+ * Every shape remotea has written: the bare or quoted path to remotea-hook.js,
+ * and the path to the `remotea-qwen-hook.cjs` stub the desktop app once put in
+ * Qwen's home.
  */
 const REMOTEA_QWEN_COMMAND_RE = /^node (?:"[^"]*(?:remotea-hook\.js|remotea-qwen-hook\.cjs)"|\S*(?:remotea-hook\.js|remotea-qwen-hook\.cjs)) .*--provider qwen$/;
-
-/**
- * The stub Qwen's hooks run: one `require` of the real helper, written into
- * Qwen's home. The install path (`…/OneDrive - Org/…/resources/cli`) is where
- * the spaces are, and inside a JS string literal no shell ever sees it; Qwen's
- * home is usually space-free, so the command needs no quotes (see
- * {@link qwenHookTarget}). `process.argv.slice(2)` is the same through the
- * stub, and the helper resolves its own siblings from its real location.
- * Known gap: a Qwen home WITH a space still gets the quoted form, which cmd
- * breaks — only Qwen passing `windowsVerbatimArguments` fixes that.
- */
-export const QWEN_HOOK_STUB = 'remotea-qwen-hook.cjs';
-const STUB_MARKER = '// remotea-qwen-hook: written by remotea';
-
-export function qwenHookStubSource(hookScript: string): string {
-  return `${STUB_MARKER}. Qwen Code hooks run this; regenerated on every remotea launch.\nrequire(${JSON.stringify(hookScript)});\n`;
-}
-
-const stubPathIn = (home: string) => path.join(home, QWEN_HOOK_STUB);
-
-/** Writes the stub when it differs; answers the forward-slashed path commands name. */
-function ensureQwenHookStub(home: string, hookScript: string): string {
-  const stubPath = stubPathIn(home);
-  const source = qwenHookStubSource(hookScript);
-  let existing: string | null = null;
-  try { existing = fs.readFileSync(stubPath, 'utf-8'); } catch { /* not written yet */ }
-  if (existing !== source) fs.writeFileSync(stubPath, source, 'utf-8');
-  return stubPath.split(path.sep).join('/');
-}
-
-/** Deletes the stub — only one remotea wrote, never a user's file of that name. */
-function removeQwenHookStub(home: string): void {
-  const stubPath = stubPathIn(home);
-  try {
-    if (fs.readFileSync(stubPath, 'utf-8').startsWith(STUB_MARKER)) fs.unlinkSync(stubPath);
-  } catch { /* absent */ }
-}
-
-/** Deletes the old-named stub, only when it requires this install's helper. */
-function removeOldQwenStub(home: string, ctx: OwnershipContext): void {
-  const oldPath = path.join(home, LEGACY_PLUGIN_FILES.qwenStub[0]);
-  if (isLegacyRemoteaQwenStub(ctx.readFile(oldPath), ctx)) {
-    try { fs.unlinkSync(oldPath); } catch { /* already gone */ }
-  }
-}
 
 function isRemoteaQwenEntry(entry: unknown): boolean {
   const hooks = (entry as { hooks?: unknown })?.hooks;
@@ -281,85 +140,4 @@ export function removeQwenHooksFrom(settings: unknown): Record<string, any> {
   if (Object.keys(hooks).length === 0) delete next.hooks;
   else next.hooks = hooks;
   return next;
-}
-
-/**
- * Read, transform and write Qwen's settings.json — only when it changes.
- *
- * Qwen's settings may hold comments (it is a Gemini CLI fork), which JSON.parse
- * refuses: such a file is left alone rather than rewritten without them. A
- * missing file is created only when `createIfMissing` and Qwen's home exists.
- */
-function updateQwenSettings(
-  settingsPath: string,
-  transform: (settings: Record<string, any>) => Record<string, any>,
-  createIfMissing: boolean,
-): boolean {
-  let raw: string;
-  try {
-    raw = fs.readFileSync(settingsPath, 'utf-8');
-  } catch {
-    if (!createIfMissing || !isDirectory(path.dirname(settingsPath))) return false;
-    raw = '{}';
-  }
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch {
-    console.warn(`[remotea] ${settingsPath} is not plain JSON (comments?) — leaving it alone`);
-    return false;
-  }
-  if (!isRecord(parsed)) return false;
-  const before = JSON.stringify(parsed, null, 2);
-  const after = JSON.stringify(transform(parsed), null, 2);
-  if (after === before) return false;
-  fs.writeFileSync(settingsPath, after + '\n', 'utf-8');
-  return true;
-}
-
-export function ensureQwenHooks(): void {
-  try {
-    if (!isDirectory(getQwenHome())) return;
-    const hookScript = ensureQwenHookStub(getQwenHome(), getHookScriptPath());
-    // Old-named entries go only when their stub requires this install's helper
-    // (KTD8); the old stub goes after them, since proving them reads it.
-    const ctx = desktopOwnershipContext();
-    if (updateQwenSettings(getQwenSettingsPath(), s => applyQwenHooks(stripLegacyHookEntries(s, ctx), hookScript), true)) {
-      console.log(`[remotea] Configured ${QWEN_HOOK_EVENTS.join('/')} hooks in`, getQwenSettingsPath());
-    }
-    removeOldQwenStub(getQwenHome(), ctx);
-  } catch (err) {
-    reportIntegrationFailure('Qwen Code', 'write', err);
-    console.warn('[remotea] Failed to update Qwen hooks:', err);
-  }
-}
-
-export function removeQwenHooks(): void {
-  for (const home of qwenHomes()) {
-    try {
-      if (updateQwenSettings(settingsPathIn(home), removeQwenHooksFrom, false)) {
-        console.log('[remotea] Removed remotea hooks from', settingsPathIn(home));
-      }
-      removeQwenHookStub(home);
-    } catch (err) {
-      reportIntegrationFailure('Qwen Code', 'remove', err);
-      console.warn('[remotea] Failed to remove Qwen hooks:', err);
-    }
-  }
-}
-
-// ─── Browser MCP: ~/.qwen/settings.json `mcpServers` ─────────────────────────
-//
-// Older versions wrote the same `chrome-devtools` entry here as into Claude's
-// ~/.claude.json. Nothing writes it now; this takes back one that is still there.
-
-export function removeQwenMcp(): void {
-  for (const home of qwenHomes()) {
-    try {
-      if (updateQwenSettings(settingsPathIn(home), s => stripChromeDevtoolsMcp(s).next, false)) {
-        console.log('[remotea] Removed chrome-devtools-mcp from', settingsPathIn(home));
-      }
-    } catch (err) {
-      reportIntegrationFailure('Qwen Code', 'remove', err);
-      console.warn('[remotea] Failed to remove chrome-devtools-mcp for Qwen:', err);
-    }
-  }
 }

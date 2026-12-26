@@ -20,7 +20,7 @@
  *
  * Not a logging framework, and not telemetry. Nothing leaves the machine. It
  * writes a handful of lines per run to remotea's OWN data directory — never
- * outside it, so it needs no part of the #132 consent gate — and it is capped,
+ * outside it — and it is capped,
  * because a diagnostic that fills a disk is worse than no diagnostic.
  *
  * It records process lifecycle only: start, teardown, and the reason for it.

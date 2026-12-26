@@ -534,10 +534,6 @@ export const ko: Translation = {
   'notificationSound.none': '없음',
   // SplitPane — 새 탭 메뉴의 프로필 배지
   'surfaceTab.profileBadge': '프로젝트',
-  // 설정 — 에이전트 연동 동의 (issue #132)
-  'settings.integration.section': '에이전트 연동',
-  'settings.integration.instructions': '에이전트 지침',
-  'settings.integration.hooks': '상태 훅',
   // 사이드바 — 창 밖에서 대기 중인 에이전트에 응답 (issue #128)
   'workspaceRow.answerSent': '전송됨 — 대기 중…',
   'workspaceRow.answerTitle': '이 창으로 전환하지 않고 답변하기',

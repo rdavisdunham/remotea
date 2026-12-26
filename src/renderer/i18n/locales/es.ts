@@ -515,10 +515,6 @@ export const es: Translation = {
   'notificationSound.none': 'Ninguno',
   // SplitPane — insignia de perfil en el menú de nueva pestaña (hueco aislado)
   'surfaceTab.profileBadge': 'proyecto',
-  // Ajustes — consentimiento de integración de agentes (issue #132)
-  'settings.integration.section': 'Integración de agentes',
-  'settings.integration.instructions': 'Instrucciones para agentes',
-  'settings.integration.hooks': 'Hooks de estado',
   // Barra lateral — responder a un agente bloqueado desde fuera de su panel (issue #128)
   'workspaceRow.answerSent': 'Enviado — esperando…',
   'workspaceRow.answerTitle': 'Responder sin cambiar a este panel',

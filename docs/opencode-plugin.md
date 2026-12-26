@@ -2,15 +2,15 @@
 
 remotea drives its sidebar from what an agent *declares*, not from what its output
 looks like on screen. For Claude Code that comes from hooks; for OpenCode it
-comes from a plugin remotea installs for you, at:
+comes from a plugin the remotea session server installs on a host, at:
 
 ```
 ~/.config/opencode/plugin/remotea.js
 ```
 
-The plugin no-ops entirely outside remotea (`REMOTEA !== "1"`), and is only installed
-once you have granted the agent-integration consent prompt. Removing that
-consent deletes it again.
+The plugin no-ops entirely outside remotea (`REMOTEA !== "1"`). The server
+installs it when you accept the app's prompt for that host, or with
+`remotea hooks install` there; `remotea hooks remove` deletes it again.
 
 ---
 

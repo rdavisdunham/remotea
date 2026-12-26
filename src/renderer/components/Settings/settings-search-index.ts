@@ -2023,7 +2023,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.agents.body",
-      "label": "Settings → Agent integration configures instructions, status hooks and optional plugins on this computer, with consent. Host integration is separate: run remotea hooks status on the host. Working, Needs you and Idle describe activity, not task acceptance. Prompt history records supported captured input, not system instructions. Resume continues a supported provider conversation in a new process."
+      "label": "On a remote host, that host’s server sets up agent status hooks: the app offers to install them when a connected host reports them missing, and remotea hooks status on the host shows what is installed. The app sets up no agent on this computer. Working, Needs you and Idle describe activity, not task acceptance. Prompt history records supported captured input, not system instructions. Resume continues a supported provider conversation in a new process."
     },
     {
       "key": "help.task.eridani.title",
@@ -2072,124 +2072,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "help.task.customize.body",
       "label": "Settings search finds controls and their scope. User TOML configuration can override UI preferences after reload; custom locale files fall back to English. F1 shows live shortcuts; Settings → Shortcuts and the command palette reflect rebinding. TRACE, agent navigator/office, prompt outline and snapshots remain available. Report desktop/host versions and redacted diagnostics; never include tokens. Windows desktop and Linux/WSL host are current support boundaries."
-    }
-  ],
-  "Agents": [
-    {
-      "key": "settings.integration.instructions",
-      "label": "Agent instructions"
-    },
-    {
-      "key": "settings.integration.hooks",
-      "label": "Status hooks"
-    },
-    {
-      "key": "settings.integration.orchestrator",
-      "label": "OpenCode status and task plugin"
-    },
-    {
-      "key": "settings.integration.section",
-      "label": "Agent integration"
-    },
-    {
-      "key": "settings.integration.enable",
-      "label": "Configure coding-agent integrations on this computer"
-    },
-    {
-      "key": "settings.integration.hint",
-      "label": "With consent, Remotea manages instructions, status hooks and selected plugins in this computer’s agent configuration files (Claude Code, OpenCode, Kiro, omp, pi, Grok, Qwen and Antigravity as supported per feature). Turning a feature off removes Remotea-owned entries. Host setup and Eridani MCP credentials are separate; enabling integration is not a live readiness test."
-    },
-    {
-      "key": "settings.integration.configuredHint",
-      "label": "Checkboxes describe the saved configuration choice. Observed files below are checked separately; a saved choice does not prove installation or agent readiness."
-    },
-    {
-      "key": "settings.integration.savedChoice",
-      "label": "Saved configuration choice"
-    },
-    {
-      "key": "settings.integration.choice.unset",
-      "label": "Not decided (no changes requested)"
-    },
-    {
-      "key": "settings.integration.choice.granted",
-      "label": "Allowed"
-    },
-    {
-      "key": "settings.integration.choice.declined",
-      "label": "Declined"
-    },
-    {
-      "key": "settings.integration.readFailed",
-      "label": "Could not read integration configuration or file status. The previous observations may be stale. Refresh to retry."
-    },
-    {
-      "key": "settings.integration.writeFailed",
-      "label": "The integration change could not be saved or applied. The previous configuration remains shown. Refresh to read the current choice, or retry your change."
-    },
-    {
-      "key": "settings.integration.checking",
-      "label": "Checking files…"
-    },
-    {
-      "key": "settings.integration.refresh",
-      "label": "Refresh file status (read only)"
-    },
-    {
-      "key": "settings.integration.retryApply",
-      "label": "Retry applying saved choice"
-    },
-    {
-      "key": "settings.integration.observedTitle",
-      "label": "Observed integration files on this desktop"
-    },
-    {
-      "key": "settings.integration.runtimeNotProbed",
-      "label": "Runtime not probed: agent executables, Node.js, live hooks, browser MCP connectivity and Eridani readiness have not been tested. Remote host setup is separate. New agent sessions may be needed."
-    },
-    {
-      "key": "settings.integration.checkedAt",
-      "label": "Last checked: {time}"
-    },
-    {
-      "key": "settings.integration.stateMeaning",
-      "label": "Present means the managed section or file matches this build; modified means it differs, not necessarily that it is broken. Missing can be expected for disabled features or providers without a user directory. Refresh never repairs files; retry applies the saved choice and can add or remove files. Custom environment overrides are resolved only from the desktop process."
-    },
-    {
-      "key": "settings.integration.writeOperation",
-      "label": "Last apply failed (file read/write)"
-    },
-    {
-      "key": "settings.integration.removeOperation",
-      "label": "Last removal failed (file read/write)"
-    },
-    {
-      "key": "settings.integration.fileReadErrors",
-      "label": "Some integration files could not be read. Expand the provider details for error codes, then refresh to retry."
-    },
-    {
-      "key": "settings.integration.fileCounts",
-      "label": "{present} present · {missing} missing · {modified} modified · {errors} read errors"
-    },
-    {
-      "key": "settings.integration.desktopEnvironment",
-      "label": "desktop user environment"
-    },
-    {
-      "key": "settings.integration.file.present",
-      "label": "Present"
-    },
-    {
-      "key": "settings.integration.file.missing",
-      "label": "Missing managed content"
-    },
-    {
-      "key": "settings.integration.file.modified",
-      "label": "Modified / differs from this build"
-    },
-    {
-      "key": "settings.integration.file.error",
-      "label": "Read error"
     }
   ]
 } as const;

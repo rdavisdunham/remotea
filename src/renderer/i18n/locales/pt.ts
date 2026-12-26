@@ -514,10 +514,6 @@ export const pt: Translation = {
   'notificationSound.none': 'Nenhum',
   // SplitPane — selo de perfil no menu de nova aba (esquecido isolado)
   'surfaceTab.profileBadge': 'projeto',
-  // Configurações — consentimento de integração de agentes (issue #132)
-  'settings.integration.section': 'Integração de agentes',
-  'settings.integration.instructions': 'Instruções para agentes',
-  'settings.integration.hooks': 'Hooks de status',
   // Sidebar — responder a um agente bloqueado sem sair do seu painel (issue #128)
   'workspaceRow.answerSent': 'Enviado — aguardando…',
   'workspaceRow.answerTitle': 'Responder sem alternar para este painel',

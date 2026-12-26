@@ -525,10 +525,6 @@ export const tr: Translation = {
   'notificationSound.none': 'Yok',
   // SplitPane — yeni sekme menüsü profil rozeti (kaçırılan metin)
   'surfaceTab.profileBadge': 'proje',
-  // Ayarlar — aracı entegrasyonu onayı (issue #132)
-  'settings.integration.section': 'Aracı entegrasyonu',
-  'settings.integration.instructions': 'Aracı talimatları',
-  'settings.integration.hooks': 'Durum kancaları',
   // Kenar çubuğu — kilitli bir aracıya panel dışından yanıt verme (issue #128)
   'workspaceRow.answerSent': 'Gönderildi — bekleniyor…',
   'workspaceRow.answerTitle': 'Bu panele geçmeden yanıtla',

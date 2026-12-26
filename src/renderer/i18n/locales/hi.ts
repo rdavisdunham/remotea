@@ -525,10 +525,6 @@ export const hi: Translation = {
   'notificationSound.none': 'कोई नहीं',
   // SplitPane — नए-टैब मेन्यू प्रोफ़ाइल बैज (छूटा हुआ)
   'surfaceTab.profileBadge': 'प्रोजेक्ट',
-  // सेटिंग्स — एजेंट एकीकरण की सहमति (issue #132)
-  'settings.integration.section': 'एजेंट एकीकरण',
-  'settings.integration.instructions': 'एजेंट निर्देश',
-  'settings.integration.hooks': 'स्थिति हुक',
   // साइडबार — किसी ब्लॉक किए गए एजेंट को उसके पैन से बाहर उत्तर देना (issue #128)
   'workspaceRow.answerSent': 'भेजा गया — प्रतीक्षा…',
   'workspaceRow.answerTitle': 'इस पैन पर स्विच किए बिना उत्तर दें',

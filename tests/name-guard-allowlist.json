@@ -188,19 +188,9 @@
       "reason": "the old product name (#282)"
     },
     {
-      "path": "src/main/grok-context.ts",
-      "contains": "A wmux install writes the same file names.",
-      "reason": "a separate wmux install writes the same file"
-    },
-    {
       "path": "src/main/index.ts",
       "contains": "which was `%APPDATA%\\wmux`",
       "reason": "the old userData root (#282)"
-    },
-    {
-      "path": "src/main/kiro-context.ts",
-      "contains": "a wmux install writes the same name.",
-      "reason": "a separate wmux install writes the same file"
     },
     {
       "path": "src/renderer/components/Settings/settings-search-index.ts",

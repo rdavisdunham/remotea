@@ -514,10 +514,6 @@ export const it: Translation = {
   'notificationSound.none': 'Nessuno',
   // SplitPane — badge profilo nel menu nuova scheda (buco isolato)
   'surfaceTab.profileBadge': 'progetto',
-  // Impostazioni — consenso all'integrazione degli agenti (issue #132)
-  'settings.integration.section': 'Integrazione degli agenti',
-  'settings.integration.instructions': 'Istruzioni per gli agenti',
-  'settings.integration.hooks': 'Hook di stato',
   // Barra laterale — rispondere a un agente bloccato da fuori del suo pannello (issue #128)
   'workspaceRow.answerSent': 'Inviato — in attesa…',
   'workspaceRow.answerTitle': 'Rispondi senza passare a questo pannello',

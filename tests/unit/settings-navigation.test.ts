@@ -13,7 +13,7 @@ describe('settings navigation compatibility and discovery', () => {
     expect(SETTINGS_GROUPS).toHaveLength(8);
     const sections = SETTINGS_GROUPS.flatMap(group => [...group.sections]);
     expect(new Set(sections).size).toBe(sections.length);
-    expect(sections).toEqual(expect.arrayContaining(['General', 'Hosts', 'Sidebar', 'Workspace', 'Terminal', 'Prompts', 'Notifications', 'Profiles', 'Shortcuts', 'Remote', 'Changelog', 'Help', 'Agents']));
+    expect(sections).toEqual(expect.arrayContaining(['General', 'Hosts', 'Sidebar', 'Workspace', 'Terminal', 'Prompts', 'Notifications', 'Profiles', 'Shortcuts', 'Remote', 'Changelog', 'Help', 'Tea']));
   });
   it('opens on the default section when asked for the removed Browser section', () => {
     const sections: string[] = SETTINGS_GROUPS.flatMap(group => [...group.sections]);
@@ -21,6 +21,14 @@ describe('settings navigation compatibility and discovery', () => {
     expect(resolveSettingsSection('Browser')).toBe('Terminal');
     expect(resolveSettingsSection('Hosts')).toBe('Hosts');
     expect(resolveSettingsSection(undefined)).toBe('Terminal');
+  });
+  it('opens on the default section when asked for the removed Agents section, and no search finds it', () => {
+    const sections: string[] = SETTINGS_GROUPS.flatMap(group => [...group.sections]);
+    expect(sections).not.toContain('Agents');
+    expect(resolveSettingsSection('Agents')).toBe('Terminal');
+    expect(Object.keys(SETTINGS_SEARCH_TERMS)).not.toContain('Agents');
+    expect(searchSettings('OpenCode status and task plugin')).toEqual([]);
+    expect(searchSettings('integration consent')).toEqual([]);
   });
   it('finds the Dani section (section ID Tea) by its name, its old name, and provider and credential settings', () => {
     for (const query of ['Dani', 'Tea', 'API key', 'Anthropic', 'OpenAI', 'base URL', 'background models']) {
@@ -51,13 +59,6 @@ describe('settings navigation compatibility and discovery', () => {
       expect(searchSettings(entry.label)).toContain('Shortcuts');
     }
   });
-  it('finds feature metadata by the actual English label rather than a translation-key fragment', () => {
-    expect(searchSettings('OpenCode status and task plugin')).toContain('Agents');
-    expect(searchSettings('Agent instructions')).toContain('Agents');
-    expect(searchSettings('Modified differs from this build')).toContain('Agents');
-    const plugin = SETTINGS_SEARCH_TERMS.Agents.find(term => term.key === 'settings.integration.orchestrator');
-    expect(plugin?.label).toBe('OpenCode status and task plugin');
-  });
   it('finds location controls inherited by both workspace defaults and profiles', () => {
     for (const label of ['Execution location', 'Inherit workspace launch', 'Host command empty for login shell']) {
       expect(searchSettings(label)).toEqual(expect.arrayContaining(['Workspace', 'Profiles']));
@@ -85,7 +86,6 @@ describe('settings navigation compatibility and discovery', () => {
   it('supports old names, translated control labels, AND queries and empty results', () => {
     expect(searchSettings('remote console')).toContain('Remote');
     expect(searchSettings('remotea')).toContain('General');
-    expect(searchSettings('eridani integration')).toContain('Agents');
     expect(searchSettings('police géante', (key, fallback) => key === 'settings.terminalPanel.fontSize' ? 'Police géante' : fallback)).toContain('Terminal');
     expect(searchSettings('no-such-preference')).toEqual([]);
   });

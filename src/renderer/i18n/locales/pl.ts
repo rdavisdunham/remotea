@@ -525,10 +525,6 @@ export const pl: Translation = {
   'notificationSound.none': 'Brak',
   // SplitPane — plakietka profilu w menu nowych kart (pominięty tekst)
   'surfaceTab.profileBadge': 'projekt',
-  // Ustawienia — zgoda na integrację agentów (issue #132)
-  'settings.integration.section': 'Integracja agentów',
-  'settings.integration.instructions': 'Instrukcje dla agentów',
-  'settings.integration.hooks': 'Hooki stanu',
   // Panel boczny — odpowiedź zablokowanemu agentowi spoza jego panelu (issue #128)
   'workspaceRow.answerSent': 'Wysłano — oczekiwanie…',
   'workspaceRow.answerTitle': 'Odpowiedz bez przełączania się na ten panel',

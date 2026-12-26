@@ -202,8 +202,6 @@ const LITERAL_CHANNELS = new Set([
   'notification:play-sound',
   'clipboard:write-text',
   'clipboard:read-text',
-  'integration:get',
-  'integration:set',
   'settings:get-all-sync',
   'settings:set',
   'system:get-preferred-languages-sync',

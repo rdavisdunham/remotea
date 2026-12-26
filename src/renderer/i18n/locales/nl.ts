@@ -514,10 +514,6 @@ export const nl: Translation = {
   'notificationSound.none': 'Geen',
   // SplitPane — profielbadge in het nieuw-tabblad-menu (losse toevoeging)
   'surfaceTab.profileBadge': 'project',
-  // Instellingen — toestemming voor agentintegratie (issue #132)
-  'settings.integration.section': 'Agentintegratie',
-  'settings.integration.instructions': 'Instructies voor agenten',
-  'settings.integration.hooks': 'Statushooks',
   // Zijbalk — een geblokkeerde agent beantwoorden zonder naar diens paneel te schakelen (issue #128)
   'workspaceRow.answerSent': 'Verzonden — wachten…',
   'workspaceRow.answerTitle': 'Antwoorden zonder naar dit paneel te schakelen',

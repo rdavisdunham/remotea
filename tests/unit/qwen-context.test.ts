@@ -1,96 +1,26 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import * as os from 'os';
-import * as fs from 'fs';
-import * as path from 'path';
+import { describe, it, expect } from 'vitest';
 import {
   applyQwenHooks,
-  ensureQwenContext,
-  ensureQwenHooks,
-  getQwenContextPath,
-  getQwenHome,
-  getQwenSettingsPath,
   QWEN_HOOK_EVENTS,
   qwenEventHookCommand,
   qwenHookTarget,
-  QWEN_HOOK_STUB,
-  removeQwenContext,
-  removeQwenHooks,
   removeQwenHooksFrom,
-  removeQwenMcp,
 } from '../../src/main/qwen-context';
 
 /**
- * Qwen Code does not read Claude Code's files, so remotea writes the Claude
- * integration again into ~/.qwen. What this suite pins is that those writes
- * stay guests in a file Qwen owns — every user key and hook kept, nothing at
- * all on a machine that never ran Qwen, and an exact inverse (#132).
+ * Qwen Code does not read Claude Code's files, so the Claude hook set is
+ * written again into Qwen's own settings.json. What this suite pins is that
+ * those entries stay guests in a file Qwen owns: every user key and hook kept,
+ * and an exact inverse.
  */
-describe('qwen context', () => {
-  let tmp: string;
-  let saved: Record<string, string | undefined>;
-  const KEYS = ['USERPROFILE', 'HOME', 'QWEN_HOME'];
+describe('qwen hooks', () => {
   const HOOK = 'C:/remotea/resources/cli/remotea-hook.js';
-
-  beforeEach(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'remotea-qwen-'));
-    saved = Object.fromEntries(KEYS.map(k => [k, process.env[k]]));
-    process.env.USERPROFILE = tmp;
-    process.env.HOME = tmp;
-    delete process.env.QWEN_HOME;
-    expect(os.homedir()).toBe(tmp);
-  });
-
-  afterEach(() => {
-    for (const [k, v] of Object.entries(saved)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
-    fs.rmSync(tmp, { recursive: true, force: true });
-  });
 
   const userSettings = () => ({
     $version: 3,
     model: { name: 'qwen27-32k' },
     hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] },
     mcpServers: { mine: { command: 'my-server' } },
-  });
-
-  describe('home resolution', () => {
-    it('defaults to ~/.qwen and honours only an absolute QWEN_HOME', () => {
-      expect(getQwenHome()).toBe(path.join(tmp, '.qwen'));
-      expect(getQwenHome({ QWEN_HOME: 'relative/dir' })).toBe(path.join(tmp, '.qwen'));
-      const abs = path.join(tmp, 'elsewhere');
-      expect(getQwenHome({ QWEN_HOME: abs })).toBe(abs);
-    });
-  });
-
-  describe('never on a machine that has not run Qwen', () => {
-    it('writes nothing when ~/.qwen does not exist', () => {
-      ensureQwenContext();
-      ensureQwenHooks();
-      expect(fs.existsSync(path.join(tmp, '.qwen'))).toBe(false);
-    });
-  });
-
-  describe('QWEN.md', () => {
-    beforeEach(() => fs.mkdirSync(path.join(tmp, '.qwen')));
-
-    it('appends the block after the user\'s text and takes it back out', () => {
-      fs.writeFileSync(getQwenContextPath(), '# My rules\n\nBe terse.\n');
-      ensureQwenContext();
-      const written = fs.readFileSync(getQwenContextPath(), 'utf-8');
-      expect(written.startsWith('# My rules\n\nBe terse.\n')).toBe(true);
-      expect(written).toContain('<!-- remotea:start');
-      removeQwenContext();
-      expect(fs.readFileSync(getQwenContextPath(), 'utf-8')).toBe('# My rules\n\nBe terse.\n');
-    });
-
-    it('deletes a QWEN.md that held nothing but the block', () => {
-      ensureQwenContext();
-      expect(fs.existsSync(getQwenContextPath())).toBe(true);
-      removeQwenContext();
-      expect(fs.existsSync(getQwenContextPath())).toBe(false);
-    });
   });
 
   describe('hooks (pure)', () => {
@@ -140,62 +70,6 @@ describe('qwen context', () => {
       const old = applyQwenHooks({}, 'D:/old/remotea-hook.js');
       const next = applyQwenHooks(old, HOOK);
       expect(JSON.stringify(next)).not.toContain('D:/old');
-    });
-  });
-
-  describe('settings.json on disk', () => {
-    beforeEach(() => fs.mkdirSync(path.join(tmp, '.qwen')));
-
-    it('adds hooks and no MCP entry, then removes them, restoring the user\'s file', () => {
-      fs.writeFileSync(getQwenSettingsPath(), JSON.stringify(userSettings(), null, 2));
-      ensureQwenHooks();
-      const written = JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'));
-      expect(written.hooks.SessionStart).toBeDefined();
-      expect(written.mcpServers).toEqual({ mine: { command: 'my-server' } });
-      removeQwenHooks();
-      expect(JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'))).toEqual(userSettings());
-    });
-
-    it('takes back the chrome-devtools entry an older version wrote', () => {
-      const settings = userSettings();
-      const old = { command: 'npx', args: ['-y', 'chrome-devtools-mcp@1.7.0', '--browserUrl=http://127.0.0.1:9222'] };
-      fs.writeFileSync(getQwenSettingsPath(), JSON.stringify({ ...settings, mcpServers: { ...settings.mcpServers, 'chrome-devtools': old } }, null, 2));
-      removeQwenMcp();
-      expect(JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'))).toEqual(userSettings());
-    });
-
-    it('runs hooks through a stub in Qwen\'s home that requires the real helper, and removes it', () => {
-      fs.writeFileSync(getQwenSettingsPath(), '{}');
-      ensureQwenHooks();
-      const stub = path.join(getQwenHome(), QWEN_HOOK_STUB);
-      const source = fs.readFileSync(stub, 'utf-8');
-      expect(source).toMatch(/^require\(".*remotea-hook\.js"\);$/m);
-      const written = JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'));
-      const stubRef = stub.split(path.sep).join('/');
-      expect(written.hooks.Stop[0].hooks[0].command).toBe(qwenEventHookCommand(stubRef, 'Stop'));
-      removeQwenHooks();
-      expect(fs.existsSync(stub)).toBe(false);
-    });
-
-    it('never deletes a user file that happens to carry the stub\'s name', () => {
-      const stub = path.join(getQwenHome(), QWEN_HOOK_STUB);
-      fs.writeFileSync(stub, 'console.log("mine")\n');
-      removeQwenHooks();
-      expect(fs.readFileSync(stub, 'utf-8')).toBe('console.log("mine")\n');
-    });
-
-    it('leaves a settings.json with comments alone rather than strip them', () => {
-      const jsonc = '{\n  // my model\n  "model": { "name": "x" }\n}\n';
-      fs.writeFileSync(getQwenSettingsPath(), jsonc);
-      ensureQwenHooks();
-      expect(fs.readFileSync(getQwenSettingsPath(), 'utf-8')).toBe(jsonc);
-    });
-
-    it('keeps a chrome-devtools entry the user pointed elsewhere', () => {
-      const own = { mcpServers: { 'chrome-devtools': { command: 'npx', args: ['chrome-devtools-mcp@latest'] } } };
-      fs.writeFileSync(getQwenSettingsPath(), JSON.stringify(own));
-      removeQwenMcp();
-      expect(JSON.parse(fs.readFileSync(getQwenSettingsPath(), 'utf-8'))).toEqual(own);
     });
   });
 });

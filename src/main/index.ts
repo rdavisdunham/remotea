@@ -61,7 +61,6 @@ import { initAutoUpdater, requestUpdateNow, getUpdateState } from './updater';
 import { sweepUpdateLeftovers, UPDATE_SWEEP_DELAY_MS } from './zip-updater';
 import { initUpdateChecker, getLatestUpdate } from './update-checker';
 import { getChangelog } from './changelog';
-import { initAgentIntegration } from './agent-integration';
 import {
   applyExternalActivity, markSubagentStop, markAllAgentsDone, reportSubagent, endDeclaredSubagents,
 } from './claude-observer';
@@ -1516,11 +1515,6 @@ app.whenReady().then(() => {
       sessionWindows.markStartup(id);
     }
   }
-
-  // Everything written into ~/.claude and ~/.config/opencode runs behind a
-  // stored decision. Nothing asks for one at launch: it is made in Settings →
-  // Agent integration, and until then nothing is written.
-  void initAgentIntegration();
 
   // `--smoke` (smoke.ts): drive the window just opened, write a result, exit.
   const smoke = parseSmokeArgs(process.argv, process.env);

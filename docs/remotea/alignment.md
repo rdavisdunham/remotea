@@ -26,13 +26,12 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 
 - Task-based help, onboarding and CLI instructions distinguish desktop, host, phone and Eridani contexts. Agent instructions discover endpoint capabilities; a status-only host bridge does not advertise desktop window/query controls.
 - Product destinations are centralized. Remotea's support links are primary and upstream MIT attribution remains.
-- Settings retain their old IDs and values, gain grouped search and section-specific ownership/apply-time explanations, and move agent integration into a dedicated page. The full field inventory includes file-only and main-owned settings.
+- Settings retain their old IDs and values, gain grouped search and section-specific ownership/apply-time explanations. The full field inventory includes file-only and main-owned settings.
 - Location selection is independent of shell text in the UI. Existing serialized forms are decoded, explicit local system-shell choices survive inherited remote defaults, and profile directories use the selected execution location's separator.
 - Terminals and files identify location. Remote file read/write and change statistics remain supported. Desktop-only full Git/diff review, manual worktrees and OS-open actions explain their unavailable remote route instead of interpreting host paths locally.
 - Profile/layout previews report missing hosts and incompatible paths without rewriting commands. A failed host-list read is not proof that a host was deleted.
 - Connections and activity provides independent process/run/verification health, hidden-session recovery, pending actions and Eridani links outside Settings. Pending “Forget” is not rollback; an uncertain change may already have reached the host.
 - Palette actions reuse the actual shortcut handlers independent of rebound keys. App and terminal theme entries apply real preferences. Keyboard selection cannot execute a row outside the visible result list.
-- Integration diagnostics distinguish saved consent, observed managed files and unprobed runtime readiness. Configuration changes retain their existing consent boundary and do not enable native Eridani control.
 
 ## Preservation and migration map
 
@@ -48,7 +47,7 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 | Remote files | Source-bound file routing, optimistic save protection and change statistics retained |
 | Prompt history, resume and detection | Retained; help describes what is saved, restarted or inferred |
 | Browser pane and automation | Removed (2026-12-26). The app embeds no web page: no browser pane, no side panel, no `--type browser`. Links from terminals, markdown and `remotea open` go to the system browser. The automation went first: the agent-browser engine, the CDP proxy, the `remotea browser` verbs, the `browser.*` pipe methods and the `chrome-devtools` MCP entry. Sessions, layouts, profiles and manifests that still name a browser tab load without it |
-| Legacy orchestration | Removed (2026-11-18). Its design is recorded in `docs/remotea/orchestrator-architecture.md`. The OpenCode status plugin keeps the `orchestrator` consent key |
+| Legacy orchestration | Removed (2026-11-18). Its design is recorded in `docs/remotea/orchestrator-architecture.md`. The session server installs the OpenCode status plugin on a host |
 | Phone console | Default-off listener, pairing, viewer/control permissions and separate input dispatch retained |
 
 There is no new credential sharing: desktop-to-host tokens, host-to-Eridani link keys, agent MCP credentials, desktop CLI access and phone pairing still have different purposes. Read-only role labels do not imply universal OS isolation: provider restrictions, run modes and verifier sandbox policy are separate facts.
@@ -57,7 +56,7 @@ There is no new credential sharing: desktop-to-host tokens, host-to-Eridani link
 
 The effective settings inspector does not invent per-field provenance that the existing load API does not retain. It shows the section's current renderer values and documents TOML precedence. Generic settings are not automatically broadcast to already-open desktop windows. Main-owned stores are described separately instead of exposed as renderer snapshots.
 
-Integration file inspection does not establish that an agent executable is installed, authenticated or currently running. Likewise a connected host does not establish Eridani readiness. Full remote Git/worktree parity, selective settings import/export, local background execution and Mac platform support remain separate features.
+A connected host does not establish Eridani readiness. Full remote Git/worktree parity, selective settings import/export, local background execution and Mac platform support remain separate features.
 
 ## Morning acceptance checklist
 

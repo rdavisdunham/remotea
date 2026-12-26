@@ -511,10 +511,6 @@ export const zh: Translation = {
   'notificationSound.none': '无',
   // SplitPane — 新建标签菜单中的项目徽章（遗漏项）
   'surfaceTab.profileBadge': '项目',
-  // 设置 — 代理集成授权 (issue #132)
-  'settings.integration.section': '代理集成',
-  'settings.integration.instructions': '代理指令',
-  'settings.integration.hooks': '状态钩子',
   // 侧边栏 — 在面板之外回复被阻塞的代理 (issue #128)
   'workspaceRow.answerSent': '已发送 — 等待中…',
   'workspaceRow.answerTitle': '无需切换到该面板即可回复',

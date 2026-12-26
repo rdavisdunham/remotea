@@ -651,10 +651,6 @@ export const fr: Translation = {
   'notificationSound.none': 'Aucun',
   // SplitPane — badge de profil dans le menu nouvel onglet (oubli isolé)
   'surfaceTab.profileBadge': 'projet',
-  // Paramètres — consentement à l'intégration des agents (issue #132)
-  'settings.integration.section': 'Intégration des agents',
-  'settings.integration.instructions': 'Instructions pour les agents',
-  'settings.integration.hooks': 'Hooks de statut',
   // Barre latérale — répondre à un agent bloqué depuis l'extérieur de son panneau (issue #128)
   'workspaceRow.answerSent': 'Envoyé — en attente…',
   'workspaceRow.answerTitle': 'Répondre sans basculer vers ce panneau',

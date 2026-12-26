@@ -17,7 +17,6 @@ const sections = {
   Remote: 'RemoteConsoleSettings',
   Changelog: 'ChangelogSettings',
   Help: 'HelpSettings',
-  Agents: 'AgentIntegrationSettings',
 };
 // Related components own controls that remain reachable from these sections.
 const relatedSources = {

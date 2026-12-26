@@ -8,20 +8,20 @@ The detailed field inventory was reconciled against `b31f92c4a78b064b64f467200da
 
 ## Navigation and finding a setting
 
-Search matches translated labels, compatibility aliases, field names and shortcut names. Existing section IDs and deep links remain valid; Settings still opens Terminal by default. The `Browser` section was removed on 2026-12-26 with the built-in browser (its seven `browserPrefs` fields and the three browser-pane shortcuts went with it); asking for that section ID opens Terminal.
+Search matches translated labels, compatibility aliases, field names and shortcut names. Existing section IDs and deep links remain valid; Settings still opens Terminal by default. The `Browser` section was removed on 2026-12-26 with the built-in browser (its seven `browserPrefs` fields and the three browser-pane shortcuts went with it); asking for that section ID opens Terminal. The `Agents` section (agent integration on this computer) was removed the same day, and its ID opens Terminal too; the stored `agentIntegration` record is left in settings.json and no longer read.
 
 | Group | Section IDs and contents |
 |---|---|
 | General & appearance | `General`: app appearance and OS actions; `Sidebar`: sidebar and status presentation |
 | Workspaces & launches | `Workspace`: defaults, lifecycle, files and layouts; `Profiles`: named launch profiles |
 | Terminal & input | `Terminal`: font, rendering and input; `Prompts`: prompt history and presentation |
-| Agents & Eridani | `Agents`: desktop integration consent/features, file effects and separate Eridani authority |
+| Agents & Eridani | `Tea`: the Dani assistant's provider, keys and models, stored on the selected host |
 | Connections | `Hosts`: execution host definitions; `Remote`: Phone access, pairing and permissions |
 | Notifications & attention | `Notifications`: attention, sound and badges |
 | Keyboard shortcuts | `Shortcuts`: action bindings and both number-row families |
 | Help & about | `Help`: searchable task help, product links and updates; `Changelog`: release history |
 
-Each section explains ownership and apply time. Renderer sections can show their effective in-memory values. The current load API does not record a per-field source chain: the inspector explicitly reports that it cannot distinguish default, saved setting, TOML override or snapshot provenance. Host credentials, phone pairing and integration files are not dumped into this inspector.
+Each section explains ownership and apply time. Renderer sections can show their effective in-memory values. The current load API does not record a per-field source chain: the inspector explicitly reports that it cannot distinguish default, saved setting, TOML override or snapshot provenance. Host credentials and phone pairing are not dumped into this inspector.
 
 New/changed controls:
 
@@ -30,7 +30,6 @@ New/changed controls:
 - Font size and scrollback enforce their displayed bounds; duplicate color scheme names cannot overwrite an existing scheme through Add.
 - Shortcut Reset All also resets the two number-row shortcut families; the recorder shares the same formatter as live hints.
 - Connections and activity is available from the sidebar and command palette. It shows independent host connection, terminal process, agent activity, verification, hidden sessions and pending changes, with links to configuration and Eridani.
-- Agent integration is its own page. Configuration consent and observed integration files are separate from runtime readiness; the page does not enable native desktop Eridani execution.
 
 
 ### New controls and operational entry points
@@ -77,7 +76,7 @@ Settings are loaded once into each renderer from main's `settings.json`, with le
 | keyboardPrefs | `remotea-keyboard-prefs` | S:42,1074,1081 |
 | promptPrefs | `remotea-prompt-prefs` | S:43,871,950 |
 
-Additional stores: `agentIntegration` in settings.json (`src/main/agent-integration.ts:94`); `remotea-keep-awake` in settings.json (`src/main/awake-manager.ts:29`); Windows Explorer registry entries rather than an application boolean; custom notification audio under `getAppDataDir()/notification-sounds/custom.<extension>`; TOML and locales in `~/.remotea/`; detection overrides under `getAppDataDir()/agent-detection`; project profiles in `<workspace cwd>/.remotea.json`. Remote hosts and phone access have separate stores documented below.
+Additional stores: `remotea-keep-awake` in settings.json (`src/main/awake-manager.ts:29`); Windows Explorer registry entries rather than an application boolean; custom notification audio under `getAppDataDir()/notification-sounds/custom.<extension>`; TOML and locales in `~/.remotea/`; detection overrides under `getAppDataDir()/agent-detection`; project profiles in `<workspace cwd>/.remotea.json`. Remote hosts and phone access have separate stores documented below.
 
 `~/.remotea/config.toml` wins for **present supported keys** at startup and `remotea reload-config`; subsequent UI changes win for the running session and also persist to settings.json. UI edits do not rewrite TOML. Deleting a TOML key does not generally undo the persisted value it previously applied. Runtime dev-port additions are reset from defaults on reload. Exact parser/application sources: `src/main/user-config.ts:58–60,162,631`; `src/renderer/App.tsx:93–114,140–180,871`. This precedence needs visible explanation before adding a generic import/export/sync feature.
 
@@ -105,33 +104,6 @@ All rows use appearancePrefs unless another scope is named.
 | Agent office | `hubEnabled=false` | Under “Easter eggs”; off by default since remotea's HUB_DEFAULT_REV 2, which switched every profile off once. On adds the titlebar office button and its live shortcut | UI/General:376–392 |
 
 Language choices: English/en, Français/fr, Español/es, Deutsch/de, Português/pt, Italiano/it, Nederlands/nl, Polski/pl, Türkçe/tr, Русский/ru, Українська/uk, 中文/zh, 繁體中文/zh-TW, 日本語/ja, 한국어/ko, हिन्दी/hi, Svenska/sv, Čeština/cs. User JSON locale registration adds more. English text anchors for General are `src/renderer/i18n/locales/en.ts:36–97,880–884,955–957`.
-
-## Agent integration (Agents)
-
-Main-owned `agentIntegration={decision,features,decidedAt?}`. New installs default `decision='unset'`; all four features default true **but are ineffective until granted**. `decision` choices in storage are unset/granted/declined; Settings master checkbox grants/declines. Nothing asks at launch: `unset` writes and removes nothing until the Settings checkbox is used. `decidedAt` is bookkeeping. Changing settings writes/removes agent configuration files on **this desktop user's home**, not a remote server or Eridani installation (`agent-integration.ts:88–170`). Agent processes may need new sessions to consume changed files; this panel does not restart them.
-
-| Label / compatibility name | Key / default after grant | Disclosure / behavior | Source |
-|---|---|---|---|
-| Configure coding-agent integrations on this computer | `decision`, effective off until granted | Loading/busy disables; details disclose Claude Code, OpenCode, Kiro, omp, pi, Grok, Qwen and Antigravity as supported per feature | UI/AgentIntegration:104 |
-| Agent instructions | `features.instructions=true` | Marked instruction sections in Claude/OpenCode/omp/pi/Qwen docs; Kiro steering and Grok rules | UI/AgentIntegration:35–38 |
-| Status hooks | `features.hooks=true` | Claude, omp, pi, Grok, Antigravity and Qwen; path hints include the omp extension | UI/AgentIntegration:41–44; `agent-integration.ts:126–129,187` |
-| OpenCode status and task plugin | `features.orchestrator=true` | OpenCode plugin only, `~/.config/opencode/plugin/`. The key keeps its old name so a stored `false` stays off | UI/AgentIntegration:47–55 |
-
-All three children remain visible but disabled/unchecked if master not granted; busy disables all. The corresponding component contains the full affected-file path hints. These are filesystem-changing operations presented as preferences and deserve clear ownership scope, not removal for a server-first workflow.
-
-### Integration diagnostics
-
-The diagnostics readout separates saved consent/configuration from observed managed files for each provider. File observations distinguish present, missing, modified and inspection errors; runtime readiness remains **unprobed**. File presence does not establish an installed/authenticated agent or active process, and a host connection does not establish Eridani execution readiness.
-
-| Control / readout | Effect and boundary |
-|---|---|
-| Saved choice: Granted / Declined / Not decided | Reports persisted consent independently of file observations; does not infer runtime availability |
-| Observed integration files on this desktop / provider details | Read-only inspection with per-provider counts and expandable feature/path/state/error-code rows. Present matches the managed content for this build; modified means different, not necessarily broken. Missing can be expected for disabled features or absent provider directories |
-| Refresh file status (read only) / Checking… | Re-reads consent and observes files without applying configuration, starting processes or contacting services; read failure preserves prior observations as potentially stale |
-| Retry applying saved choice | Enabled for saved granted/declined decisions. Reapplies that existing choice (including authorized removals) and refreshes observations; it does not grant consent. A failed consent save prevents home-file writes |
-| Runtime not probed / Checked at | No executable, authentication or process probe is implied. Timestamp describes the observation; desktop-process environment overrides choose the inspected paths |
-| Apply / removal errors and file-read alerts | Provider/operation/stable error code only; no credential values, file contents, environment dumps or raw OS error messages are returned through diagnostics. Failures are observations of the latest apply attempt, separate from saved consent |
-
 
 ## Sidebar
 
@@ -419,7 +391,7 @@ Sources: [form/defaults/actions](https://github.com/rdavisdunham/remotea/blob/b3
 | Hidden on this device / Show here | Unhides a session view for this device | **Show on this device**; not a new task/run |
 | End session on this host | Confirms requesting process termination for every attached device | Does not verify or accept the associated Eridani task |
 | Retry now (terminal overlay) | Wakes/retries host connections from outside Settings | Connection recovery, not rerunning the terminal command |
-| Agent status on {host}: Install | After host reports missing hooks, asks server to install status hooks there | **Install status hooks on {host}**; distinct from local agent integration consent |
+| Agent status on {host}: Install | After host reports missing hooks, asks server to install status hooks there | **Install status hooks on {host}** |
 | Agent status prompt: Not now | Suppresses this run's prompt | Transient choice; does not set permanent refusal |
 | Agent status prompt: Don't ask again | Persists `hooksPromptDeclined` on this host | Host-specific suppression; no dedicated reset switch in this tab |
 
@@ -597,7 +569,6 @@ Automated validation belongs to the alignment PRs: typechecks, behavior tests, s
 - [S: settings types/defaults/persistence](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts)
 - [English labels](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/i18n/locales/en.ts)
 - [General controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/GeneralSettings.tsx)
-- [Agent integration](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/AgentIntegrationSettings.tsx)
 - [Sidebar controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/SidebarSettings.tsx)
 - [Workspace/layout controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/WorkspaceSettings.tsx)
 - [Terminal controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/TerminalSettings.tsx)

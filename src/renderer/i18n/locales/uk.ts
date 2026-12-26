@@ -525,10 +525,6 @@ export const uk: Translation = {
   'notificationSound.none': 'Немає',
   // SplitPane — значок профілю в меню нових вкладок (пропущений текст)
   'surfaceTab.profileBadge': 'проєкт',
-  // Налаштування — згода на інтеграцію агентів (issue #132)
-  'settings.integration.section': 'Інтеграція агентів',
-  'settings.integration.instructions': 'Інструкції для агентів',
-  'settings.integration.hooks': 'Хуки стану',
   // Бічна панель — відповідь заблокованому агенту поза його панеллю (issue #128)
   'workspaceRow.answerSent': 'Надіслано — очікування…',
   'workspaceRow.answerTitle': 'Відповісти, не перемикаючись на цю панель',

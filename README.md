@@ -186,7 +186,7 @@ The packaged smoke workflow (`.github/workflows/smoke.yml`) runs on that tag too
 - types `echo smoke-ok`
 - reads `smoke-ok` back out of the terminal's screen buffer
 
-A `--smoke` run uses its own instance (`%APPDATA%\remotea-smoke…`) and skips agent integration and the updater. The results and app logs are uploaded as the `windows-smoke` artifact. To run it by hand on Windows, after `npm run build`:
+A `--smoke` run uses its own instance (`%APPDATA%\remotea-smoke…`) and skips the updater. The results and app logs are uploaded as the `windows-smoke` artifact. To run it by hand on Windows, after `npm run build`:
 
 ```powershell
 pwsh scripts/smoke-windows.ps1 -Exe release\win-unpacked\remotea.exe -Out smoke\result.json

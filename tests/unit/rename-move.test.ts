@@ -46,7 +46,6 @@ function setup() {
 function deps(over: Partial<DesktopMoveDeps> & Pick<DesktopMoveDeps, 'home' | 'appDataDir'>): DesktopMoveDeps {
   return {
     registry: null,
-    agentConfigs: () => [{ step: 'agent configs', status: 'done', detail: 'ok' }],
     oldPlugins: () => [],
     confirmRemovePlugins: () => false,
     now: () => new Date('2026-11-18T00:00:00Z'),
@@ -113,15 +112,12 @@ describe('runDesktopMove', () => {
     expect(fs.existsSync(path.join(appDataDir, MOVE_MARKER_FILE))).toBe(true);
   });
 
-  it('still writes the marker when one agent config fails, and reports it', async () => {
+  it('finishes with the registry and old-plugin steps only: no agent config step', async () => {
     const { home, appDataDir } = setup();
-    const r = await runDesktopMove(deps({
-      home, appDataDir,
-      agentConfigs: () => [{ step: 'agent configs (Qwen Code)', status: 'failed', detail: 'write failed: EACCES' }],
-    }));
+    const r = await runDesktopMove(deps({ home, appDataDir }));
     expect(r.ok).toBe(true);
-    expect(fs.existsSync(path.join(appDataDir, MOVE_MARKER_FILE))).toBe(true);
-    expect(formatMoveResult(r)).toContain('failed  agent configs (Qwen Code)');
+    expect(r.steps.map((s) => s.step).filter((step) => /agent/i.test(step))).toEqual([]);
+    expect(r.steps.slice(-3).map((s) => s.step)).toEqual(['right-click entry', 'old plugin files', 'marker']);
   });
 
   it('moves the right-click entry only where it runs remotea', async () => {

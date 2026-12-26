@@ -677,10 +677,6 @@ export const zhTW: Translation = {
   'notificationSound.none': '無',
   // SplitPane — 新增分頁選單的設定檔標記（先前漏掉的零星項）
   'surfaceTab.profileBadge': '專案',
-  // 設定 — agent 整合的同意設定 (issue #132)
-  'settings.integration.section': 'agent 整合',
-  'settings.integration.instructions': 'agent 指示檔',
-  'settings.integration.hooks': '狀態 hook',
   // 側邊欄 — 在窗格之外回覆被卡住的 agent (issue #128)
   'workspaceRow.answerSent': '已送出——等待中…',
   'workspaceRow.answerTitle': '不切換到這個窗格也能回答',

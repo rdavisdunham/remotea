@@ -1,6 +1,5 @@
 import { isTerminalInteraction } from '../shared/remote-query-swallow';
 import { isChatAttentionAction } from '../shared/remote-host-protocol';
-import { readIntegrationStatus } from './integration-status';
 import { ipcMain, BrowserWindow, clipboard, shell, dialog, app, nativeTheme, safeStorage } from 'electron';
 import { isSafeExternalUrl } from './security-policy';
 import { nextZoomFactor } from './zoom-factor';
@@ -56,7 +55,6 @@ import { sessionWindows, toRestorePayload, restoreAnswerFor } from './session-wi
 import { loadSettings, saveSetting } from './settings-store';
 import { notificationEffects } from './notification-effects';
 import { stampAgentSessionIds } from './agent-session-persistence';
-import { readConsent, updateConsent } from './agent-integration';
 import { handleAgentStateV2 } from './agent-state-rpc';
 import { remoteTaps } from './remote-console/taps';
 import { logDiagnostic } from './crash-diagnostics';
@@ -1041,17 +1039,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
   // Manifests flow the other way: main owns the config directory, the renderer
   // owns the loop that uses them.
   ipcMain.handle(IPC_CHANNELS.AGENT_DETECTION_MANIFESTS, () => activeManifests());
-
-  // Agent-integration consent (issue #132). Deliberately NOT routed through the
-  // generic settings:set above: changing this decision has to reconcile the files
-  // in the user's home right away — switching a feature off has to remove what it
-  // wrote, or the toggle would only stop future writes and leave the current ones
-  // in place, which is the original complaint one level down.
-  ipcMain.handle(IPC_CHANNELS.INTEGRATION_STATUS, () => readIntegrationStatus());
-  ipcMain.handle('integration:get', () => readConsent());
-  ipcMain.handle('integration:set', (_event, partial: Parameters<typeof updateConsent>[0]) =>
-    updateConsent(partial ?? {}),
-  );
 
   // OS display-language list for first-launch UI language detection (issue #114).
   // navigator.language follows Chromium's locale resolution, which on Windows can

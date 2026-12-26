@@ -638,10 +638,6 @@ export const cs: Translation = {
   'notificationSound.none': 'Žádný',
   // SplitPane — odznak profilu v nabídce nové karty (dodatečný text)
   'surfaceTab.profileBadge': 'projekt',
-  // Nastavení — souhlas s integrací agentů (issue #132)
-  'settings.integration.section': 'Integrace agentů',
-  'settings.integration.instructions': 'Instrukce pro agenty',
-  'settings.integration.hooks': 'Stavové hooky',
   // Postranní panel — odpověď zablokovanému agentovi mimo jeho panel (issue #128)
   'workspaceRow.answerSent': 'Odesláno — čeká se…',
   'workspaceRow.answerTitle': 'Odpovědět bez přepnutí na tento panel',

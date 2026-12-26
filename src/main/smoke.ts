@@ -12,8 +12,8 @@
 //
 // This file is the pure part (argument parsing, the step runner, the output
 // check), unit-tested with fakes in tests/unit/smoke.test.ts. The Electron glue
-// is runSmokeMode in index.ts; the env isolation (own instance, no agent
-// integration, no updater) is smoke-env.ts, imported first by index.ts.
+// is runSmokeMode in index.ts; the env isolation (own instance, no updater) is
+// smoke-env.ts, imported first by index.ts.
 
 import { planQuit } from './quit-sequence';
 

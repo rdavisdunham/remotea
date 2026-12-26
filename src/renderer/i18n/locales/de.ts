@@ -514,10 +514,6 @@ export const de: Translation = {
   'notificationSound.none': 'Kein',
   // SplitPane — Profil-Abzeichen im Neuer-Tab-Menü (isolierte Ergänzung)
   'surfaceTab.profileBadge': 'Projekt',
-  // Einstellungen — Zustimmung zur Agentenintegration (Issue #132)
-  'settings.integration.section': 'Agentenintegration',
-  'settings.integration.instructions': 'Anweisungen für Agenten',
-  'settings.integration.hooks': 'Status-Hooks',
   // Seitenleiste — einem blockierten Agenten antworten, ohne zu dessen Bereich zu wechseln (Issue #128)
   'workspaceRow.answerSent': 'Gesendet — wartet…',
   'workspaceRow.answerTitle': 'Antworten, ohne zu diesem Bereich zu wechseln',

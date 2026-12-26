@@ -10,7 +10,6 @@ const SECTION_SCOPE_KEYS: Record<SettingsSection, TranslationKey> = {
   Profiles: 'settings.alignment.scope.Profiles',
   Terminal: 'settings.alignment.scope.Terminal',
   Prompts: 'settings.alignment.scope.Prompts',
-  Agents: 'settings.alignment.scope.Agents',
   Hosts: 'settings.alignment.scope.Hosts',
   Remote: 'settings.alignment.scope.Remote',
   Notifications: 'settings.alignment.scope.Notifications',
