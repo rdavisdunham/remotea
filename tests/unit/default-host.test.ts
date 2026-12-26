@@ -92,6 +92,25 @@ describe('the default host follows the host list', () => {
     expect(defaultShell()).toBe('remote:desk');
   });
 
+  it('a host that is switched off is passed over for one that is on', async () => {
+    installHosts(() => Promise.resolve([{ ...host('old'), enabled: false }, host('k7')]));
+    await refreshRemoteHosts();
+    expect(defaultShell()).toBe('remote:k7');
+  });
+
+  it('a host that is switched off becomes the default when no host is on', async () => {
+    installHosts(() => Promise.resolve([{ ...host('old'), enabled: false }]));
+    await refreshRemoteHosts();
+    expect(defaultShell()).toBe('remote:old');
+  });
+
+  it('a default that names a host switched off is left where it is', async () => {
+    useStore.getState().setWorkspacePrefs({ defaultShell: 'remote:old' });
+    installHosts(() => Promise.resolve([{ ...host('old'), enabled: false }, host('k7')]));
+    await refreshRemoteHosts();
+    expect(defaultShell()).toBe('remote:old');
+  });
+
   it('removing the last host clears the default', async () => {
     useStore.getState().setWorkspacePrefs({ defaultShell: 'remote:k7' });
     installHosts(() => Promise.resolve([]));

@@ -45,10 +45,15 @@ export async function openWhenNothingRestored(t: Translator | undefined, fresh: 
 /**
  * The connect screen was up and a host has just become the default: open what
  * the user was asking for, a terminal on it (or the sessions it already has).
+ * The screen can be up over workspaces that hold no terminal, so the ones
+ * already there do not answer the request; one opened while the host was being
+ * asked does.
  */
 export async function openOnFirstHost(): Promise<void> {
+  const before = new Set(useStore.getState().workspaces.map((w) => w.id));
   if (await remoteSessionsWillPopulate()) return;
   const st = useStore.getState();
+  if (st.workspaces.some((w) => !before.has(w.id))) return;
   const id = st.createWorkspace(undefined, makeT(st.language));
   if (id) st.selectWorkspace(id);
 }

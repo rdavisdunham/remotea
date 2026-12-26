@@ -196,6 +196,32 @@ describe('adding a host while the connect screen is open', () => {
     expect(state().connectScreenOpen).toBe(false);
   });
 
+  it('opens no second workspace when one was opened while the host was still being asked for its sessions', async () => {
+    installBridge([]);
+    await refreshRemoteHosts();
+    state().createWorkspace();
+    expect(state().connectScreenOpen).toBe(true);
+
+    // The host answers only when the test lets it: the app is waiting on it.
+    let answer: (views: unknown[]) => void = () => {};
+    const asked = vi.fn(() => new Promise<unknown[]>((resolve) => { answer = resolve; }));
+    win.remotea = {
+      remoteHosts: { list: () => Promise.resolve([hostRow('k7')]), onStatus: () => () => {}, reconnect: () => {} },
+      remoteSessions: { views: asked },
+    };
+    await refreshRemoteHosts();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    expect(state().workspaces).toEqual([]);
+
+    const mine = state().createWorkspace({ title: 'Mine' });
+    expect(mine).toBeTruthy();
+    answer([emptyView('k7')]);
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(state().workspaces.map((w) => w.title)).toEqual(['Mine']);
+    expect(state().activeWorkspaceId).toBe(mine);
+  });
+
   it('adding a host with the screen closed opens nothing by itself', async () => {
     installBridge([hostRow('k7')]);
     await refreshRemoteHosts();

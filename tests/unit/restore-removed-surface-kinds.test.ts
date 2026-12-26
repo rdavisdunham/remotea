@@ -229,6 +229,71 @@ describe('replaceAllWorkspaces leaves out terminals saved on this computer', () 
     expect(fire.mock.calls[0][0].text).toContain('1');
   });
 
+  // The previous build wrote what each terminal was started with on its tab
+  // (`launchShell`, `resolvedShell`) and gave a tab a `shell` of its own only
+  // when it ran on a host. A tab on the old default shell therefore has no
+  // `shell`, in a workspace saved with shell ''.
+  const oldLocalTab = (id: string, extra: Partial<SurfaceRef> = {}): SurfaceRef => ({
+    id: id as SurfaceId, type: 'terminal', cwd: '/home/x',
+    launchShell: 'wsl.exe', resolvedShell: 'C:\\Windows\\System32\\wsl.exe', ...extra,
+  });
+
+  it('drops a tab the previous build started on this computer through the default shell, and counts it', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      {
+        title: 'wsl',
+        shell: '',
+        splitTree: leaf('pane-a', [
+          oldLocalTab('surf-wsl', { startupCommands: ['npm run dev'] }),
+          // Started with no spec of its own: only the resolved executable was saved.
+          { id: 'surf-default' as SurfaceId, type: 'terminal', launchShell: '', resolvedShell: 'C:\\Windows\\System32\\cmd.exe' },
+          hostTerm('surf-host'),
+        ], 0),
+      },
+    ]);
+    const tree = store.getState().workspaces[0].splitTree as SplitNode & { type: 'leaf' };
+    expect(tree.surfaces).toEqual([hostTerm('surf-host')]);
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire.mock.calls[0][0].text).toContain('2');
+  });
+
+  it('keeps a tab the previous build started on a host', () => {
+    const store = makeStore();
+    const started = hostTerm('surf-host', { cwd: '/home/x', launchShell: 'remote:h1', resolvedShell: 'remote:h1 claude' });
+    const inherited: SurfaceRef = { id: 'surf-inherit' as SurfaceId, type: 'terminal', launchShell: 'remote:h1', resolvedShell: 'remote:h1' };
+    store.getState().replaceAllWorkspaces([
+      { title: 'host', shell: '', splitTree: leaf('pane-a', [started, inherited]) },
+    ]);
+    const tree = store.getState().workspaces[0].splitTree as SplitNode & { type: 'leaf' };
+    expect(tree.surfaces).toEqual([started, inherited]);
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('keeps a host tab whose saved launch record names a local shell, without that record', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      { title: 'own shell', shell: '', splitTree: leaf('pane-a', [hostTerm('surf-own', { launchShell: 'wsl.exe', resolvedShell: 'C:\\Windows\\System32\\wsl.exe' })]) },
+      { title: 'workspace shell', shell: 'remote:k7', splitTree: leaf('pane-b', [oldLocalTab('surf-inherit')]) },
+    ]);
+    const [own, inherited] = store.getState().workspaces;
+    expect((own.splitTree as SplitNode & { type: 'leaf' }).surfaces).toEqual([hostTerm('surf-own')]);
+    expect((inherited.splitTree as SplitNode & { type: 'leaf' }).surfaces).toEqual([{ id: 'surf-inherit', type: 'terminal', cwd: '/home/x' }]);
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('keeps the workspace that was active when one saved before it is left out', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      { title: 'all local', shell: 'pwsh.exe', splitTree: leaf('pane-a', [term('surf-1')]) },
+      { title: 'wanted', splitTree: leaf('pane-b', [hostTerm('surf-2')]) },
+      { title: 'other', splitTree: leaf('pane-c', [hostTerm('surf-3')]) },
+    ], 1);
+    const state = store.getState();
+    expect(state.workspaces.map((w) => w.title)).toEqual(['wanted', 'other']);
+    expect(state.workspaces.find((w) => w.id === state.activeWorkspaceId)?.title).toBe('wanted');
+  });
+
   it('restores no workspace when every saved tab ran on this computer', () => {
     const store = makeStore();
     store.getState().replaceAllWorkspaces([

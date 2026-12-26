@@ -1,6 +1,7 @@
 import { v4 as uuid } from 'uuid';
 import { SplitNode, PaneId, SurfaceId, SurfaceType, SurfaceRef, WorkspaceId, WorkspaceLayout, SURFACE_TYPES } from '../../shared/types';
 import { isFormerlyLocalLaunch, isWindowsPath } from '../../shared/execution-location';
+import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
 
 // ─── Leaf factory ────────────────────────────────────────────────────────────
 
@@ -484,40 +485,51 @@ const KNOWN_SURFACE_TYPES: ReadonlySet<string> = new Set(SURFACE_TYPES);
  * open: a tab whose kind is not one the app has (`SURFACE_TYPES`), and a
  * terminal saved while it ran on this computer (`isFormerlyLocalLaunch`).
  * `workspaceShell` is the shell the tab's workspace was saved with, which a
- * terminal with no shell of its own inherited.
+ * terminal with no shell of its own inherited. A terminal neither of them
+ * places is judged by what it was last started with: the build that still ran
+ * terminals here wrote that on every tab it started, and gave a tab a shell
+ * of its own only when it ran on a host.
  *
- * A terminal that is kept and names a Windows folder loses the folder: it runs
- * on a host, which cannot open it.
+ * A terminal that is kept loses what cannot follow it to a host: a Windows
+ * folder, and a record of having been started with a local shell (a split of
+ * the tab would otherwise ask for that shell).
  */
 export function dropUnrestorableSurfaces(tree: SplitNode, workspaceShell?: string): DroppedSurfaces {
   const pass = dropSurfaces(tree, (s) =>
     !KNOWN_SURFACE_TYPES.has(s.type)
-    || (s.type === 'terminal' && isFormerlyLocalLaunch(s.shell || workspaceShell, s.cwd)));
-  return pass.tree ? { tree: clearWindowsTerminalCwds(pass.tree), dropped: pass.dropped } : pass;
+    || (s.type === 'terminal'
+      && isFormerlyLocalLaunch(s.shell || workspaceShell || s.launchShell || s.resolvedShell, s.cwd)));
+  return pass.tree ? { tree: clearLocalTerminalState(pass.tree), dropped: pass.dropped } : pass;
 }
 
 /** A tree nothing was changed in is returned as the same object. */
-function clearWindowsTerminalCwds(tree: SplitNode): SplitNode {
+function clearLocalTerminalState(tree: SplitNode): SplitNode {
   if (tree.type === 'leaf') {
-    if (!tree.surfaces.some(hasWindowsTerminalCwd)) return tree;
-    return {
-      ...tree,
-      surfaces: tree.surfaces.map((s) => {
-        if (!hasWindowsTerminalCwd(s)) return s;
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to OMIT it
-        const { cwd, ...rest } = s;
-        return rest as SurfaceRef;
-      }),
-    };
+    const surfaces = tree.surfaces.map(withoutLocalTerminalState);
+    return surfaces.some((s, i) => s !== tree.surfaces[i]) ? { ...tree, surfaces } : tree;
   }
-  const first = clearWindowsTerminalCwds(tree.children[0]);
-  const second = clearWindowsTerminalCwds(tree.children[1]);
+  const first = clearLocalTerminalState(tree.children[0]);
+  const second = clearLocalTerminalState(tree.children[1]);
   if (first === tree.children[0] && second === tree.children[1]) return tree;
   return { ...tree, children: [first, second] };
 }
 
-function hasWindowsTerminalCwd(s: SurfaceRef): boolean {
-  return s.type === 'terminal' && !!s.cwd && isWindowsPath(s.cwd);
+const isLocalShell = (shell: string | undefined): boolean => !!shell && !isRemoteShellSpec(shell);
+
+/** A surface with nothing to clear is returned as the same object. */
+function withoutLocalTerminalState(s: SurfaceRef): SurfaceRef {
+  if (s.type !== 'terminal') return s;
+  const stale = {
+    cwd: !!s.cwd && isWindowsPath(s.cwd),
+    launchShell: isLocalShell(s.launchShell),
+    resolvedShell: isLocalShell(s.resolvedShell),
+  };
+  if (!stale.cwd && !stale.launchShell && !stale.resolvedShell) return s;
+  const kept = { ...s };
+  if (stale.cwd) delete kept.cwd;
+  if (stale.launchShell) delete kept.launchShell;
+  if (stale.resolvedShell) delete kept.resolvedShell;
+  return kept;
 }
 
 /**

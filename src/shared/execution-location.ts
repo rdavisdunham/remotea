@@ -28,8 +28,9 @@ export function isWindowsPath(p: string): boolean {
  * terminals on remote hosts only, so such a launch cannot be restored, and it
  * is not moved to a host: its startup commands were written for Windows.
  * `spec` is the shell the launch resolved to when it was saved (its own, else
- * its workspace's), never the current default. With no spec saved anywhere,
- * only a Windows folder marks it as local.
+ * its workspace's, else the one it was last started with), never the current
+ * default. With no spec saved anywhere, only a Windows folder marks it as
+ * local.
  */
 export function isFormerlyLocalLaunch(spec: string | undefined, cwd: string | undefined): boolean {
   if (spec) return !parseRemoteShellSpec(spec);

@@ -67,7 +67,8 @@ export function startRemoteHostStatus(): void {
  * that exists. Hosts are saved in main and the default is a renderer
  * preference, so it is settled here, each time the host list is read: the
  * first host saved becomes the default, removing the default promotes another
- * host, and with no host left the default is empty. This also covers a host
+ * host, and with no host left the default is empty. `hostIds` lists the hosts
+ * in the order they are promoted. This also covers a host
  * main added on its own (one seeded for a test run, an approved Eridani
  * device) and a default stored before terminals were remote-only.
  *
@@ -111,7 +112,9 @@ export async function refreshRemoteHosts(): Promise<void> {
       status[h.id] = h.status;
     }
     useRemoteHosts.setState({ loaded: true, loadError: false, hosts, status, eridani, wanted });
-    keepDefaultHost(list.map((h) => h.id));
+    // A host that is switched off has no connection to open a terminal on, so
+    // it becomes the default only when no host is on.
+    keepDefaultHost([...list.filter((h) => h.enabled), ...list.filter((h) => !h.enabled)].map((h) => h.id));
   } catch {
     useRemoteHosts.setState({ loaded: true, loadError: true });
   }
