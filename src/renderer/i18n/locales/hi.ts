@@ -56,7 +56,6 @@ export const hi: Translation = {
   'titlebar.settings': 'सेटिंग्स (Ctrl+,)',
   // टाइटल बार — अपडेट बैज (issue #88; ऐप में इंस्टॉल, issue #125)
   'titlebar.updateAvailable': 'अपडेट उपलब्ध है',
-  'titlebar.updateDownload': 'GitHub से डाउनलोड करने के लिए क्लिक करें',
   'titlebar.updateInstall': 'डाउनलोड और इंस्टॉल करने के लिए क्लिक करें',
   'titlebar.updateChecking': 'जाँच हो रही है…',
   'titlebar.updateDownloading': 'अपडेट डाउनलोड हो रहा है',
@@ -88,7 +87,6 @@ export const hi: Translation = {
   'ctx.closeOthers': 'अन्य वर्कस्पेस बंद करें',
   'ctx.markRead': 'पढ़ा हुआ चिह्नित करें',
   'ctx.markUnread': 'अपठित चिह्नित करें',
-  'ctx.status': 'स्थिति संकेतक',
   'ctx.statusAuto': 'स्वचालित (पता लगाया गया)',
   'ctx.statusRunning': 'चालू के रूप में पिन करें',
   'ctx.statusIdle': 'निष्क्रिय के रूप में पिन करें',
@@ -111,7 +109,6 @@ export const hi: Translation = {
   'markdown.error.read': 'फ़ाइल पढ़ी नहीं जा सकी',
   'markdown.error.action': 'क्रिया विफल रही',
   'markdown.edit': 'संपादित करें',
-  'markdown.editHint': 'स्रोत को यहीं संपादित करें (सहेजने के लिए Ctrl+S)',
   'markdown.save': 'सहेजें',
   'markdown.saveHint': 'बफ़र को फ़ाइल में लिखें (Ctrl+S)',
   'markdown.revert': 'बदलाव छोड़ें',
@@ -163,9 +160,6 @@ export const hi: Translation = {
   'tutorial.step.welcome.title': 'remotea में आपका स्वागत है',
   'tutorial.step.workspaces.title': 'वर्कस्पेस',
   'tutorial.step.splitPanes.title': 'पैन विभाजित करें',
-  'tutorial.step.surfaceTabs.body':
-    'हर पैन में कई टैब हो सकते हैं — टर्मिनल, ब्राउज़र पैनल या markdown दृश्य। पुनः व्यवस्थित करने के लिए टैब को पैनों के बीच खींचें। Ctrl+T से नए टैब बनाएँ।',
-  'tutorial.step.notifications.title': 'सूचनाएँ',
   'tutorial.step.allSet.title': 'सब तैयार है',
   // साइडबार — वर्कस्पेस पंक्ति: प्रति-टूल गतिविधि लेबल
   'workspaceRow.tool.bash': 'कमांड चल रहा है...',
@@ -326,7 +320,6 @@ export const hi: Translation = {
   'settings.quickLaunch.iconPlaceholder': 'आइकन',
   'settings.quickLaunch.iconTitle': 'वैकल्पिक इमोजी/ग्लिफ़',
   'settings.quickLaunch.remove': 'हटाएँ',
-  'settings.quickLaunch.shellPlaceholder': 'शेल (वैकल्पिक, जैसे pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'कार्यशील डायरेक्टरी (वैकल्पिक)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'स्टार्टअप कमांड (प्रति पंक्ति एक)',
   'settings.quickLaunch.addProfile': '+ प्रोफ़ाइल जोड़ें',
@@ -390,8 +383,6 @@ export const hi: Translation = {
   'settings.workspacePanel.autoReorder': 'सूचना पर स्वतः पुनः क्रमित करें',
   'settings.workspacePanel.restoreClaudeSessions': 'पुनर्स्थापना पर Claude Code सत्र फिर से शुरू करें',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'जब remotea कोई सत्र पुनर्स्थापित करता है, तो Claude Code चला रहे हर टर्मिनल को उसी डायरेक्टरी में `claude --resume` के साथ फिर से चलाता है। डिफ़ॉल्ट रूप से बंद: ऐसा हर पेन एक साथ एजेंट शुरू कर देता है। जिन पेन की बातचीत Claude के पास नहीं है उन्हें छोड़ दिया जाता है, और जिस Claude को आपने ठीक से बंद किया था वह फिर से शुरू नहीं होता।',
-  'settings.workspacePanel.defaultShell': 'डिफ़ॉल्ट शेल',
-  'settings.workspacePanel.shell.systemDefault': 'सिस्टम डिफ़ॉल्ट',
   'settings.workspacePanel.closeToTray': 'ट्रे में बंद करें',
   'settings.workspacePanel.closeToTrayHint':
     'विंडो का × बटन या Alt+F4 remotea से बाहर निकलने के बजाय आख़िरी remotea विंडो को सिस्टम ट्रे में छिपा देता है, ताकि टर्मिनल सत्र और एजेंट चलते रहें। उसे वापस लाने के लिए ट्रे आइकन पर क्लिक करें; उसके मेनू में "remotea से बाहर निकलें" सचमुच बंद करता है। ऊपर की पुष्टि से पहले लागू होता है।',

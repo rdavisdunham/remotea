@@ -5,7 +5,7 @@ import { isSafeExternalUrl } from './security-policy';
 import { nextZoomFactor } from './zoom-factor';
 import * as path from 'path';
 import { promises as fsp } from 'fs';
-import { IPC_CHANNELS, SurfaceId, WindowId, WorkspaceId, AgentId, type InsertionResult, type ExplorerListError } from '../shared/types';
+import { IPC_CHANNELS, SurfaceId, WindowId, type InsertionResult, type ExplorerListError } from '../shared/types';
 import { observePtyData, clearActivity } from './claude-observer';
 import { createPtyDataBatcher } from './pty-data-batcher';
 import { clearAgentState, noteHumanInput, listAgentStates, observeAgentState } from './agent-state';
@@ -36,7 +36,7 @@ import { NotificationManager } from './notification-manager';
 import { listSystemFonts } from './font-detector';
 import { getDefaultTheme, getThemeByName, loadBundledThemes } from './theme-loader';
 import { parseWindowsTerminalConfig, parseGhosttyConfig } from './config-loader';
-import { loadUserConfig, getConfigPath, resetConfigWarnings } from './user-config';
+import { loadUserConfig } from './user-config';
 import { loadUserLocales } from './user-locales';
 import { WindowManager, supportsBackdropMaterial, supportsTransparency, toWindowMaterial } from './window-manager';
 import { refreshShellIconCache, takeIconChangeNotice } from './icon-cache';
@@ -376,7 +376,7 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
       });
       // The webContents this surface's PTY_DATA goes to — where the console
       // must ask for a snapshot, or the snapshot and the stream disagree about
-      // which bytes came first (#254). Last-wins across forwarders.
+      // which bytes came first (#254). Last-wins.
       if (window) bindRemoteSurface(id, window.webContents);
       const unsubData = ptyManager.onData(id, (data) => batcher.push(data));
       // remotea: after a reconnect that missed too much, the server sends a
@@ -628,25 +628,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     return loadUserConfig();
   });
 
-  ipcMain.handle(IPC_CHANNELS.CONFIG_RELOAD_USER_CONFIG, async () => {
-    // See the config.reload pipe handler in index.ts: a reload re-reports the
-    // file's remaining problems instead of staying quiet about pre-edit ones.
-    resetConfigWarnings();
-    // A reload covers everything under ~/.remotea, so edited community
-    // translations (issue #147) apply without a restart too.
-    const cfg = { ...loadUserConfig(), locales: loadUserLocales() };
-    // Broadcast to every open window so all surfaces live-apply the new prefs.
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send(IPC_CHANNELS.CONFIG_USER_CONFIG_UPDATED, cfg);
-      }
-    }
-    return cfg;
-  });
-
-  // Exposed so diagnostics (and the CLI) can report which path was read.
-  ipcMain.handle('config:getUserConfigPath', async () => getConfigPath());
-
   ipcMain.handle(IPC_CHANNELS.NOTIFICATION_SOUND_PICK, async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
     const result = await dialog.showOpenDialog(win as BrowserWindow, {
@@ -705,7 +686,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
           if (!window.isVisible()) window.show();
           window.moveTop();
           window.focus();
-          window.webContents.send('notification:focus-surface', data.surfaceId);
         }
       });
     }
@@ -800,13 +780,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     if (!win || win.isDestroyed()) return;
     if (on) notificationManager.flashTaskbar(win);
     else notificationManager.stopFlash(win);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.AGENT_LIST, async (_event, workspaceId?: string) => {
-    return agentManager.list(workspaceId as WorkspaceId | undefined);
-  });
-  ipcMain.handle(IPC_CHANNELS.AGENT_STATUS, async (_event, agentId: string) => {
-    return agentManager.getStatus(agentId as AgentId);
   });
 
   // Clipboard text write: used by the OSC 52 handler in the renderer.
@@ -1575,31 +1548,4 @@ function onPtyExitOnce(surfaceId: SurfaceId, callback: Parameters<TerminalRouter
   if (exited) dispose();
 }
 
-export function setupAgentPtyForwarding(surfaceId: string, window: BrowserWindow): void {
-  ownSurface(surfaceId as SurfaceId, window.webContents);
-  // Same batching as the PTY_CREATE forwarder — agent panes are the panes most
-  // likely to stream hard, so they need it most.
-  const batcher = createPtyDataBatcher((data) => {
-    if (window && !window.isDestroyed()) {
-      window.webContents.send(IPC_CHANNELS.PTY_DATA, surfaceId, data);
-    }
-    // Remote Console (#254) — MANDATORY here too: agent panes are the ones a
-    // phone most wants to watch, and they never pass through PTY_CREATE.
-    remoteTaps.deliver(surfaceId, data);
-  });
-  bindRemoteSurface(surfaceId, window.webContents);
-  const unsubData = ptyManager.onData(surfaceId as SurfaceId, (data) => batcher.push(data));
-  onPtyExitOnce(surfaceId as SurfaceId, (code) => {
-    batcher.flush();
-    batcher.dispose();
-    remoteTaps.exit(surfaceId, code);
-    unbindRemoteSurface(surfaceId);
-    if (window && !window.isDestroyed()) {
-      window.webContents.send(IPC_CHANNELS.PTY_EXIT, surfaceId, code);
-    }
-    // Clean up listeners when PTY exits
-    unsubData();
-  });
-}
-
-export { ptyManager, localPty, remoteHosts, agentManager };
+export { ptyManager, remoteHosts, agentManager };

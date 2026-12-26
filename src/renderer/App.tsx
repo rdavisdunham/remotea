@@ -92,11 +92,6 @@ function getAllSurfaces(tree: SplitNode): string[] {
   return [...getAllSurfaces(tree.children[0]), ...getAllSurfaces(tree.children[1])];
 }
 
-function findLeafFromTree(node: SplitNode, paneId: PaneId): (SplitNode & { type: 'leaf' }) | null {
-  if (node.type === 'leaf') return node.paneId === paneId ? node : null;
-  return findLeafFromTree(node.children[0], paneId) || findLeafFromTree(node.children[1], paneId);
-}
-
 /** Apply `~/.remotea/config.toml`'s `[terminal]` section onto the terminal prefs slice. */
 function applyUserConfigTerminal(state: ReturnType<typeof useStore.getState>, terminal: any): void {
   if (!terminal) return;
@@ -818,46 +813,9 @@ export default function App() {
     });
   }, []);
 
-  // Expose helpers for main process queries + pipe bridge
+  // Expose the pipe bridge: store operations for V2 pipe handlers
   useEffect(() => {
-    (window as any).__remotea_getActiveWorkspaceId = () => useStore.getState().activeWorkspaceId;
-    // Pane loads for one workspace — the ACTIVE one only when none is named.
-    //
-    // It used to read the active workspace unconditionally, which is half of
-    // #242: `agent spawn_batch --workspace <other>` honoured the flag for the
-    // record it wrote and ignored it for the panes it picked, so every agent
-    // landed in the active workspace's panes while being filed under the other.
-    // A named workspace this window does not have answers `[]`, so main can ask
-    // the next one — a workspace is not a window (#143).
-    (window as any).__remotea_getPaneLoads = (workspaceId?: string) => {
-      const state = useStore.getState();
-      const wsId = workspaceId || state.activeWorkspaceId;
-      const ws = state.workspaces.find((w) => w.id === wsId);
-      if (!ws) return [];
-      return getAllPaneIds(ws.splitTree).map((pid) => {
-        const leaf = findLeafFromTree(ws.splitTree, pid);
-        return { paneId: pid, tabCount: leaf ? leaf.surfaces.length : 0 };
-      });
-    };
-    // Which workspace owns this pane (#242). The split tree lives here and main
-    // has no copy, so this is the only thing that can answer it. Returns null
-    // rather than the active workspace when the pane is unknown: "I don't have
-    // it" and "it's this one" must stay distinguishable, or main cannot tell a
-    // pane in another window from a stale id.
-    (window as any).__remotea_getWorkspaceIdForPane = (paneId: string) => {
-      if (!paneId) return null;
-      for (const ws of useStore.getState().workspaces) {
-        if (getAllPaneIds(ws.splitTree).includes(paneId as any)) return ws.id;
-      }
-      return null;
-    };
-    // Initialize pipe bridge — exposes store operations for V2 pipe handlers
     initPipeBridge();
-    return () => {
-      delete (window as any).__remotea_getActiveWorkspaceId;
-      delete (window as any).__remotea_getPaneLoads;
-      delete (window as any).__remotea_getWorkspaceIdForPane;
-    };
   }, []);
 
   // Load ~/.remotea/config.toml on startup and listen for `remotea reload-config`.

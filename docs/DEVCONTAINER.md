@@ -3,8 +3,8 @@
 remotea runs on Windows, but a Claude Code session often does not: it runs in a
 Linux devcontainer on top of WSL2 + Docker. Nothing in that container can open
 `\\.\pipe\remotea`, so the `remotea` CLI, the Claude Code hooks and the shell
-integration all fail silently — panes show no cwd or git branch, the sidebar
-never leaves "Running", and `remotea agent spawn` cannot reach the app at all.
+integration all fail silently — panes show no cwd or git branch, and the
+sidebar never leaves "Running".
 
 This guide sets up a path from the container to that pipe. It needs no Bosch
 feature, no vendor tooling and no code you have to write: one binary, one

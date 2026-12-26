@@ -1,8 +1,8 @@
 /**
  * Hooks the PTY forwarders call for the Remote Console (#254).
  *
- * They sit on the hottest path in main — once per PTY batch, in BOTH batchers
- * (ipc-handlers.ts's PTY_CREATE forwarder and setupAgentPtyForwarding) — so
+ * They sit on the hottest path in main — once per PTY batch, in the batcher
+ * of ipc-handlers.ts's PTY_CREATE forwarder — so
  * the defaults are no-ops and the console being off costs one indirect call
  * per batch and nothing else. No store write, no allocation (#141).
  *

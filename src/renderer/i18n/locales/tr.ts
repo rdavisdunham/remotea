@@ -56,7 +56,6 @@ export const tr: Translation = {
   'titlebar.settings': 'Ayarlar (Ctrl+,)',
   // Pencere başlığı — güncelleme rozeti (issue #88; uygulama içi kurulum, issue #125)
   'titlebar.updateAvailable': 'Güncelleme mevcut',
-  'titlebar.updateDownload': 'GitHub\'dan indirmek için tıklayın',
   'titlebar.updateInstall': 'İndirmek ve kurmak için tıklayın',
   'titlebar.updateChecking': 'Denetleniyor…',
   'titlebar.updateDownloading': 'Güncelleme indiriliyor',
@@ -88,7 +87,6 @@ export const tr: Translation = {
   'ctx.closeOthers': 'Diğer Çalışma Alanlarını Kapat',
   'ctx.markRead': 'Okundu Olarak İşaretle',
   'ctx.markUnread': 'Okunmadı Olarak İşaretle',
-  'ctx.status': 'Durum Göstergesi',
   'ctx.statusAuto': 'Otomatik (algılandı)',
   'ctx.statusRunning': 'Çalışıyor Olarak Sabitle',
   'ctx.statusIdle': 'Boşta Olarak Sabitle',
@@ -111,7 +109,6 @@ export const tr: Translation = {
   'markdown.error.read': 'Dosya okunamadı',
   'markdown.error.action': 'Eylem başarısız oldu',
   'markdown.edit': 'Düzenle',
-  'markdown.editHint': 'Kaynağı yerinde düzenle (Ctrl+S ile kaydet)',
   'markdown.save': 'Kaydet',
   'markdown.saveHint': 'Arabelleği dosyaya geri yaz (Ctrl+S)',
   'markdown.revert': 'Değişiklikleri at',
@@ -163,9 +160,6 @@ export const tr: Translation = {
   'tutorial.step.welcome.title': 'remotea\'a hoş geldiniz',
   'tutorial.step.workspaces.title': 'Çalışma Alanları',
   'tutorial.step.splitPanes.title': 'Panelleri Bölme',
-  'tutorial.step.surfaceTabs.body':
-    'Her panelin birden çok sekmesi olabilir — terminaller, tarayıcı panelleri veya markdown görünümleri. Yeniden düzenlemek için sekmeleri paneller arasında sürükleyin. Yeni sekmeleri Ctrl+T ile oluşturun.',
-  'tutorial.step.notifications.title': 'Bildirimler',
   'tutorial.step.allSet.title': 'Hazırsınız',
   // Kenar çubuğu — çalışma alanı satırı: araç başına etkinlik etiketleri
   'workspaceRow.tool.bash': 'Komut çalıştırılıyor...',
@@ -326,7 +320,6 @@ export const tr: Translation = {
   'settings.quickLaunch.iconPlaceholder': 'simge',
   'settings.quickLaunch.iconTitle': 'İsteğe bağlı emoji/glyph',
   'settings.quickLaunch.remove': 'Kaldır',
-  'settings.quickLaunch.shellPlaceholder': 'Kabuk (isteğe bağlı, örn. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Çalışma dizini (isteğe bağlı)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Başlangıç komutları (her satıra bir tane)',
   'settings.quickLaunch.addProfile': '+ Profil ekle',
@@ -390,8 +383,6 @@ export const tr: Translation = {
   'settings.workspacePanel.autoReorder': 'Bildirimde otomatik yeniden sırala',
   'settings.workspacePanel.restoreClaudeSessions': 'Geri yüklerken Claude Code oturumlarını sürdür',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea bir oturumu geri yüklediğinde, Claude Code çalıştıran her terminali bulunduğu dizinde `claude --resume` ile yeniden başlatır. Varsayılan olarak kapalıdır: bu bölmelerin hepsi aynı anda bir ajan başlatır. Claude’un konuşması artık elinde olmayan bölmeler atlanır ve düzgün kapattığınız bir Claude sürdürülmez.',
-  'settings.workspacePanel.defaultShell': 'Varsayılan kabuk',
-  'settings.workspacePanel.shell.systemDefault': 'Sistem varsayılanı',
   'settings.workspacePanel.closeToTray': 'Sistem tepsisine kapat',
   'settings.workspacePanel.closeToTrayHint':
     'Pencerenin × düğmesi veya Alt+F4, remotea’tan çıkmak yerine son remotea penceresini sistem tepsisine gizler; terminal oturumları ve agent’lar çalışmaya devam eder. Geri getirmek için tepsi simgesine tıklayın; menüsündeki "remotea’tan çık" gerçekten çıkar. Yukarıdaki onaya göre önceliklidir.',

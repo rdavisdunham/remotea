@@ -81,10 +81,6 @@
       "reason": "old-name hook and block fixtures, and a wmux install's"
     },
     {
-      "path": "tests/unit/agent-context-block.test.ts",
-      "reason": "old-block fixtures"
-    },
-    {
       "path": "tests/unit/artifact-ownership.test.ts",
       "reason": "a separate wmux install's artifacts"
     },

@@ -60,7 +60,6 @@ export const ko: Translation = {
   'titlebar.settings': '설정 (Ctrl+,)',
   // 제목 표시줄 — 업데이트 배지 (issue #88, 앱 내 설치 issue #125)
   'titlebar.updateAvailable': '업데이트 사용 가능',
-  'titlebar.updateDownload': '클릭하면 GitHub에서 다운로드합니다',
   'titlebar.updateInstall': '클릭하면 다운로드 후 설치합니다',
   'titlebar.updateChecking': '확인 중…',
   'titlebar.updateDownloading': '업데이트 다운로드 중',
@@ -92,7 +91,6 @@ export const ko: Translation = {
   'ctx.closeOthers': '다른 작업 공간 닫기',
   'ctx.markRead': '읽음으로 표시',
   'ctx.markUnread': '읽지 않음으로 표시',
-  'ctx.status': '상태 표시기',
   'ctx.statusAuto': '자동 (감지됨)',
   'ctx.statusRunning': '실행 중으로 고정',
   'ctx.statusIdle': '대기 중으로 고정',
@@ -116,7 +114,6 @@ export const ko: Translation = {
   'markdown.error.read': '파일을 읽지 못했습니다',
   'markdown.error.action': '작업에 실패했습니다',
   'markdown.edit': '편집',
-  'markdown.editHint': '소스를 바로 편집합니다 (Ctrl+S로 저장)',
   'markdown.save': '저장',
   'markdown.saveHint': '버퍼를 파일에 기록합니다 (Ctrl+S)',
   'markdown.revert': '변경 사항 버리기',
@@ -168,9 +165,6 @@ export const ko: Translation = {
   'tutorial.step.welcome.title': 'remotea에 오신 것을 환영합니다',
   'tutorial.step.workspaces.title': '작업 공간',
   'tutorial.step.splitPanes.title': '창 분할',
-  'tutorial.step.surfaceTabs.body':
-    '각 창은 터미널, 브라우저 패널, 마크다운 보기 등 여러 탭을 가질 수 있습니다. 탭을 창 사이로 끌어 옮겨 재배치하고, Ctrl+T로 새 탭을 만드세요.',
-  'tutorial.step.notifications.title': '알림',
   'tutorial.step.allSet.title': '준비가 끝났습니다',
   // 사이드바 — 작업 공간 행: 도구별 활동 표시
   'workspaceRow.tool.bash': '명령 실행 중...',
@@ -334,7 +328,6 @@ export const ko: Translation = {
   'settings.quickLaunch.iconPlaceholder': '아이콘',
   'settings.quickLaunch.iconTitle': '선택 사항: 이모지 또는 기호',
   'settings.quickLaunch.remove': '제거',
-  'settings.quickLaunch.shellPlaceholder': '셸 (선택 사항, 예: pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': '작업 디렉터리 (선택 사항)',
   'settings.quickLaunch.startupCommandsPlaceholder': '시작 명령 (한 줄에 하나씩)',
   'settings.quickLaunch.addProfile': '+ 프로필 추가',
@@ -398,8 +391,6 @@ export const ko: Translation = {
   'settings.workspacePanel.autoReorder': '알림이 오면 자동으로 정렬',
   'settings.workspacePanel.restoreClaudeSessions': '복원 시 Claude Code 세션 재개',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea가 세션을 복원할 때 Claude Code가 실행 중이던 각 터미널을 원래 디렉터리에서 `claude --resume`으로 다시 실행합니다. 기본값은 꺼짐입니다. 해당 창들이 한꺼번에 에이전트를 시작하기 때문입니다. Claude에 대화가 남아 있지 않은 창은 건너뛰며, 정상적으로 종료한 Claude는 재개되지 않습니다.',
-  'settings.workspacePanel.defaultShell': '기본 셸',
-  'settings.workspacePanel.shell.systemDefault': '시스템 기본값',
   'settings.workspacePanel.closeToTray': '닫을 때 트레이로 숨기기',
   'settings.workspacePanel.closeToTrayHint':
     '창의 × 버튼이나 Alt+F4를 누르면 remotea를 종료하는 대신 마지막 remotea 창을 시스템 트레이로 숨겨, 터미널 세션과 에이전트가 계속 실행됩니다. 트레이 아이콘을 클릭하면 다시 나타나고, 메뉴의 "remotea 종료"를 누르면 실제로 종료됩니다. 위의 확인보다 우선합니다.',

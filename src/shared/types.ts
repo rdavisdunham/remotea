@@ -591,20 +591,6 @@ export interface AgentSpawnParams {
   replaceTab?: boolean;
 }
 
-export interface AgentBatchParams {
-  agents: AgentSpawnParams[];
-  strategy: 'distribute' | 'stack' | 'split';
-  workspaceId?: WorkspaceId;
-}
-
-// Shell
-export interface ShellInfo {
-  name: string;
-  command: string;
-  args: string[];
-  available: boolean;
-}
-
 // Sidebar metadata
 export interface SidebarMetadata {
   gitBranch?: string;
@@ -743,34 +729,8 @@ export const IPC_CHANNELS = {
   // Remote file upload (ssh panes) — main resolves the whole paste/drop
   REMOTE_RESOLVE_PASTE: 'remote:resolve-paste',
   REMOTE_RESOLVE_DROP: 'remote:resolve-drop',
-  // Workspace
-  WORKSPACE_CREATE: 'workspace:create',
-  WORKSPACE_CLOSE: 'workspace:close',
-  WORKSPACE_SELECT: 'workspace:select',
-  WORKSPACE_RENAME: 'workspace:rename',
-  WORKSPACE_LIST: 'workspace:list',
-  WORKSPACE_REORDER: 'workspace:reorder',
-  WORKSPACE_MOVE_TO_WINDOW: 'workspace:moveToWindow',
-  // Surface
-  SURFACE_CREATE: 'surface:create',
-  SURFACE_CLOSE: 'surface:close',
-  SURFACE_FOCUS: 'surface:focus',
-  SURFACE_LIST: 'surface:list',
-  SURFACE_READ_TEXT: 'surface:readText',
-  SURFACE_SEND_TEXT: 'surface:sendText',
-  SURFACE_SEND_KEY: 'surface:sendKey',
-  SURFACE_TRIGGER_FLASH: 'surface:triggerFlash',
-  // Pane
-  PANE_SPLIT: 'pane:split',
-  PANE_CLOSE: 'pane:close',
-  PANE_FOCUS: 'pane:focus',
-  PANE_ZOOM: 'pane:zoom',
-  PANE_LIST: 'pane:list',
   // Notification
   NOTIFICATION_FIRE: 'notification:fire',
-  NOTIFICATION_LIST: 'notification:list',
-  NOTIFICATION_CLEAR: 'notification:clear',
-  NOTIFICATION_JUMP: 'notification:jump',
   NOTIFICATION_SOUND_PICK: 'notification:sound-pick',
   NOTIFICATION_SOUND_GET: 'notification:sound-get',
   // Settings
@@ -795,9 +755,7 @@ export const IPC_CHANNELS = {
   AGENT_DETECTION: 'agent:detection',
   /** Main → renderer: bundled manifests with user overrides applied. */
   AGENT_DETECTION_MANIFESTS: 'agent:detection-manifests',
-  SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
-  SETTINGS_CHANGED: 'settings:changed',
   // Keep Awake
   AWAKE_GET_STATE: 'awake:getState',
   AWAKE_SET_MODE: 'awake:setMode',
@@ -831,7 +789,6 @@ export const IPC_CHANNELS = {
   CONFIG_IMPORT_WT: 'config:importWindowsTerminal',
   CONFIG_IMPORT_GHOSTTY: 'config:importGhostty',
   CONFIG_GET_USER_CONFIG: 'config:getUserConfig',
-  CONFIG_RELOAD_USER_CONFIG: 'config:reloadUserConfig',
   CONFIG_USER_CONFIG_UPDATED: 'config:userConfigUpdated',
   // System
   SYSTEM_GET_FONTS: 'system:getFonts',
@@ -852,14 +809,7 @@ export const IPC_CHANNELS = {
   GPU_STALL: 'gpu:stall',
   GPU_RESTARTED: 'gpu:restarted',
   // Agent
-  AGENT_SPAWN: 'agent:spawn',
-  AGENT_SPAWN_BATCH: 'agent:spawn-batch',
-  AGENT_STATUS: 'agent:status',
-  AGENT_LIST: 'agent:list',
-  AGENT_KILL: 'agent:kill',
   AGENT_UPDATE: 'agent:update',
-  // Active workspace query (renderer → main)
-  GET_ACTIVE_WORKSPACE: 'get-active-workspace',
   // Hook events (Claude Code hooks → main → renderer)
   HOOK_EVENT: 'hook:event',
   // Claude Code activity (parsed from PTY output → renderer)

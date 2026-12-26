@@ -56,7 +56,6 @@ export const uk: Translation = {
   'titlebar.settings': 'Параметри (Ctrl+,)',
   // Заголовок вікна — значок оновлення (issue #88; встановлення із застосунку, issue #125)
   'titlebar.updateAvailable': 'Доступне оновлення',
-  'titlebar.updateDownload': 'Натисніть, щоб завантажити з GitHub',
   'titlebar.updateInstall': 'Натисніть, щоб завантажити й встановити',
   'titlebar.updateChecking': 'Перевірка…',
   'titlebar.updateDownloading': 'Завантаження оновлення',
@@ -88,7 +87,6 @@ export const uk: Translation = {
   'ctx.closeOthers': 'Закрити інші робочі простори',
   'ctx.markRead': 'Позначити прочитаним',
   'ctx.markUnread': 'Позначити непрочитаним',
-  'ctx.status': 'Індикатор стану',
   'ctx.statusAuto': 'Авто (визначається)',
   'ctx.statusRunning': 'Закріпити як «Виконується»',
   'ctx.statusIdle': 'Закріпити як «Очікує»',
@@ -111,7 +109,6 @@ export const uk: Translation = {
   'markdown.error.read': 'Не вдалося прочитати файл',
   'markdown.error.action': 'Дію не вдалося виконати',
   'markdown.edit': 'Змінити',
-  'markdown.editHint': 'Змінити вихідник на місці (Ctrl+S — зберегти)',
   'markdown.save': 'Зберегти',
   'markdown.saveHint': 'Записати буфер назад у файл (Ctrl+S)',
   'markdown.revert': 'Скасувати зміни',
@@ -163,9 +160,6 @@ export const uk: Translation = {
   'tutorial.step.welcome.title': 'Ласкаво просимо до remotea',
   'tutorial.step.workspaces.title': 'Робочі простори',
   'tutorial.step.splitPanes.title': 'Розділення панелей',
-  'tutorial.step.surfaceTabs.body':
-    'У кожній панелі може бути кілька вкладок — термінали, панелі браузера або представлення Markdown. Перетягуйте вкладки між панелями, щоб змінити порядок. Нові вкладки створюються по Ctrl+T.',
-  'tutorial.step.notifications.title': 'Сповіщення',
   'tutorial.step.allSet.title': 'Ви готові',
   // Бічна панель — рядок робочого простору: підписи дій за інструментами
   'workspaceRow.tool.bash': 'Виконання команди...',
@@ -326,7 +320,6 @@ export const uk: Translation = {
   'settings.quickLaunch.iconPlaceholder': 'значок',
   'settings.quickLaunch.iconTitle': 'Необов\'язкові емодзі/гліф',
   'settings.quickLaunch.remove': 'Видалити',
-  'settings.quickLaunch.shellPlaceholder': 'Shell (необов\'язково, напр. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Робочий каталог (необов\'язково)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Команди запуску (по одній на рядок)',
   'settings.quickLaunch.addProfile': '+ Додати профіль',
@@ -390,8 +383,6 @@ export const uk: Translation = {
   'settings.workspacePanel.autoReorder': 'Автоперевпорядкування під час сповіщення',
   'settings.workspacePanel.restoreClaudeSessions': 'Відновлювати сесії Claude Code під час відновлення',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'Коли remotea відновлює сесію, кожен термінал, у якому працював Claude Code, перезапускається командою `claude --resume` у початковому каталозі. Типово вимкнено: усі такі панелі одразу запускають агента. Панелі, розмови яких Claude уже не має, пропускаються, а коректно завершений Claude не відновлюється.',
-  'settings.workspacePanel.defaultShell': 'Shell за замовчуванням',
-  'settings.workspacePanel.shell.systemDefault': 'Системний за замовчуванням',
   'settings.workspacePanel.closeToTray': 'Згортати в трей',
   'settings.workspacePanel.closeToTrayHint':
     'Кнопка × вікна або Alt+F4 ховає останнє вікно remotea у системний трей замість виходу, тож сеанси терміналу й агенти продовжують працювати. Клацніть значок у треї, щоб повернути вікно; «Вийти з remotea» у його меню справді завершує роботу. Має пріоритет над підтвердженням вище.',

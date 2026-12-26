@@ -152,7 +152,6 @@ contextBridge.exposeInMainWorld('remotea', {
     groupClose: (hostId: string, groupId: string) => ipcRenderer.send(IPC_CHANNELS.RSESS_GROUP_CLOSE, hostId, groupId),
   },
   system: {
-    platform: 'win32' as const,
     // Whether this preload runs in Electron's sandbox (it should: see
     // docs/remotea/desktop-security.md). Read by the `--smoke` check.
     sandboxed: process.sandboxed === true,
@@ -196,8 +195,6 @@ contextBridge.exposeInMainWorld('remotea', {
     importWindowsTerminal: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_IMPORT_WT),
     importGhostty: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_IMPORT_GHOSTTY),
     getUserConfig: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_GET_USER_CONFIG),
-    reloadUserConfig: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_RELOAD_USER_CONFIG),
-    getUserConfigPath: () => ipcRenderer.invoke('config:getUserConfigPath'),
     onUserConfigUpdated: (callback: (cfg: any) => void) => {
       const handler = (_event: any, cfg: any) => callback(cfg);
       ipcRenderer.on(IPC_CHANNELS.CONFIG_USER_CONFIG_UPDATED, handler);
@@ -217,11 +214,6 @@ contextBridge.exposeInMainWorld('remotea', {
     pickSound: () => ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATION_SOUND_PICK) as Promise<NotificationSoundPickResult>,
     getCustomSoundDataUrl: (extension: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATION_SOUND_GET, extension) as Promise<string | null>,
-    onFocusSurface: (callback: (surfaceId: string) => void) => {
-      const handler = (_event: any, surfaceId: string) => callback(surfaceId);
-      ipcRenderer.on('notification:focus-surface', handler);
-      return () => ipcRenderer.removeListener('notification:focus-surface', handler);
-    },
     onPlaySound: (callback: () => void) => {
       const handler = () => callback();
       ipcRenderer.on('notification:play-sound', handler);
@@ -229,8 +221,6 @@ contextBridge.exposeInMainWorld('remotea', {
     },
   },
   agent: {
-    list: (workspaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_LIST, workspaceId),
-    status: (agentId: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_STATUS, agentId),
     onUpdate: (callback: (agent: any) => void) => {
       const handler = (_event: any, agent: any) => callback(agent);
       ipcRenderer.on(IPC_CHANNELS.AGENT_UPDATE, handler);

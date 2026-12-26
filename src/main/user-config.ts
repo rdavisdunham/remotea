@@ -161,7 +161,7 @@ export interface UserConfig {
   errors?: string[];
 }
 
-export function getConfigPath(): string {
+function getConfigPath(): string {
   const home = os.homedir();
   return path.join(home, '.remotea', 'config.toml');
 }

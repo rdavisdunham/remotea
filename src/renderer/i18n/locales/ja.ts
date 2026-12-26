@@ -56,7 +56,6 @@ export const ja: Translation = {
   'titlebar.settings': '設定 (Ctrl+,)',
   // タイトルバー — 更新バッジ (issue #88; アプリ内インストール、issue #125)
   'titlebar.updateAvailable': '更新があります',
-  'titlebar.updateDownload': 'クリックして GitHub からダウンロード',
   'titlebar.updateInstall': 'クリックしてダウンロードしてインストール',
   'titlebar.updateChecking': '確認中…',
   'titlebar.updateDownloading': '更新をダウンロード中',
@@ -88,7 +87,6 @@ export const ja: Translation = {
   'ctx.closeOthers': '他のワークスペースを閉じる',
   'ctx.markRead': '既読にする',
   'ctx.markUnread': '未読にする',
-  'ctx.status': 'ステータスインジケーター',
   'ctx.statusAuto': '自動 (検出)',
   'ctx.statusRunning': '実行中としてピン留め',
   'ctx.statusIdle': 'アイドルとしてピン留め',
@@ -111,7 +109,6 @@ export const ja: Translation = {
   'markdown.error.read': 'ファイルを読み取れませんでした',
   'markdown.error.action': '操作に失敗しました',
   'markdown.edit': '編集',
-  'markdown.editHint': 'ソースをその場で編集 (Ctrl+S で保存)',
   'markdown.save': '保存',
   'markdown.saveHint': 'バッファーをファイルに書き戻す (Ctrl+S)',
   'markdown.revert': '変更を破棄',
@@ -163,9 +160,6 @@ export const ja: Translation = {
   'tutorial.step.welcome.title': 'remotea へようこそ',
   'tutorial.step.workspaces.title': 'ワークスペース',
   'tutorial.step.splitPanes.title': 'ペインの分割',
-  'tutorial.step.surfaceTabs.body':
-    '各ペインには複数のタブを置けます — ターミナル、ブラウザーパネル、markdown ビューなど。タブをペイン間でドラッグして整理できます。Ctrl+T で新しいタブを作成できます。',
-  'tutorial.step.notifications.title': '通知',
   'tutorial.step.allSet.title': '設定完了です',
   // サイドバー — ワークスペース行: ツール別のアクティビティラベル
   'workspaceRow.tool.bash': 'コマンドを実行中...',
@@ -326,7 +320,6 @@ export const ja: Translation = {
   'settings.quickLaunch.iconPlaceholder': 'アイコン',
   'settings.quickLaunch.iconTitle': '任意の絵文字/グリフ',
   'settings.quickLaunch.remove': '削除',
-  'settings.quickLaunch.shellPlaceholder': 'シェル (任意、例: pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': '作業ディレクトリ (任意)',
   'settings.quickLaunch.startupCommandsPlaceholder': '起動コマンド (1行に1つ)',
   'settings.quickLaunch.addProfile': '+ プロファイルを追加',
@@ -390,8 +383,6 @@ export const ja: Translation = {
   'settings.workspacePanel.autoReorder': '通知時に自動で並べ替え',
   'settings.workspacePanel.restoreClaudeSessions': '復元時に Claude Code のセッションを再開',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea がセッションを復元するとき、Claude Code が動いていた各ターミナルを元のディレクトリで `claude --resume` により起動し直します。既定はオフです。対象のペインが一斉にエージェントを起動するためです。Claude に会話が残っていないペインはスキップされ、正常に終了した Claude は再開されません。',
-  'settings.workspacePanel.defaultShell': '既定のシェル',
-  'settings.workspacePanel.shell.systemDefault': 'システムの既定',
   'settings.workspacePanel.closeToTray': '閉じるとトレイに格納',
   'settings.workspacePanel.closeToTrayHint':
     'ウィンドウの × ボタンや Alt+F4 で remotea を終了せず、最後の remotea ウィンドウをシステムトレイに隠します。ターミナルセッションとエージェントは動き続けます。トレイアイコンをクリックすると元に戻り、そのメニューの「remotea を終了」で実際に終了します。上の確認より優先されます。',

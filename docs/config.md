@@ -251,8 +251,8 @@ Each successful file is inserted as a unique path in a private remote batch
 directory, such as `/tmp/remotea-ssh-drop-<batch-id>/<file-id>.png`, and remains there
 for the receiving program to use.
 
-Detection covers `remotea ssh` and a direct `ssh` launched from an integrated
-PowerShell or Bash pane. Nested SSH (running a second `ssh` after reaching the
+Detection covers a direct `ssh` launched from an integrated PowerShell or Bash
+pane. Nested SSH (running a second `ssh` after reaching the
 first host) is not supported because that second client is outside the Windows
 process tree. remotea may still identify the outer Windows SSH process, so turn the
 relevant setting off (or hold Shift for a drop) while working on the inner host.

@@ -106,7 +106,6 @@ export const cs: Translation = {
   'titlebar.settings': 'Nastavení (Ctrl+,)',
   // Horní lišta — odznak aktualizace (issue #88; instalace v aplikaci, issue #125)
   'titlebar.updateAvailable': 'Je k dispozici aktualizace',
-  'titlebar.updateDownload': 'Klikněte pro stažení z GitHubu',
   'titlebar.updateInstall': 'Klikněte pro stažení a instalaci',
   'titlebar.updateChecking': 'Kontrola…',
   'titlebar.updateDownloading': 'Stahování aktualizace',
@@ -142,7 +141,6 @@ export const cs: Translation = {
   'ctx.closeOthers': 'Zavřít ostatní pracovní prostory',
   'ctx.markRead': 'Označit jako přečtené',
   'ctx.markUnread': 'Označit jako nepřečtené',
-  'ctx.status': 'Indikátor stavu',
   'ctx.statusAuto': 'Automaticky (rozpoznáno)',
   'ctx.statusRunning': 'Připnout jako „Běží“',
   'ctx.statusIdle': 'Připnout jako „Nečinný“',
@@ -165,7 +163,6 @@ export const cs: Translation = {
   'markdown.error.read': 'Nepodařilo se přečíst soubor',
   'markdown.error.action': 'Akce se nezdařila',
   'markdown.edit': 'Upravit',
-  'markdown.editHint': 'Upravit zdroj přímo na místě (Ctrl+S pro uložení)',
   'markdown.save': 'Uložit',
   'markdown.saveHint': 'Zapsat buffer zpět do souboru (Ctrl+S)',
   'markdown.revert': 'Zahodit změny',
@@ -218,9 +215,6 @@ export const cs: Translation = {
   'tutorial.step.welcome.title': 'Vítejte ve remotea',
   'tutorial.step.workspaces.title': 'Pracovní prostory',
   'tutorial.step.splitPanes.title': 'Rozdělené panely',
-  'tutorial.step.surfaceTabs.body':
-    'Každý panel může mít více karet — terminály, panely prohlížeče nebo náhledy Markdown. Přetahováním karet mezi panely je můžete přeorganizovat. Nové karty vytvoříte pomocí Ctrl+T.',
-  'tutorial.step.notifications.title': 'Oznámení',
   'tutorial.step.allSet.title': 'Vše je připraveno',
   // Postranní panel — řádek pracovního prostoru: štítky aktivity podle nástroje
   'workspaceRow.tool.bash': 'Spouštění příkazu...',
@@ -385,7 +379,6 @@ export const cs: Translation = {
   'settings.quickLaunch.iconPlaceholder': 'ikona',
   'settings.quickLaunch.iconTitle': 'Volitelné emoji/znak',
   'settings.quickLaunch.remove': 'Odebrat',
-  'settings.quickLaunch.shellPlaceholder': 'Shell (volitelné, např. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Pracovní adresář (volitelné)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Startovní příkazy (jeden na řádek)',
   'settings.quickLaunch.addProfile': '+ Přidat profil',
@@ -450,8 +443,6 @@ export const cs: Translation = {
   'settings.workspacePanel.autoReorder': 'Automaticky přeřadit při oznámení',
   'settings.workspacePanel.restoreClaudeSessions': 'Obnovit relace Claude Code při obnovení',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'Když remotea obnoví relaci, spustí znovu každý terminál, ve kterém běžel Claude Code, příkazem `claude --resume` v původním adresáři. Ve výchozím stavu vypnuto: každý takový panel hned spustí agenta. Panely, jejichž konverzaci už Claude nemá, se přeskočí, a Claude, který jste řádně ukončili, se neobnoví.',
-  'settings.workspacePanel.defaultShell': 'Výchozí shell',
-  'settings.workspacePanel.shell.systemDefault': 'Výchozí systémový',
   // Záložní karta ErrorBoundary
   'errorBoundary.labelFailed': '{label} selhalo',
   'errorBoundary.somethingWrong': 'Něco se pokazilo',

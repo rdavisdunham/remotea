@@ -56,7 +56,6 @@
     { "from": "resources/icons/icon.ico", "to": "icon.ico" },
     { "from": "resources/themes", "to": "themes" },
     { "from": "resources/sounds", "to": "sounds" },
-    { "from": "resources/claude-instructions.md", "to": "claude-instructions/claude-instructions.md" },
     { "from": "src/shell-integration", "to": "shell-integration" },
     { "from": "dist/cli/remotea.js", "to": "cli/remotea.js" },
     { "from": "dist/cli/remotea-hook.js", "to": "cli/remotea-hook.js" },

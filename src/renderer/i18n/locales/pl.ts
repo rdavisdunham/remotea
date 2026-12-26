@@ -56,7 +56,6 @@ export const pl: Translation = {
   'titlebar.settings': 'Ustawienia (Ctrl+,)',
   // Pasek tytułu — plakietka aktualizacji (issue #88; instalacja w aplikacji, issue #125)
   'titlebar.updateAvailable': 'Dostępna aktualizacja',
-  'titlebar.updateDownload': 'Kliknij, aby pobrać z GitHuba',
   'titlebar.updateInstall': 'Kliknij, aby pobrać i zainstalować',
   'titlebar.updateChecking': 'Sprawdzanie…',
   'titlebar.updateDownloading': 'Pobieranie aktualizacji',
@@ -88,7 +87,6 @@ export const pl: Translation = {
   'ctx.closeOthers': 'Zamknij pozostałe obszary robocze',
   'ctx.markRead': 'Oznacz jako przeczytane',
   'ctx.markUnread': 'Oznacz jako nieprzeczytane',
-  'ctx.status': 'Wskaźnik stanu',
   'ctx.statusAuto': 'Auto (wykryte)',
   'ctx.statusRunning': 'Przypnij jako „Uruchomiony”',
   'ctx.statusIdle': 'Przypnij jako „Bezczynny”',
@@ -111,7 +109,6 @@ export const pl: Translation = {
   'markdown.error.read': 'Nie udało się odczytać pliku',
   'markdown.error.action': 'Akcja nie powiodła się',
   'markdown.edit': 'Edytuj',
-  'markdown.editHint': 'Edytuj źródło w miejscu (Ctrl+S — zapisz)',
   'markdown.save': 'Zapisz',
   'markdown.saveHint': 'Zapisz bufor z powrotem do pliku (Ctrl+S)',
   'markdown.revert': 'Odrzuć zmiany',
@@ -163,9 +160,6 @@ export const pl: Translation = {
   'tutorial.step.welcome.title': 'Witaj w remotea',
   'tutorial.step.workspaces.title': 'Obszary robocze',
   'tutorial.step.splitPanes.title': 'Podział paneli',
-  'tutorial.step.surfaceTabs.body':
-    'Każdy panel może mieć wiele kart — terminale, panele przeglądarki lub widoki Markdown. Przeciągaj karty między panelami, aby je przegrupować. Nowe karty tworzysz skrótem Ctrl+T.',
-  'tutorial.step.notifications.title': 'Powiadomienia',
   'tutorial.step.allSet.title': 'Jesteś gotowy',
   // Panel boczny — wiersz obszaru roboczego: etykiety aktywności per narzędzie
   'workspaceRow.tool.bash': 'Wykonywanie polecenia...',
@@ -326,7 +320,6 @@ export const pl: Translation = {
   'settings.quickLaunch.iconPlaceholder': 'ikona',
   'settings.quickLaunch.iconTitle': 'Opcjonalne emoji/glyf',
   'settings.quickLaunch.remove': 'Usuń',
-  'settings.quickLaunch.shellPlaceholder': 'Powłoka (opcjonalnie, np. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Katalog roboczy (opcjonalnie)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Polecenia startowe (po jednym w wierszu)',
   'settings.quickLaunch.addProfile': '+ Dodaj profil',
@@ -390,8 +383,6 @@ export const pl: Translation = {
   'settings.workspacePanel.autoReorder': 'Automatyczne sortowanie przy powiadomieniu',
   'settings.workspacePanel.restoreClaudeSessions': 'Wznów sesje Claude Code przy przywracaniu',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'Gdy remotea przywraca sesję, ponownie uruchamia każdy terminal, w którym działał Claude Code, poleceniem `claude --resume` w pierwotnym katalogu. Domyślnie wyłączone: każdy taki panel od razu uruchamia agenta. Panele, których rozmowy Claude już nie ma, są pomijane, a Claude zamknięty poprawnie nie jest wznawiany.',
-  'settings.workspacePanel.defaultShell': 'Domyślna powłoka',
-  'settings.workspacePanel.shell.systemDefault': 'Domyślna systemowa',
   'settings.workspacePanel.closeToTray': 'Zamykaj do zasobnika',
   'settings.workspacePanel.closeToTrayHint':
     'Przycisk × okna lub Alt+F4 ukrywa ostatnie okno remotea w zasobniku systemowym zamiast zamykać program, więc sesje terminala i agenci dalej działają. Kliknij ikonę w zasobniku, aby je przywrócić; „Zakończ remotea” w jej menu naprawdę zamyka program. Ma pierwszeństwo przed potwierdzeniem powyżej.',
