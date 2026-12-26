@@ -1,14 +1,13 @@
 // A surface's extra environment, as it reaches the shell (#284).
 //
-// Workspace manifests are COMMITTED, so the issue's own guardrail is that a
-// secret must never be written into one: a value can instead name a variable
-// from the environment remotea itself was started with, `${env:NAME}`. That
-// reference is what the manifest, the store and session.json all carry; it is
-// resolved here, at spawn, and nowhere earlier, so the resolved value exists
-// only in the shell's environment block.
+// A value can name a variable from the environment remotea itself was started
+// with, `${env:NAME}`, so a secret is never written down. That reference is
+// what the store and session.json carry; it is resolved here, at spawn, and
+// nowhere earlier, so the resolved value exists only in the shell's
+// environment block.
 
-/** A key a manifest may set. POSIX-ish names; nothing else reaches CreateProcess. */
-export const ENV_KEY_RE = /^[A-Za-z_]\w{0,127}$/;
+/** A key a surface may set. POSIX-ish names; nothing else reaches CreateProcess. */
+const ENV_KEY_RE = /^[A-Za-z_]\w{0,127}$/;
 
 /** `${env:NAME}` — the only substitution, so a literal `$` stays literal. */
 const ENV_REF_RE = /\$\{env:([A-Za-z_]\w{0,127})\}/g;
@@ -19,7 +18,7 @@ const ENV_REF_RE = /\$\{env:([A-Za-z_]\w{0,127})\}/g;
  * (REMOTEA_PIPE) or swap the CLI an agent runs (REMOTEA_CLI) — so they are dropped
  * rather than merged, even though PtyManager writes its own afterwards anyway.
  */
-export function isReservedEnvKey(key: string): boolean {
+function isReservedEnvKey(key: string): boolean {
   return /^REMOTEA(_|$)/i.test(key);
 }
 

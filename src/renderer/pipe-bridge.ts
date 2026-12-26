@@ -16,7 +16,6 @@ import { readScreenReport } from './utils/screen-report';
 import { PaneId, SurfaceId, WorkspaceId, SurfaceType, SURFACE_TYPES, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
 import { promptSummary, type PromptEntry, type PromptSource } from './store/prompt-slice';
 import { v4 as uuid } from 'uuid';
-import { buildManifestTree, describeWorkspaceTree, type ManifestWorkspaceSpec } from './store/manifest-tree';
 import { terminalRefusedMessage } from './store/launch-guard';
 import { translate, type TranslationKey } from './i18n/core';
 import { requestFocusSurface } from './components/Git/open-git';
@@ -530,31 +529,8 @@ export function initPipeBridge(): void {
    */
   w.__remotea_openLink = openLinkFromBridge;
 
-  // ─── Workspace manifests (#284) ─────────────────────────────────────────────
-  // Main owns the whole open flow (parse, trust, ordering, typing commands);
-  // these only touch the store. No startupCommands cross this boundary — see
-  // store/manifest-tree.ts for why a manifest pane carries none.
-
-  w.__remotea_openManifestWorkspace = (spec: ManifestWorkspaceSpec) => {
-    const store = useStore.getState();
-    const { tree, surfaces } = buildManifestTree(spec);
-    const id = store.createWorkspace({ title: spec.title, cwd: spec.cwd, splitTree: tree }, bridgeT);
-    if (!id) throw terminalRefused();
-    useStore.getState().selectWorkspace(id);
-    return { workspaceId: id, surfaces };
-  };
-
-  /** Focus a workspace a manifest opened earlier; false once it is gone. */
-  w.__remotea_focusWorkspaceIfOpen = (id: string) => {
-    const store = useStore.getState();
-    if (!store.workspaces.some((ws) => ws.id === id)) return false;
-    store.selectWorkspace(id as WorkspaceId);
-    return true;
-  };
-
   /**
-   * A visible `[remotea] …` line in a terminal — a manifest pane waiting on a
-   * dependency, or one whose wait timed out. Written to xterm, never to the
+   * A visible `[remotea] …` line in a terminal. Written to xterm, never to the
    * PTY: it is remotea talking, not input. False when this window has no such
    * terminal, so main can ask every window.
    */
@@ -572,17 +548,6 @@ export function initPipeBridge(): void {
   w.__remotea_paneNoticeKey = (surfaceId: string, key: string) => {
     if (!(PANE_NOTICE_KEYS as readonly string[]).includes(key)) return false;
     return w.__remotea_paneNotice(surfaceId, bridgeT(key as TranslationKey));
-  };
-
-  /** The caller's workspace as `remotea workspace save` writes it; null if not here. */
-  w.__remotea_describeWorkspace = (params: { caller?: string; workspaceId?: string }) => {
-    const store = useStore.getState();
-    const located = params?.caller ? w.__remotea_locateSurface(params.caller) : null;
-    const wsId = params?.workspaceId ?? located?.workspaceId;
-    const ws = store.workspaces.find((x) => x.id === wsId);
-    if (!ws) return null;
-    const described = describeWorkspaceTree(ws.splitTree, (pid) => findLeaf(ws.splitTree, pid as PaneId) ?? null);
-    return { title: ws.title, cwd: ws.cwd, ...described };
   };
 
   w.__remotea_getActiveSurfaceId = () => {

@@ -5,7 +5,7 @@ import { fr } from '../../src/renderer/i18n/locales/fr';
 // Every worktree string, derived from English (the source of truth), so a key
 // added later cannot be forgotten in French without this failing.
 const WORKTREE_KEYS = Object.keys(en).filter((k) =>
-  k === 'sidebar.newWorktreeWorkspace' || /^(worktree|worktreeModal|worktreeClose)\./.test(k),
+  k === 'sidebar.newWorktreeWorkspace' || /^(worktree|worktreeClose)\./.test(k),
 );
 
 const placeholders = (text: string): string[] => (text.match(/\{\w+\}/g) ?? []).sort();

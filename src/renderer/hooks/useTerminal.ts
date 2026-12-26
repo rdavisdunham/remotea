@@ -466,10 +466,9 @@ function writePaneNotice(term: Terminal, text: string): void {
 }
 
 /**
- * Show a `[remotea] …` line in a terminal — a workspace-manifest pane held back
- * by `after`/`waitFor`, or one whose wait gave up (#284). Written to xterm,
- * never to the PTY: it is remotea talking, not input. Parked until the pane
- * mounts when it arrives first, which it can: the workspace is a frame old.
+ * Show a `[remotea] …` line in a terminal. Written to xterm, never to the PTY:
+ * it is remotea talking, not input. Parked until the pane mounts when it
+ * arrives first.
  */
 export function showPaneNotice(surfaceId: string, text: string): void {
   const term = surfaceTerminalRegistry.get(surfaceId);

@@ -12,7 +12,7 @@ Do these first, in this order. Quit remotea from the tray before starting.
 2. On each host: `git pull`, `npm run build` in `remote-server`, then `remotea upgrade` and `remotea move`. The upgrade restarts the host server, which can end that host's running terminals.
 3. Start remotea. Confirm your hosts, workspaces, layouts, launch profiles and shortcuts survived, and that no "old names" notice shows.
 4. Reopen every host terminal that was open before the move. In each, start an agent and confirm it shows status (working, needs you, done).
-5. Rename any `.wmux.json`, `wmux.workspace.json` or `.wmux/workspace.json` in your own repositories by hand (`.remotea.json`, `remotea.workspace.json`, `.remotea/workspace.json`). Open those projects and confirm the workspace loads.
+5. Rename any `.wmux.json` in your own repositories by hand (`.remotea.json`). Open those projects and confirm the workspace loads.
 6. From now on run only builds made after the move. An older build reads the old names.
 
 ## 2. Commands and hooks

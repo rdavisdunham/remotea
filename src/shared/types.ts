@@ -371,23 +371,6 @@ export type ExplorerDiffResult = ExplorerDiffOk | ExplorerListError;
  */
 export type WorkspaceLayout = 'grid' | 'columns' | 'rows' | 'left' | 'down';
 
-/** One pane of a workspace manifest, as main hands it to the renderer (#284). */
-export interface ManifestPaneSpec {
-  /** The manifest's pane id; the key main gets a surface id back under. */
-  key: string;
-  title: string;
-  cwd: string;
-  env: Record<string, string>;
-}
-
-/** What main asks a window to build for a workspace manifest (#284). No commands: main types those. */
-export interface ManifestWorkspaceSpec {
-  title: string;
-  cwd: string;
-  layout?: WorkspaceLayout;
-  panes: ManifestPaneSpec[];
-}
-
 /**
  * A user-saved pane layout: geometry plus whatever each pane's surface was
  * already running (shell/cwd/startupCommands) at the moment it was captured

@@ -9,7 +9,8 @@ Edit it, then run `remotea reload-config` (or restart remotea) to pick up change
 
 Builds from before the rename kept this file in `~/.wmux`, saved settings under
 `wmux-*` keys, and read project files named `.wmux.json` and
-`wmux.workspace.json`. remotea no longer reads any of those. Until you move
+`wmux.workspace.json`. remotea no longer reads any of those, and it has no
+workspace file of its own. Until you move
 them, the app shows a notice when it starts.
 
 - On the computer running the app: quit remotea (from the tray too) and run
@@ -22,10 +23,8 @@ them, the app shows a notice when it starts.
 - On each host: run `remotea upgrade`, then `remotea move`. Reopen the host
   terminals that were open before; agents in them won't report status until
   you do.
-- Project files are yours: rename `.wmux.json` to `.remotea.json`,
-  `wmux.workspace.json` to `remotea.workspace.json`, and `.wmux/workspace.json`
-  to `.remotea/workspace.json`. Opening a workspace from a folder that only has
-  the old name says so.
+- Project files are yours: rename `.wmux.json` to `.remotea.json`. remotea does
+  not open workspace files (`wmux.workspace.json`, `.wmux/workspace.json`).
 
 Running the move again is safe: once it has finished it only tidies leftovers.
 
