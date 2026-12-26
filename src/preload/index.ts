@@ -41,14 +41,11 @@ const hostInfo = decodeHostInfoArg(process.argv);
 contextBridge.exposeInMainWorld('remotea', {
   pty: {
     create: (options: { shell: string; cwd: string; env: Record<string, string>; surfaceId?: string; startupCommands?: string[]; cols?: number; rows?: number }) =>
-      ipcRenderer.invoke(IPC_CHANNELS.PTY_CREATE, options) as Promise<{ id: string; shell: string; launchShell: string; startupCommandsConsumed?: boolean; reused: boolean; shellFallbackFrom?: string }>,
+      ipcRenderer.invoke(IPC_CHANNELS.PTY_CREATE, options) as Promise<{ id: string; shell: string; launchShell: string; startupCommandsConsumed?: boolean; reused: boolean }>,
     write: (id: string, data: string) =>
       ipcRenderer.send(IPC_CHANNELS.PTY_WRITE, id, data),
     resize: (id: string, cols: number, rows: number) =>
       ipcRenderer.send(IPC_CHANNELS.PTY_RESIZE, id, cols, rows),
-    // ConPTY's own screen copy, cleared alongside xterm's (#434).
-    clear: (id: string) =>
-      ipcRenderer.send(IPC_CHANNELS.PTY_CLEAR, id),
     // `shellSpec` lets a remote surface that was never mounted here still be
     // closed on its server (remotea).
     kill: (id: string, shellSpec?: string) =>
@@ -159,11 +156,6 @@ contextBridge.exposeInMainWorld('remotea', {
     // rather than an IPC round-trip because the markdown path chip (issue #116)
     // needs it during render to shorten `C:\Users\me\notes.md` → `~\notes.md`.
     homeDir: hostInfo.homeDir,
-    // main's `os.release()` verbatim (e.g. '10.0.26200'), read once at preload time.
-    // The renderer needs the Windows build number to hand xterm its ConPTY
-    // compatibility block at Terminal-construction time — an async IPC answer
-    // would arrive after the terminal already existed. See utils/windows-pty.ts.
-    osRelease: hostInfo.osRelease,
     getFonts: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_FONTS) as Promise<string[]>,
     openExternal: (url: string) => ipcRenderer.send(IPC_CHANNELS.SYSTEM_OPEN_EXTERNAL, url),
     getVersion: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_VERSION),
@@ -218,13 +210,6 @@ contextBridge.exposeInMainWorld('remotea', {
       const handler = () => callback();
       ipcRenderer.on('notification:play-sound', handler);
       return () => ipcRenderer.removeListener('notification:play-sound', handler);
-    },
-  },
-  agent: {
-    onUpdate: (callback: (agent: any) => void) => {
-      const handler = (_event: any, agent: any) => callback(agent);
-      ipcRenderer.on(IPC_CHANNELS.AGENT_UPDATE, handler);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.AGENT_UPDATE, handler);
     },
   },
   remote: {

@@ -195,14 +195,12 @@ interface WindowEntry {
 
 /**
  * What the close guard (#227) needs from the rest of main. Injected rather
- * than imported: the pref lives in settings.json, the bypass flag in index.ts's
- * quit bookkeeping, and the PTY count in the PtyManager — none of which this
- * module should own.
+ * than imported: the pref lives in settings.json and the bypass flag in
+ * index.ts's quit bookkeeping — neither of which this module should own.
  */
 export interface CloseGuardDeps {
   enabled: () => boolean;
   bypass: () => boolean;
-  ptyCount: () => number;
   /** The `closeToTray` pref (#442), read at close time. */
   toTray: () => boolean;
   /**
@@ -294,7 +292,7 @@ export class WindowManager {
       // docs/remotea/desktop-security.md before loosening anything here.
       webPreferences: mainWindowWebPreferences(
         path.join(__dirname, '../preload/index.js'),
-        { homeDir: os.homedir(), osRelease: os.release() },
+        { homeDir: os.homedir() },
       ),
     });
 
@@ -387,10 +385,7 @@ export class WindowManager {
     }
 
     entry.closePending = true;
-    const copy = closeDialogCopy({
-      lastWindow: this.getAllWindows().length <= 1,
-      ptyCount: guard?.ptyCount() ?? 0,
-    });
+    const copy = closeDialogCopy({ lastWindow: this.getAllWindows().length <= 1 });
     dialog.showMessageBox(entry.window, {
       type: 'warning',
       title: 'remotea',

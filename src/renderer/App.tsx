@@ -14,10 +14,9 @@ import { cwdReportPatch } from '../shared/paths';
 import { classifyClaudeNotification } from '../shared/claude-notification';
 import SplitContainer from './components/SplitPane/SplitContainer';
 import { TerminalHost } from './components/Terminal/KeptAliveTerminal';
-import { updateRatio, getAllPaneIds, findLeaf, replaceSoleTerminalSurface, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, workspaceHasTerminalCwd } from './store/split-utils';
+import { updateRatio, getAllPaneIds, findLeaf, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, workspaceHasTerminalCwd } from './store/split-utils';
 import { forgetProgressTurn } from './utils/progress-turn';
 import { type ShellState, forgetSurfaceShellState, previousSurfaceShellState, recordSurfaceShellState, treeSurfaceIds, workspaceShellState } from './utils/surface-shell-state';
-import { DEFAULT_DEV_PORTS, mergeDevPorts, matchDevPorts } from './dev-ports';
 import { aggregateProgress } from './store/progress-slice';
 import Sidebar from './components/Sidebar/Sidebar';
 import { applyPrCommand } from './pr-metadata';
@@ -122,24 +121,6 @@ function applyUserConfigTerminal(state: ReturnType<typeof useStore.getState>, te
 // cognitive-complexity budget. `fireNotification` (utils/notifications.ts) is
 // the single place that both adds the in-app bell entry and raises the OS toast
 // (via the renderer → main NOTIFICATION_FIRE chokepoint).
-
-// Effective runtime values — seeded from the built-in defaults, then widened/
-// toggled by ~/.remotea/config.toml at startup and on `remotea reload-config`.
-let activeDevPorts: number[] = DEFAULT_DEV_PORTS;
-
-/**
- * Apply `~/.remotea/config.toml`'s `[browser]` section: dev-port detection.
- * Resets to the built-in defaults first so `remotea reload-config` is idempotent —
- * deleting a key (or the whole section) from the file reverts its effect instead
- * of leaving the previous run's values sticky until restart.
- */
-function applyUserConfigBrowser(browser: any): void {
-  activeDevPorts = DEFAULT_DEV_PORTS;
-  if (!browser) return;
-  if (Array.isArray(browser.devPorts) && browser.devPorts.length) {
-    activeDevPorts = mergeDevPorts(DEFAULT_DEV_PORTS, browser.devPorts);
-  }
-}
 
 /**
  * Apply `[workspace]` (issue #212): how many panes a new workspace opens with
@@ -273,17 +254,6 @@ function markSessionIdleOnStop(
     const existing = prev[key] || { lastTool: '', toolCount: 0, lastSeen: 0 };
     return { ...prev, [key]: { ...existing, lastSeen: 0 } };
   });
-}
-
-function handlePortsUpdate(cmd: any, updateWorkspaceMetadata: StoreAction): void {
-  try {
-    const portsByPid = JSON.parse(cmd.args?.[0] || '{}');
-    const allPorts = Object.values(portsByPid).flat() as number[];
-    const devPorts = matchDevPorts(allPorts, activeDevPorts);
-    for (const ws of useStore.getState().workspaces) {
-      updateWorkspaceMetadata(ws.id, { ports: devPorts.length > 0 ? devPorts : undefined });
-    }
-  } catch { /* a malformed ports report: keep the last known ports */ }
 }
 
 /** `remotea notify <text>` — works even outside a pane (falls back to active workspace). */
@@ -466,38 +436,6 @@ function handleAgentLifecycleEvent(event: any, addNotification: NotificationSlic
   fireNotification(sid, wsId, text, addNotification);
 }
 
-/**
- * --replace-tab agent spawn (PR #85): swap the pane's sole idle default
- * terminal for the agent surface instead of appending, so orchestration panes
- * don't keep an unused shell tab. Guards: exactly one surface, terminal type
- * (enforced in replaceSoleTerminalSurface), and not itself an agent surface.
- * Returns true when the spawn was handled via replacement.
- */
-export function tryReplaceTabSpawn(event: any, ws: WorkspaceInfo, setAgentMeta: (surfaceId: any, meta: any) => void): boolean {
-  if (!event.replaceTab) return false;
-  const state = useStore.getState();
-  const leaf = findLeaf(ws.splitTree, event.paneId);
-  const sole = leaf?.surfaces.length === 1 ? leaf.surfaces[0] : undefined;
-  if (!sole || state.agentMeta.get(sole.id)) return false;
-  const { tree, replacedSurfaceId } = replaceSoleTerminalSurface(
-    ws.splitTree, event.paneId, { id: event.surfaceId, type: 'terminal' },
-  );
-  if (!replacedSurfaceId) return false;
-  state.updateSplitTree(event.workspaceId, tree);
-  setAgentMeta(event.surfaceId, { agentId: event.agentId, label: event.label, status: 'running' });
-  // Intentionally not pushed onto the reopen-closed stack — the replaced
-  // surface is an idle default shell, not user work.
-  window.remotea?.pty?.kill(replacedSurfaceId);
-  // This kills the PTY directly instead of routing through closeSurface, so
-  // it must run the same ownership-gated PR-badge clear closeSurface would
-  // have run — otherwise a replaced tab that happened to hold the PR badge
-  // leaves `prSurfaceId` pointing at a surface that no longer exists, and
-  // since clear_pr is only honoured from its owner (see pr-metadata.ts), the
-  // badge becomes unclearable by anything, ever.
-  state.clearPrIfSurfaceOwner(event.workspaceId, [replacedSurfaceId]);
-  return true;
-}
-
 export default function App() {
   const [paneZooms, setPaneZooms] = useState<Record<string, number>>({});
   // Per-pane zoom, like Windows Terminal's per-pane font size (#420): Ctrl+wheel
@@ -535,7 +473,6 @@ export default function App() {
     markRead,
     markAllRead,
     selectSurface,
-    setAgentMeta,
     addNotification,
     toggleSidebar,
     connectScreenOpen,
@@ -558,7 +495,6 @@ export default function App() {
     markRead: s.markRead,
     markAllRead: s.markAllRead,
     selectSurface: s.selectSurface,
-    setAgentMeta: s.setAgentMeta,
     addNotification: s.addNotification,
     toggleSidebar: s.toggleSidebar,
   })));
@@ -828,7 +764,6 @@ export default function App() {
     const apply = (result: any) => {
       const state = useStore.getState();
       applyUserConfigTerminal(state, result?.terminal);
-      applyUserConfigBrowser(result?.browser);
       applyUserConfigWorkspace(state, result?.workspace);
       // `[keys]` remaps (issue #146) — main has already parsed and validated
       // them, so this is a straight hand-off to the terminal key handler.
@@ -932,50 +867,13 @@ export default function App() {
     return () => { stop(); unsub?.(); };
   }, []);
 
-  // Listen for agent spawn events from main process
-  useEffect(() => {
-    if (!window.remotea?.agent?.onUpdate) return;
-    const unsub = window.remotea.agent.onUpdate((event: any) => {
-      if (event.type === 'exited') {
-        // Flip the sidebar agent line to done; no-op for unknown surfaces.
-        const existing = useStore.getState().agentMeta.get(event.surfaceId);
-        if (existing && existing.status !== 'exited') {
-          setAgentMeta(event.surfaceId, { ...existing, status: 'exited', exitCode: event.exitCode });
-        }
-        return;
-      }
-      if (event.type === 'spawned') {
-        const { surfaceId, paneId, workspaceId, label } = event;
-        const state = useStore.getState();
-        const ws = state.workspaces.find((w) => w.id === workspaceId);
-        if (!ws) return;
-
-        if (tryReplaceTabSpawn(event, ws, setAgentMeta)) return;
-
-        const addSurfaceToLeaf = (node: SplitNode): SplitNode => {
-          if (node.type === 'leaf' && node.paneId === paneId) {
-            return { ...node, surfaces: [...node.surfaces, { id: surfaceId, type: 'terminal' }], activeSurfaceIndex: node.surfaces.length };
-          }
-          if (node.type === 'branch') {
-            return { ...node, children: [addSurfaceToLeaf(node.children[0]), addSurfaceToLeaf(node.children[1])] as [SplitNode, SplitNode] };
-          }
-          return node;
-        };
-        state.updateSplitTree(workspaceId, addSurfaceToLeaf(ws.splitTree));
-        setAgentMeta(surfaceId, { agentId: event.agentId, label, status: 'running' });
-      }
-    });
-    return unsub;
-  }, [setAgentMeta]);
-
   // Listen for real-time metadata updates from shell integration (pipe server → IPC → here)
   useEffect(() => {
     if (!window.remotea?.metadata?.onUpdate) return;
     const deps: MetaDeps = { updateWorkspaceMetadata, addNotification, runningStartTimes, t };
     const unsub = window.remotea.metadata.onUpdate((cmd: any) => {
       if (!cmd) return;
-      // ports_update and notify have no (required) surfaceId — handle globally.
-      if (cmd.command === 'ports_update') { handlePortsUpdate(cmd, updateWorkspaceMetadata); return; }
+      // notify has no (required) surfaceId — handle globally.
       if (cmd.command === 'notify') { handleNotifyCommand(cmd, addNotification, t); return; }
       if (cmd.command === 'remote_notice') { handleRemoteNotice(cmd, addNotification, t); return; }
       // set_workspace_status is keyed on workspaceId (not surfaceId) — a

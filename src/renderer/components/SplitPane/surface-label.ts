@@ -39,7 +39,7 @@ function diffLabel(surface: SurfaceRef, t: (key: TranslationKey, fallback?: stri
  * @param oscTitle The OSC 0/2 window title the pane's program last set (issue
  *   #221), already normalised by `normalizeOscTitle`, or undefined when the
  *   feature is off or nothing has set one. Ranked BELOW both names a human
- *   chose — an explicit `rename-surface` and an `agent spawn --label` — and
+ *   chose — an explicit `rename-surface` — and
  *   above the cwd: it only fills the gap where the tab had no name of its own
  *   but the program in it has been announcing one all along.
  *
@@ -51,13 +51,11 @@ function diffLabel(surface: SurfaceRef, t: (key: TranslationKey, fallback?: stri
  */
 export function getSurfaceLabel(
   surface: SurfaceRef,
-  agentLabel?: string,
   workspaceShell?: string,
   t: (key: TranslationKey, fallback?: string) => string = identityT,
   oscTitle?: string,
 ): string {
   if (surface.customTitle) return surface.customTitle;
-  if (agentLabel) return agentLabel;
   if (surface.type === 'terminal' && surface.automaticTitle) return surface.automaticTitle;
   // Only a terminal has a program that can announce a title of its own, so
   // anywhere else a profile's name keeps the rank it always had.
@@ -136,7 +134,7 @@ function shellProgram(spec: string | undefined): string | undefined {
 
 /**
  * A tab's label as it can be known BEFORE the pane exists: `getSurfaceLabel`
- * minus everything that only arrives once a PTY runs — the agent label, the OSC
+ * minus everything that only arrives once a PTY runs — the OSC
  * title, `currentCwd`, `resolvedShell`. So it can differ from what the tab reads
  * a second later, and that is accepted: the result is only ever a title seed.
  *
@@ -175,7 +173,7 @@ function getInitialSurfaceLabel(
         ? { label: surface.codeFileName, named: true }
         : { label: t('surfaceLabel.code', 'Code'), named: false };
     default:
-      return { label: getSurfaceLabel(surface, undefined, undefined, t), named: false };
+      return { label: getSurfaceLabel(surface, undefined, t), named: false };
   }
 }
 

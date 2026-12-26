@@ -94,7 +94,7 @@ npm run dev               # development run (Vite + Electron)
 # npm run build           # installer, in release\
 ```
 
-`node-pty` ships Windows prebuilds, so no compiler is needed.
+The app has no native module, so no compiler is needed.
 
 The app's Node requirement is separate from the server's on purpose. Node here only runs the build tools (Vite, TypeScript, electron-builder, Vitest), and their floor is what the root `engines` states. CI and the release build use Node 20. The app itself runs on the Node that Electron bundles, and it never loads `node:sqlite`, so the server's 22.13 floor does not apply to it.
 

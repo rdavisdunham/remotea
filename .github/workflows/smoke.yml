@@ -70,10 +70,6 @@ jobs:
           key: smoke-electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: smoke-electron-${{ runner.os }}-
 
-      - name: Fix Python distutils for node-gyp
-        if: steps.modules.outputs.cache-hit != 'true'
-        run: pip install setuptools
-
       - name: Install dependencies
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
@@ -198,8 +194,7 @@ jobs:
         run: npx vite build
 
       # Ad-hoc signed (`identity: "-"` in electron-builder.json): Apple silicon
-      # refuses to run an unsigned binary at all. build/after-pack.cjs makes
-      # node-pty's spawn-helper executable.
+      # refuses to run an unsigned binary at all.
       - name: Package with electron-builder
         run: npx electron-builder --mac dir --publish never
 
@@ -219,8 +214,6 @@ jobs:
             codesign -dv --verbose=4 "$app" > smoke/diagnostics/codesign.txt 2>&1 || true
             file "$app/Contents/MacOS/remotea" > smoke/diagnostics/file.txt 2>&1 || true
             lipo -info "$app/Contents/MacOS/remotea" >> smoke/diagnostics/file.txt 2>&1 || true
-            ls -l "$app"/Contents/Resources/app.asar.unpacked/node_modules/node-pty/prebuilds/darwin-*/ \
-              > smoke/diagnostics/node-pty.txt 2>&1 || true
           fi
           cp ~/Library/Logs/DiagnosticReports/*.ips smoke/diagnostics/ 2>/dev/null || true
           # Logs only: never settings, session or token files.

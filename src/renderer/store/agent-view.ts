@@ -1,5 +1,4 @@
-import { SplitNode, SurfaceId, PaneId } from '../../shared/types';
-import { AgentMeta } from './agent-slice';
+import { SplitNode, SurfaceId } from '../../shared/types';
 import type { TranslationKey } from '../i18n/core';
 
 type T = (key: TranslationKey, fallback?: string) => string;
@@ -11,8 +10,6 @@ export interface WorkspaceAgent {
   name: string;
   detail: string;
   done: boolean;
-  /** Set only for remotea-spawned agents that own a pane — makes the line clickable. */
-  paneId?: PaneId;
   /** Tool-use count of an observer-parsed agent — feeds the "+N more" summary. */
   toolUses?: number;
   /** A background shell (#276): drawn like an agent, counted apart from them. */
@@ -86,13 +83,13 @@ export const AGENT_LINGER_MS = 10_000;
 /** Key of the synthetic "+N more" summary line appended when the list overflows. */
 export const MORE_KEY = '__more';
 
-function collectSurfacePanes(tree: SplitNode, out: Array<{ surfaceId: SurfaceId; paneId: PaneId }>): void {
+function collectSurfaceIds(tree: SplitNode, out: SurfaceId[]): void {
   if (tree.type === 'leaf') {
-    for (const s of tree.surfaces) out.push({ surfaceId: s.id, paneId: tree.paneId });
+    for (const s of tree.surfaces) out.push(s.id);
     return;
   }
-  collectSurfacePanes(tree.children[0], out);
-  collectSurfacePanes(tree.children[1], out);
+  collectSurfaceIds(tree.children[0], out);
+  collectSurfaceIds(tree.children[1], out);
 }
 
 function observerLines(surfaceId: string, activity: ObserverActivity | undefined, now: number, t: T): WorkspaceAgent[] {
@@ -112,12 +109,6 @@ function observerLines(surfaceId: string, activity: ObserverActivity | undefined
     done: a.done,
     toolUses: a.toolUses,
   }));
-}
-
-function remoteaLine(surfaceId: string, paneId: PaneId, meta: AgentMeta | undefined): WorkspaceAgent | null {
-  if (!meta) return null;
-  const done = meta.status === 'exited';
-  return { key: `remotea:${surfaceId}`, name: meta.label, detail: done ? '✓' : '', done, paneId };
 }
 
 function summarize(ordered: WorkspaceAgent[], t: T): WorkspaceAgent[] {
@@ -149,7 +140,7 @@ export interface WorkspaceAgentsView {
 }
 
 /**
- * Merge observer-parsed subagents and remotea-spawned agents of one workspace
+ * Merge the observer-parsed subagents of one workspace's panes
  * into a single display list, running first, capped at MAX_LINES (3 agents +
  * one "+N more" summary when overflowing). `total`/`running` count the full
  * merged list so callers can report real numbers despite the cap.
@@ -157,18 +148,15 @@ export interface WorkspaceAgentsView {
 export function agentsForWorkspace(
   splitTree: SplitNode,
   claudeActivity: Record<string, ObserverActivity | undefined>,
-  agentMeta: Map<SurfaceId, AgentMeta>,
   now: number,
   t: T = identityT,
 ): WorkspaceAgentsView {
-  const pairs: Array<{ surfaceId: SurfaceId; paneId: PaneId }> = [];
-  collectSurfacePanes(splitTree, pairs);
+  const surfaceIds: SurfaceId[] = [];
+  collectSurfaceIds(splitTree, surfaceIds);
 
   const merged: WorkspaceAgent[] = [];
-  for (const { surfaceId, paneId } of pairs) {
+  for (const surfaceId of surfaceIds) {
     merged.push(...observerLines(surfaceId, claudeActivity[surfaceId], now, t));
-    const remotea = remoteaLine(surfaceId, paneId, agentMeta.get(surfaceId));
-    if (remotea) merged.push(remotea);
   }
 
   // Stable partition: running agents first, done ones after.

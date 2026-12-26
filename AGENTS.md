@@ -36,7 +36,7 @@ npm run build:renderer # Vite production build: BOTH entries (desktop index.html
 npm run build          # Full: tsc + vite + electron-builder
 npm run typecheck      # tsc for the renderer and for main/preload/cli
 npm test               # Vitest unit tests
-npx vitest run tests/unit/pty-manager.test.ts  # one file
+npx vitest run tests/unit/remote-hosts.test.ts  # one file
 npm run lint           # ESLint src/
 npm --prefix remote-server test                # session server, from WSL
 ```

@@ -72,7 +72,7 @@ The phone Remote Console page (`src/renderer/remote/index.html`) is served by ma
 | Item | Why not now |
 |---|---|
 | Validate `event.senderFrame` (main frame, app origin) in `ipcMain` handlers | Today only app windows have the preload, and the app has no iframes. Validating the sender is defence in depth across about 170 handlers, which needs its own change. |
-| Electron fuses (`EnableNodeOptionsEnvironmentVariable`, `EnableNodeCliInspectArguments`, `EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar`) | The `RunAsNode` fuse must stay on, because the CLI shims (`src/cli-bin/remotea*`, `node-runtime.ts`) run `remotea.exe` with `ELECTRON_RUN_AS_NODE=1`. The others change packaging and need a Windows install test. The smoke workflow is now the place to try them. |
+| Electron fuses (`EnableNodeOptionsEnvironmentVariable`, `EnableNodeCliInspectArguments`, `EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar`) | The `RunAsNode` fuse must stay on, because the CLI shims (`src/cli-bin/remotea*`) and the exit watchdog (`exit-watchdog.ts`) run `remotea.exe` with `ELECTRON_RUN_AS_NODE=1`. The others change packaging and need a Windows install test. The smoke workflow is now the place to try them. |
 
 ## Verifying
 
@@ -85,4 +85,3 @@ The phone Remote Console page (`src/renderer/remote/index.html`) is served by ma
   HOME=$S/home USERPROFILE=$S/home SHELL=/bin/bash APPDATA=$S/appdata LOCALAPPDATA=$S/local \
     npx electron . --ozone-platform=headless --smoke --smoke-out=$S/result.json; echo exit=$?
   ```
-  `USERPROFILE` is the fallback working directory for a new terminal (`resolveSpawnCwd`). Without it, the shell's `chdir` fails on Linux.

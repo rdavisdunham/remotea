@@ -20,7 +20,7 @@ import type { IBuffer, IMarker, Terminal } from '@xterm/xterm';
  * where it was; `_reflowSmaller` answers every row a narrow adds with
  * `ybase++`, pushing a line into scrollback even when there are blank rows under
  * the cursor to absorb it. `windowsPty` fixes the equivalent mismatch for a
- * change of ROWS (see windows-pty.ts) but not for reflow.
+ * change of ROWS but not for reflow.
  *
  * So after a column change the two sides disagree about the cursor's row by the
  * number of rows the reflow added or removed inside the viewport — measured

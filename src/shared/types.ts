@@ -110,9 +110,9 @@ export interface SurfaceRef {
   startupCommands?: string[];
   /**
    * Extra environment for this terminal's shell (workspace manifests, #284).
-   * Persisted as WRITTEN: a `${env:NAME}` reference stays a reference and is
-   * resolved by PtyManager when the PTY spawns, so a value pulled from remotea's
-   * own environment (a token, say) never lands in session.json.
+   * Persisted as WRITTEN: a `${env:NAME}` reference stays a reference.
+   * Nothing reads it now: a session runs on a remote host, and main sends
+   * that host none of this computer's environment.
    */
   env?: Record<string, string>;
   /**
@@ -547,33 +547,6 @@ export interface NotificationInfo {
   read: boolean;
 }
 
-// Agent system
-export type AgentId = `agent-${string}`;
-
-export interface AgentInfo {
-  agentId: AgentId;
-  surfaceId: SurfaceId;
-  paneId: PaneId;
-  workspaceId: WorkspaceId;
-  label: string;
-  cmd: string;
-  status: 'spawning' | 'running' | 'exited';
-  exitCode?: number;
-  pid?: number;
-  spawnTime: number;
-}
-
-export interface AgentSpawnParams {
-  cmd: string;
-  label: string;
-  cwd?: string;
-  env?: Record<string, string>;
-  paneId?: PaneId;
-  workspaceId?: WorkspaceId;
-  /** Replace the target pane's sole idle default terminal tab instead of appending. */
-  replaceTab?: boolean;
-}
-
 // Sidebar metadata
 export interface SidebarMetadata {
   gitBranch?: string;
@@ -662,7 +635,6 @@ export const IPC_CHANNELS = {
   PTY_CREATE: 'pty:create',
   PTY_WRITE: 'pty:write',
   PTY_RESIZE: 'pty:resize',
-  PTY_CLEAR: 'pty:clear',
   PTY_KILL: 'pty:kill',
   PTY_HAS: 'pty:has',
   PTY_DATA: 'pty:data',
@@ -792,7 +764,6 @@ export const IPC_CHANNELS = {
   GPU_STALL: 'gpu:stall',
   GPU_RESTARTED: 'gpu:restarted',
   // Agent
-  AGENT_UPDATE: 'agent:update',
   // Hook events (Claude Code hooks → main → renderer)
   HOOK_EVENT: 'hook:event',
   // Claude Code activity (parsed from PTY output → renderer)

@@ -20,10 +20,6 @@
     "!docs/**/*",
     "!tests/**/*"
   ],
-  "asarUnpack": [
-    "node_modules/node-pty/prebuilds/**"
-  ],
-  "afterPack": "build/after-pack.cjs",
   "mac": {
     "icon": "resources/icons/icon.png",
     "target": [

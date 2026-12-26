@@ -4,7 +4,6 @@ import * as path from 'path';
 import { IPC_CHANNELS } from '../../src/shared/types';
 
 // These handler tests never spawn a PTY and must not load platform bindings.
-vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 
 const registeredHandlers = new Map<string, Function>();
 

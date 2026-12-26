@@ -88,40 +88,33 @@ describe('decideClose — close to tray', () => {
 });
 
 describe('closeDialogCopy', () => {
-  it('says "quit" for the last window and names the cost', () => {
-    const copy = closeDialogCopy({ lastWindow: true, ptyCount: 4 });
+  it('says "quit" for the last window', () => {
+    const copy = closeDialogCopy({ lastWindow: true });
     expect(copy.message).toBe('Quit remotea?');
-    expect(copy.detail).toContain('4 terminal sessions');
     expect(copy.confirmLabel).toBe('Quit remotea');
   });
 
-  it('singularises one session', () => {
-    expect(closeDialogCopy({ lastWindow: true, ptyCount: 1 }).detail).toContain('1 terminal session ');
-  });
-
   it('does not threaten a cost that is not there', () => {
-    const copy = closeDialogCopy({ lastWindow: true, ptyCount: 0 });
+    const copy = closeDialogCopy({ lastWindow: true });
     expect(copy.detail).not.toMatch(/terminated/);
   });
 
-  // Terminals on a remote host are not in the count: closing detaches them.
+  // Closing only detaches terminals on a remote host.
   it('says terminals on remote hosts keep running when the last window closes', () => {
-    const copy = closeDialogCopy({ lastWindow: true, ptyCount: 0 });
+    const copy = closeDialogCopy({ lastWindow: true });
     expect(copy.detail).toContain('Terminals on remote hosts keep running');
     expect(copy.detail).toContain('reconnects to them');
   });
 
   it('says the same for a secondary window, and that nothing in it is terminated', () => {
-    const copy = closeDialogCopy({ lastWindow: false, ptyCount: 0 });
+    const copy = closeDialogCopy({ lastWindow: false });
     expect(copy.detail).toContain('Terminals on remote hosts keep running');
     expect(copy.detail).not.toMatch(/terminated/);
   });
 
-  it('says "close" for a secondary window and names no count it cannot know', () => {
-    // Main does not track PTYs per window; a wrong number is worse than none.
-    const copy = closeDialogCopy({ lastWindow: false, ptyCount: 9 });
+  it('says "close" for a secondary window', () => {
+    const copy = closeDialogCopy({ lastWindow: false });
     expect(copy.message).toBe('Close this window?');
-    expect(copy.detail).not.toContain('9');
     expect(copy.detail).toContain('Other remotea windows stay open');
     expect(copy.confirmLabel).toBe('Close window');
   });

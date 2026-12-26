@@ -65,7 +65,7 @@ describe('electron-builder packaging', () => {
   it('finds the resource references it is meant to be checking', () => {
     // Guards the guard: a refactor that renames process.resourcesPath usage
     // would make the scan above vacuously pass.
-    expect(referencedResources().size).toBeGreaterThanOrEqual(6);
+    expect(referencedResources().size).toBeGreaterThanOrEqual(4);
   });
 
   it('ships every extraResources source that exists in-repo', () => {

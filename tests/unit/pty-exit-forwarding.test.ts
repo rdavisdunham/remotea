@@ -4,7 +4,6 @@ import path from 'node:path';
 import { IPC_CHANNELS, type SurfaceId } from '../../src/shared/types';
 import type { PtyExitInfo } from '../../src/shared/remote-hosts-types';
 
-vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 const handlers = new Map<string, Function>();
 let targetWindow: unknown;
 vi.mock('electron', () => ({

@@ -11,11 +11,10 @@ function surface(id: string, patch: Partial<SurfaceRef> = {}): SurfaceRef {
 }
 
 describe('surface labels', () => {
-  it('uses automatic names below custom and explicit agent names', () => {
+  it('uses automatic names below custom names', () => {
     const named = surface('surf-tea', { automaticTitle: 'Login repair', currentCwd: '/repo' });
-    expect(getSurfaceLabel(named, undefined, undefined, undefined, 'Program title')).toBe('Login repair');
+    expect(getSurfaceLabel(named, undefined, undefined, 'Program title')).toBe('Login repair');
     expect(getSurfaceLabel({ ...named, customTitle: 'My task' })).toBe('My task');
-    expect(getSurfaceLabel(named, 'Reviewer')).toBe('Reviewer');
   });
 
   it('labels from resolvedShell, so a spec with arguments stays readable', () => {
@@ -38,35 +37,29 @@ describe('surface labels', () => {
 
   it('still falls back to the requested spec, then the workspace shell', () => {
     expect(getSurfaceLabel(surface('surf-1', { shell: 'cmd.exe' }))).toBe('Command Prompt');
-    expect(getSurfaceLabel(surface('surf-1'), undefined, 'bash.exe')).toBe('Bash');
+    expect(getSurfaceLabel(surface('surf-1'), 'bash.exe')).toBe('Bash');
   });
 
-  it('prefers custom titles over agent and shell labels', () => {
+  it('prefers custom titles over shell labels', () => {
     expect(
       getSurfaceLabel(
         surface('surf-1', { customTitle: 'API', shell: 'pwsh.exe' }),
-        'Agent runner',
         'cmd.exe',
       ),
     ).toBe('API');
-  });
-
-  it('uses agent labels before terminal shell labels', () => {
-    expect(getSurfaceLabel(surface('surf-1', { shell: 'pwsh.exe' }), 'Agent runner')).toBe('Agent runner');
   });
 
   it('uses the surface shell before the workspace shell for terminal labels', () => {
     expect(
       getSurfaceLabel(
         surface('surf-1', { shell: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' }),
-        undefined,
         'cmd.exe',
       ),
     ).toBe('PowerShell');
   });
 
   it('falls back to the workspace shell for terminal labels', () => {
-    expect(getSurfaceLabel(surface('surf-1'), undefined, 'C:\\Windows\\System32\\cmd.exe')).toBe('Command Prompt');
+    expect(getSurfaceLabel(surface('surf-1'), 'C:\\Windows\\System32\\cmd.exe')).toBe('Command Prompt');
   });
 
   it('uses stable labels for non-terminal surface types', () => {
@@ -98,7 +91,6 @@ describe('surface labels', () => {
     expect(
       getSurfaceLabel(
         surface('surf-1', { currentCwd: 'C:\\Users\\me\\coding\\remotea' }),
-        undefined,
         'pwsh.exe',
       ),
     ).toBe('remotea');
@@ -108,7 +100,6 @@ describe('surface labels', () => {
     expect(
       getSurfaceLabel(
         surface('surf-1', { currentCwd: '' }),
-        undefined,
         'pwsh.exe',
       ),
     ).toBe('PowerShell');
@@ -126,7 +117,7 @@ describe('surface labels', () => {
 describe('window titles as tab labels (issue #221)', () => {
   it('labels a terminal from the OSC title its program set', () => {
     expect(
-      getSurfaceLabel(surface('surf-1', { currentCwd: 'C:\\repos\\remotea' }), undefined, undefined, undefined, 'Fix issue #221'),
+      getSurfaceLabel(surface('surf-1', { currentCwd: 'C:\\repos\\remotea' }), undefined, undefined, 'Fix issue #221'),
     ).toBe('Fix issue #221');
   });
 
@@ -134,25 +125,16 @@ describe('window titles as tab labels (issue #221)', () => {
     // The whole reason the title was captured-but-dropped for so long: a tab's
     // name is the user's to set, and a program must not take it back.
     expect(
-      getSurfaceLabel(surface('surf-1', { customTitle: 'API' }), undefined, undefined, undefined, 'Fix issue #221'),
+      getSurfaceLabel(surface('surf-1', { customTitle: 'API' }), undefined, undefined, 'Fix issue #221'),
     ).toBe('API');
-  });
-
-  it('keeps an agent spawn label above the program', () => {
-    // `remotea agent spawn --label reviewer` is the orchestrator naming this
-    // worker, which identifies the pane within a wave better than whatever the
-    // agent's own TUI is announcing this second.
-    expect(
-      getSurfaceLabel(surface('surf-1'), 'reviewer', undefined, undefined, 'Fix issue #221'),
-    ).toBe('reviewer');
   });
 
   it('falls back to the cwd when no title has been set', () => {
     expect(
-      getSurfaceLabel(surface('surf-1', { currentCwd: 'C:\\repos\\remotea' }), undefined, undefined, undefined, undefined),
+      getSurfaceLabel(surface('surf-1', { currentCwd: 'C:\\repos\\remotea' }), undefined, undefined, undefined),
     ).toBe('remotea');
     expect(
-      getSurfaceLabel(surface('surf-1', { currentCwd: 'C:\\repos\\remotea' }), undefined, undefined, undefined, ''),
+      getSurfaceLabel(surface('surf-1', { currentCwd: 'C:\\repos\\remotea' }), undefined, undefined, ''),
     ).toBe('remotea');
   });
 
@@ -161,7 +143,7 @@ describe('window titles as tab labels (issue #221)', () => {
     // reaching this code means something is confused, and the static label is
     // the answer that cannot be wrong.
     expect(
-      getSurfaceLabel(surface('surf-b', { type: 'markdown' }), undefined, undefined, undefined, 'evil'),
+      getSurfaceLabel(surface('surf-b', { type: 'markdown' }), undefined, undefined, 'evil'),
     ).toBe('Markdown');
   });
 });
@@ -171,18 +153,17 @@ describe('template names yield to the program (issue #291)', () => {
     // The reporter's case: a profile named `opencode`, and opencode writing
     // `OC | <session title>` the moment it opens a session.
     const tab = surface('surf-1', { defaultTitle: 'opencode', currentCwd: 'C:\repos\remotea' });
-    expect(getSurfaceLabel(tab, undefined, undefined, undefined, 'OC | Fix the tab labels')).toBe('OC | Fix the tab labels');
+    expect(getSurfaceLabel(tab, undefined, undefined, 'OC | Fix the tab labels')).toBe('OC | Fix the tab labels');
   });
 
   it('shows the profile name, not the folder, until the program sets a title', () => {
     const tab = surface('surf-1', { defaultTitle: 'opencode', currentCwd: 'C:\repos\remotea' });
-    expect(getSurfaceLabel(tab, undefined, undefined, undefined, undefined)).toBe('opencode');
+    expect(getSurfaceLabel(tab, undefined, undefined, undefined)).toBe('opencode');
   });
 
-  it('still ranks an explicit rename and an agent label above both', () => {
+  it('still ranks an explicit rename above both', () => {
     const tab = surface('surf-1', { defaultTitle: 'opencode', customTitle: 'mine' });
-    expect(getSurfaceLabel(tab, undefined, undefined, undefined, 'OC | x')).toBe('mine');
-    expect(getSurfaceLabel(surface('surf-1', { defaultTitle: 'opencode' }), 'reviewer', undefined, undefined, 'OC | x')).toBe('reviewer');
+    expect(getSurfaceLabel(tab, undefined, undefined, 'OC | x')).toBe('mine');
   });
 
   it('keeps a profile name on a non-terminal tab', () => {

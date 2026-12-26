@@ -108,10 +108,6 @@ snapshot-minutes = 5
 mode = "smart"                  # smart | always | off
 prevent-display-sleep = false   # also keep the screen on
 
-[browser]
-# Extra ports that count as dev servers, merged with the built-in list.
-dev-ports = [8501, 4321]
-
 [remote]
 # In a direct SSH pane, SCP local files before inserting their remote paths.
 upload-on-paste = true

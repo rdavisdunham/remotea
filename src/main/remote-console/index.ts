@@ -1,8 +1,8 @@
 /**
  * The Remote Console facade (#254): the only module the rest of main imports.
  *
- * The implementation (`./runtime`) is loaded LAZILY with a bare `require`, the
- * idiom cli-paths.ts already uses. Two reasons. It
+ * The implementation (`./runtime`) is loaded LAZILY with a bare `require`.
+ * Two reasons. It
  * keeps the console's server, ws and crypto work off startup for the (default)
  * user who never turns it on. And tsc does not resolve a bare `require()`, so
  * main compiles whether or not the runtime is present — a `typeof

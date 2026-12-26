@@ -9,14 +9,12 @@ import { IPC_CHANNELS, SurfaceId, WindowId, type InsertionResult, type ExplorerL
 import { observePtyData, clearActivity } from './claude-observer';
 import { createPtyDataBatcher } from './pty-data-batcher';
 import { clearAgentState, noteHumanInput, listAgentStates, observeAgentState } from './agent-state';
-import { PtyManager } from './pty-manager';
 import { TerminalRouter } from './terminal-router';
 import { RemoteHosts } from './remote-hosts';
 import { diag as remoteDiag } from './remote-hosts/diag';
-import { isRemoteShellSpec, parseRemoteShellSpec, remoteShellSpec } from '../shared/remote-shell-spec';
+import { parseRemoteShellSpec, remoteShellSpec } from '../shared/remote-shell-spec';
 import type { HostSaveRequest, HostTestRequest } from '../shared/remote-hosts-types';
 import { isTeaCommand } from '../shared/tea';
-import { PtyLedger, reapOrphans } from './pty-ledger';
 import { SshDetector } from './ssh-detect';
 import { agentIdentity } from './agent-identity';
 import { setDetection, forgetDetection, activeManifests } from './detection-store';
@@ -41,7 +39,6 @@ import { loadUserLocales } from './user-locales';
 import { WindowManager, supportsBackdropMaterial, supportsTransparency, toWindowMaterial } from './window-manager';
 import { refreshShellIconCache, takeIconChangeNotice } from './icon-cache';
 import { defaultOldStateProbe, oldStateNeedsMove } from './old-state-notice';
-import { AgentManager } from './agent-manager';
 import { saveNamedSession, loadNamedSession, listNamedSessions, deleteNamedSession, loadSession } from './session-persistence';
 import { listDir, resolveInRoot } from './explorer-fs';
 import { readCodeFile, writeCodeFile } from './code-file';
@@ -71,15 +68,7 @@ import {
 } from './markdown-file';
 import { grantFilePath, isFilePathGranted, grantRemoteFile, isRemoteFileGranted, grantRemoteMarkdown, remoteMarkdownOrigin } from './file-grants';
 import { getAwakeManager, isKeepAwakeMode } from './awake-manager';
-import { resolveSurfaceEnv } from './surface-env';
 
-// Claimed at module load, before anything can spawn a PTY, so the candidate
-// list is strictly what a PREVIOUS instance left behind (issue #139). The
-// killing half is async and driven from index.ts once the app is up.
-const ptyLedger = new PtyLedger(path.join(getAppDataDir(), 'pty-ledger.json'));
-const orphanCandidates = ptyLedger.takeOver();
-
-const localPty = new PtyManager(ptyLedger);
 // remotea: terminals backed by a remote session server (shell `remote:<host>`).
 // Started from index.ts once the app is ready; see src/main/remote-hosts/.
 const remoteHosts = new RemoteHosts({
@@ -94,9 +83,8 @@ const remoteHosts = new RemoteHosts({
   openExternal: (url) => shell.openExternal(url),
   log: (msg) => console.log(`[remote-hosts] ${msg}`),
 });
-// Same method names as PtyManager, so every existing call site routes local
-// and remote surfaces alike; see terminal-router.ts for where they differ.
-const ptyManager = new TerminalRouter(localPty, remoteHosts);
+// Every terminal operation in main goes through this; see terminal-router.ts.
+const ptyManager = new TerminalRouter(remoteHosts);
 // remotea: declared agent state of remote panes goes to the host's diagnostics log.
 observeAgentState((r) => {
   if (ptyManager.isRemote(r.surfaceId)) {
@@ -104,10 +92,6 @@ observeAgentState((r) => {
   }
 });
 const notificationManager = new NotificationManager();
-// Built on the local PTY manager, so it could only start a process on this
-// computer. Nothing calls its spawn any more (the pipe has no agent.spawn); it
-// still answers agent.list, agent.status and agent.kill, with nothing to report.
-const agentManager = new AgentManager(localPty);
 const insertionQueue = new SurfaceInsertionQueue();
 const surfaceOwners = new Map<SurfaceId, number>();
 // remotea: renderer windows that report their remote tabs (see remote-hosts report()).
@@ -238,14 +222,14 @@ function ownsLiveSurface(surfaceId: unknown, webContents: Electron.WebContents):
  * dropped file can be scp'd to the host the pane is actually on instead of
  * having a local Windows path typed into a remote shell that cannot open it.
  *
- * Module-scoped alongside ptyManager because the surface -> pid mapping it
- * needs lives there. Exported the same way ptyManager and agentManager are,
- * so index.ts can feed it the shell-integration reports directly.
+ * Exported the same way ptyManager is, so index.ts can feed it the
+ * shell-integration reports directly. No terminal runs on this computer, so
+ * it has no process to look up and no surface to sweep.
  */
 export const sshDetector = new SshDetector(
   {
-    getPid: (surfaceId) => ptyManager.getPid(surfaceId as SurfaceId),
-    liveSurfaceIds: () => ptyManager.liveSurfaceIds(),
+    getPid: () => undefined,
+    liveSurfaceIds: () => [],
   },
   undefined,
   // The sweep's other half. One ~550ms PowerShell spawn now answers both "is
@@ -265,19 +249,6 @@ export const sshDetector = new SshDetector(
  * agent-identity.ts for why it cannot live in this module.
  */
 export { agentIdentity };
-
-
-
-/**
- * Tree-kill the PTY subtrees a previously crashed remotea left running (issue
- * #139). Best-effort and unawaited by design — see reapOrphans().
- */
-export function reapOrphanedPtys(): void {
-  reapOrphans(orphanCandidates).then(
-    () => { /* reaped, or nothing to reap */ },
-    (err) => { console.warn('[remotea] orphan reap failed:', err?.message); },
-  );
-}
 
 export function registerIpcHandlers(windowManager: WindowManager): void {
   // Ctrl+wheel captured by the desktop before terminal scrolling consumes it.
@@ -302,24 +273,12 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
 
   ipcMain.handle(IPC_CHANNELS.PTY_CREATE, async (_event, options) => {
     try {
-      const remote = isRemoteShellSpec(options?.shell);
-      const resolvedOptions = remote
-        ? {
-            // A remote session runs on the server: no Windows cwd fallback, and
-            // none of this machine's environment (which may hold secrets) travels.
-            ...options,
-            cwd: options.cwd || '',
-            env: {},
-          }
-        : {
-            ...options,
-            cwd: options.cwd || process.env.USERPROFILE || os.homedir(),
-            // A renderer's env is a surface's (#284): valid keys only, never a
-            // REMOTEA_* identity key, `${env:NAME}` resolved here and only here.
-            env: resolveSurfaceEnv(options?.env, process.env),
-          };
+      // A session runs on the server: no fallback to a directory on this
+      // computer. The router sends the host a launch spec and nothing of this
+      // computer's environment (which may hold secrets).
+      const resolvedOptions = { ...options, cwd: options?.cwd || '' };
       const created = await ptyManager.create(resolvedOptions);
-      if (remote) remoteDiag('ipc.create', { reused: created.reused, unavailable: created.unavailable?.reason ?? null, window: _event.sender.id }, created.id ?? options?.surfaceId);
+      remoteDiag('ipc.create', { reused: created.reused, unavailable: created.unavailable?.reason ?? null, window: _event.sender.id }, created.id ?? options?.surfaceId);
       if (created.unavailable) return created;
       const id = created.id;
       const existingOwner = surfaceOwners.get(id);
@@ -332,24 +291,13 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
         || existingOwner === _event.sender.id;
       if (acceptedOwner) {
         ownSurface(id, _event.sender);
-        // `remotea ssh user@host` puts the whole ssh command line in the REQUESTED
-        // shell spec, which is the one detection source that is authoritative
-        // rather than inferred.
-        //
-        // Deliberately `resolvedOptions.shell` and not `created.shell`: create()
-        // returns the resolved executable with the arguments split off into
-        // `shellExtraArgs`, so `created.shell` is a bare `…\ssh.exe` with no
-        // destination left in it — which parses to nothing at all.
-        // Keep this mutation behind the ownership decision: a different window
-        // can call idempotent PTY_CREATE with a known id, but must not rewrite
-        // where the legitimate owner's next file upload will go.
-        if (!remote) sshDetector.setSurfaceShell(id, resolvedOptions.shell, created.shell, resolvedOptions.cwd);
-        // Same spec, same reason: `remotea agent spawn --cmd claude` and
-        // `--shell "claude --resume"` put the agent's own command line here, so
-        // this pane IS that agent for as long as it lives. Pure string work —
-        // nothing added to the synchronous create path's budget (issue #176).
-        // A remote spec contributes only its command (`remote:desk claude` → claude).
-        agentIdentity.setSurfaceShell(id, remote ? parseRemoteShellSpec(resolvedOptions.shell)?.command ?? '' : resolvedOptions.shell);
+        // The launch spec carries the agent's own command line
+        // (`remote:desk claude --resume x`), so this pane IS that agent for as
+        // long as it lives. Only the command counts (`remote:desk claude` →
+        // claude). Kept behind the ownership decision: a different window can
+        // call idempotent PTY_CREATE with a known id, but must not rewrite
+        // what the legitimate owner's pane is.
+        agentIdentity.setSurfaceShell(id, parseRemoteShellSpec(resolvedOptions.shell)?.command ?? '');
       }
       // Reused PTY (idempotent create — e.g. StrictMode's double create() race):
       // the original create already wired data/exit forwarding. Re-wiring here
@@ -445,13 +393,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     // A reflowed desktop terminal invalidates a phone's snapshot (#254); the
     // console debounces and resnapshots. The phone itself never resizes a PTY.
     remoteTaps.noteResize(id);
-  });
-
-  // Clear terminal buffer (#434). Only the window that owns the pane may clear
-  // its ConPTY; any other sender, or a pane with no live PTY, is ignored.
-  ipcMain.on(IPC_CHANNELS.PTY_CLEAR, (event, id: unknown) => {
-    if (!ownsLiveSurface(id, event.sender)) return;
-    ptyManager.clear(id);
   });
 
   ipcMain.on(IPC_CHANNELS.PTY_KILL, (_event, id: SurfaceId, shellSpec?: unknown) => {
@@ -1548,4 +1489,4 @@ function onPtyExitOnce(surfaceId: SurfaceId, callback: Parameters<TerminalRouter
   if (exited) dispose();
 }
 
-export { ptyManager, remoteHosts, agentManager };
+export { ptyManager, remoteHosts };

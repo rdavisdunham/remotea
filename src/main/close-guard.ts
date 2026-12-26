@@ -100,22 +100,13 @@ export interface CloseDialogCopy {
  * Terminals run on remote hosts, and closing a window or quitting only
  * detaches them, so the text says they keep running instead of naming a cost
  * that is not there.
- *
- * `ptyCount` is the count of processes on THIS computer, which closing does
- * end. It is exact for the last window, so it goes in the text. Main does not
- * track them per window, so for a secondary window the text names no number
- * rather than a wrong one.
  */
-export function closeDialogCopy(opts: { lastWindow: boolean; ptyCount: number }): CloseDialogCopy {
+export function closeDialogCopy(opts: { lastWindow: boolean }): CloseDialogCopy {
   const remote = 'Terminals on remote hosts keep running, and remotea reconnects to them the next time it opens.';
   if (opts.lastWindow) {
-    const n = Math.max(0, Math.floor(opts.ptyCount));
-    const sessions = n === 1 ? '1 terminal session' : `${n} terminal sessions`;
     return {
       message: 'Quit remotea?',
-      detail: n === 0
-        ? `This closes the last remotea window. ${remote}`
-        : `${sessions} on this computer will be terminated, including any agents running in them. ${remote}`,
+      detail: `This closes the last remotea window. ${remote}`,
       confirmLabel: 'Quit remotea',
     };
   }

@@ -101,37 +101,6 @@ describe('loadUserConfig', () => {
     expect(out.errors?.some((e) => e.includes('cursor-style'))).toBe(true);
   });
 
-  it('maps the [browser] section: dev-ports, and ignores the removed browser-panel keys', () => {
-    tmpPath = writeTmp(`
-      [browser]
-      dev-ports = [8501, 4321, 9000]
-      auto-open = false
-      default-url = "http://localhost:3000"
-    `);
-    const out = loadUserConfig(tmpPath);
-    expect(out.errors).toEqual([]);
-    expect(out.browser).toEqual({ devPorts: [8501, 4321, 9000] });
-  });
-
-  it('accepts camelCase browser keys and drops out-of-range ports', () => {
-    tmpPath = writeTmp(`
-      [browser]
-      devPorts = [3000, 70000, 0, 5173]
-    `);
-    const out = loadUserConfig(tmpPath);
-    expect(out.browser?.devPorts).toEqual([3000, 5173]);
-    expect(out.errors?.some((e) => e.includes('dev-ports'))).toBe(true);
-  });
-
-  it('leaves browser undefined when the section is absent', () => {
-    tmpPath = writeTmp(`
-      [terminal]
-      font-size = 13
-    `);
-    const out = loadUserConfig(tmpPath);
-    expect(out.browser).toBeUndefined();
-  });
-
   it('maps remote upload booleans and warns about invalid values', () => {
     tmpPath = writeTmp(`
       [remote]

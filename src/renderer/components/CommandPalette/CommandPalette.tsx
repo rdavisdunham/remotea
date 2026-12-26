@@ -96,7 +96,6 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
   }, []);
   const userSchemes = useStore((state) => state.terminalPrefs.userColorSchemes);
   const oscTitleFor = useOscTitleLookup();
-  const agentMeta = useStore((state) => state.agentMeta);
   const agentStates = useStore((state) => state.agentStates);
   const agentDetections = useStore((state) => state.agentDetections);
   const views = useRemoteRegistry((state) => state.views);
@@ -248,7 +247,7 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
         const quiet = !hasHarness && status.tone === 'idle';
         items.push({
           id: `terminal:${surface.id}`,
-          label: getSurfaceLabel(surface, agentMeta.get(surface.id)?.label, ws.shell, t, oscTitleFor(surface.id)),
+          label: getSurfaceLabel(surface, ws.shell, t, oscTitleFor(surface.id)),
           category: t('palette.category.terminals', 'Terminals'),
           detail: [workspaceName, summary || surface.currentCwd || surface.cwd].filter(Boolean).join(' — '),
           note: quiet ? undefined : status.label,
@@ -291,7 +290,7 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
   }, [
     shortcuts, workspaces, workspaceLabels, activeWorkspaceId, selectWorkspace, onAction, onClose, t,
     savedLayouts, createWorkspaceFromLayout, requestLayoutSave, themes, userSchemes,
-    oscTitleFor, agentMeta, agentStates, agentDetections, views, localAttention,
+    oscTitleFor, agentStates, agentDetections, views, localAttention,
   ]);
 
   // Rank against the query, then keep each category together under one heading.

@@ -311,7 +311,6 @@ This reference does not inspect or edit your configuration. Values omitted from 
 | workspace.snapshot-minutes | 5; rounds/clamps0–240; no camelCase alias | UI offers only 0/5/10/15/30/60 | 481–491 |
 | workspace.keep-awake.mode | smart; smart/always/off | Main awake manager; table spelling keep-awake only | 504–519 |
 | workspace.keep-awake.prevent-display-sleep (preventDisplaySleep) | false; bool | Keep display awake | 522–526 |
-| browser.dev-ports (devPorts) | Empty extra list; bundled ports 3000,3001,4000,4200,5000,5173,5174,8000,8080,8888 (`renderer/dev-ports.ts:11`); array integers1–65535, bad numeric entries dropped/warned | No UI; merged with bundled defaults, reset extras on reload | 540–552 |
 | remote.upload-on-paste (uploadOnPaste) | true; bool | No UI; legacy SSH image/file transfer preference, not remote-host transport or console enablement | 593–610 |
 | remote.upload-on-drop (uploadOnDrop) | true; bool | No UI; legacy SSH dropped-file upload; Shift inverts per-drop | 593–610 |
 | keys."CHORD" | No remaps; text sequence or empty string to swallow | No Settings editor; bytes to terminal, not app action binding | 617–627 |

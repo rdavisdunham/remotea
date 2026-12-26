@@ -160,7 +160,7 @@ describe("getWorkspaceLabel — an agent's status glyph", () => {
 
   it('leaves the tab its raw title', () => {
     // Guard: the glyph is the tab's live status, and only the workspace NAME drops it.
-    expect(getSurfaceLabel(s(), undefined, undefined, undefined, '◐ Hello greeting reply')).toBe('◐ Hello greeting reply');
+    expect(getSurfaceLabel(s(), undefined, undefined, '◐ Hello greeting reply')).toBe('◐ Hello greeting reply');
   });
 });
 

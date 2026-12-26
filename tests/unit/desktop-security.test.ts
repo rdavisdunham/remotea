@@ -20,7 +20,7 @@ const repo = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => fs.readFileSync(path.join(repo, rel), 'utf8');
 
 describe('main window webPreferences', () => {
-  const prefs = mainWindowWebPreferences('/app/dist/preload/index.js', { homeDir: 'C:\\Users\\me', osRelease: '10.0.26200' });
+  const prefs = mainWindowWebPreferences('/app/dist/preload/index.js', { homeDir: 'C:\\Users\\me' });
 
   it('matches the table in docs/remotea/desktop-security.md', () => {
     expect(prefs).toEqual({
@@ -33,7 +33,7 @@ describe('main window webPreferences', () => {
       webSecurity: true,
       allowRunningInsecureContent: false,
       webviewTag: false,
-      additionalArguments: [encodeHostInfoArg({ homeDir: 'C:\\Users\\me', osRelease: '10.0.26200' })],
+      additionalArguments: [encodeHostInfoArg({ homeDir: 'C:\\Users\\me' })],
     });
   });
 
@@ -57,7 +57,7 @@ describe('main window webPreferences', () => {
 
 describe('host info for the sandboxed preload', () => {
   it('round-trips spaces, unicode and quotes through argv', () => {
-    const info = { homeDir: 'C:\\Users\\Zoë "Q" Smith', osRelease: '10.0.22631' };
+    const info = { homeDir: 'C:\\Users\\Zoë "Q" Smith' };
     const arg = encodeHostInfoArg(info);
     expect(arg.startsWith(HOST_INFO_ARG_PREFIX)).toBe(true);
     expect(arg).not.toMatch(/[\s"]/);
@@ -65,10 +65,10 @@ describe('host info for the sandboxed preload', () => {
   });
 
   it('degrades to empty strings, never throws', () => {
-    expect(decodeHostInfoArg(undefined)).toEqual({ homeDir: '', osRelease: '' });
-    expect(decodeHostInfoArg(['x'])).toEqual({ homeDir: '', osRelease: '' });
-    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}%E0%A4%A`])).toEqual({ homeDir: '', osRelease: '' });
-    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}${encodeURIComponent('{"homeDir":5}')}`])).toEqual({ homeDir: '', osRelease: '' });
+    expect(decodeHostInfoArg(undefined)).toEqual({ homeDir: '' });
+    expect(decodeHostInfoArg(['x'])).toEqual({ homeDir: '' });
+    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}%E0%A4%A`])).toEqual({ homeDir: '' });
+    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}${encodeURIComponent('{"homeDir":5}')}`])).toEqual({ homeDir: '' });
   });
 });
 

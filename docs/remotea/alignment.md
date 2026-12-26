@@ -37,8 +37,8 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 
 | Existing foundation | Destination / compatibility contract |
 |---|---|
-| PtyManager and native shell discovery | Retained for standalone Windows use; router removes the explicit `local:` system-shell marker before local creation |
-| Local AgentManager | Continues using its local PTY API; no local Eridani executor is assembled |
+| PtyManager and native shell discovery | Removed. The app starts no shell on this computer; the router refuses a launch that names no remote host |
+| Local AgentManager | Removed with the local PTY manager; no local Eridani executor is assembled |
 | TerminalRouter and host protocol | Existing `remote:<host> [command]` retained; missing/malformed hosts never fall back to local launch or termination |
 | CLI and shell integration | The `remotea` command and shims, `REMOTEA_*` variables and named-pipe identities use remotea names; the move command carried old installs over once, with no aliases. The preload bridge is `window.remotea`; other code-only names stay until the code-only renames |
 | Settings and TOML | Settings keys are `remotea-*`, the config folder is `~/.remotea` and the project file is `.remotea.json`; the move command carries the old `wmux-*` keys and `~/.wmux` over once, with no mass reset |

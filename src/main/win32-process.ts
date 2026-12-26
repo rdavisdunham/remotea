@@ -1,12 +1,9 @@
 /**
  * win32-process.ts — one way to ask Windows about running processes.
  *
- * Two callers need this and must not disagree about how it is done: the orphan
- * reaper (`pty-ledger.ts`, issue #139) and the ssh probe behind remote file
- * upload (`ssh-detect.ts`). Both had grown their own copy of the same
- * invocation, which is how the security-relevant part — resolving
- * `powershell.exe` by absolute path so a writeable PATH directory cannot shadow
- * it — ended up stated twice.
+ * The ssh probe behind remote file upload (`ssh-detect.ts`) calls it. The
+ * security-relevant part — resolving `powershell.exe` by absolute path so a
+ * writeable PATH directory cannot shadow it — is stated here once.
  *
  * `Get-CimInstance` rather than `wmic`, which is being removed from Windows.
  * The generated command deliberately contains no double quotes, so nothing

@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
-import net from 'net';
-import os from 'os';
 import path from 'path';
-import { execFileSync, spawn } from 'child_process';
-import { gitBashIntegrationArgs, GIT_BASH_LOGIN_ARGS } from '../../src/main/git-bash';
-import { buildShellArgs, gitBashArgs } from '../../src/main/pty-manager';
-import { WSL_ENV_PASSTHROUGH } from '../../src/main/pane-browser-env';
+import { execFileSync } from 'child_process';
 
 /**
  * Issues #427 and #428: the bash integration reported nothing from Git Bash or
@@ -19,8 +14,6 @@ import { WSL_ENV_PASSTHROUGH } from '../../src/main/pane-browser-env';
 
 const ROOT = path.join(__dirname, '..', '..');
 const SH = path.join(ROOT, 'src', 'shell-integration', 'remotea-bash-integration.sh');
-const INTEGRATION_DIR = path.dirname(SH);
-const CLI = path.join(ROOT, 'resources', 'cli', 'remotea.js');
 const GIT_BASH = path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe');
 const hasGitBash = process.platform === 'win32' && fs.existsSync(GIT_BASH);
 
@@ -35,79 +28,6 @@ describe('shell scripts ship with LF (#428)', () => {
     expect(rules).toContain('*.sh text eol=lf');
     // No later line may take the integration back to CRLF.
     expect(rules.filter((l) => /remotea-bash-integration|\.sh\b/.test(l) && /eol=crlf/.test(l))).toEqual([]);
-  });
-});
-
-describe('Git Bash loads the integration (#427)', () => {
-  const script = 'C:\\remotea\\resources\\shell-integration\\remotea-bash-integration.sh';
-
-  it('a login "Git Bash" pane trades --login for --init-file and asks the script for the login files', () => {
-    expect(gitBashIntegrationArgs(GIT_BASH, GIT_BASH_LOGIN_ARGS, script)).toEqual({
-      args: ['--init-file', 'C:/remotea/resources/shell-integration/remotea-bash-integration.sh', '-i'],
-      login: true,
-    });
-  });
-
-  it('a launcher path with no args stays a non-login shell', () => {
-    expect(gitBashIntegrationArgs(GIT_BASH, [], script)?.login).toBe(false);
-  });
-
-  it('leaves the user\'s own args, a raw usr\\bin bash and the WSL launcher alone', () => {
-    expect(gitBashIntegrationArgs(GIT_BASH, ['--norc'], script)).toBeNull();
-    expect(gitBashIntegrationArgs(GIT_BASH, ['-c', 'make'], script)).toBeNull();
-    expect(gitBashIntegrationArgs('C:\\Program Files\\Git\\usr\\bin\\bash.exe', [], script)).toBeNull();
-    expect(gitBashIntegrationArgs('C:\\Windows\\System32\\bash.exe', [], script)).toBeNull();
-    expect(gitBashIntegrationArgs('C:\\Windows\\System32\\cmd.exe', [], script)).toBeNull();
-  });
-
-  it('sets the prologue\'s variables only when it injects', () => {
-    const env: Record<string, string> = {};
-    expect(gitBashArgs(GIT_BASH, GIT_BASH_LOGIN_ARGS, INTEGRATION_DIR, env)?.[0]).toBe('--init-file');
-    expect(env).toEqual({ REMOTEA_BASH_INIT: '1', REMOTEA_BASH_LOGIN: '1' });
-
-    const plain: Record<string, string> = {};
-    gitBashArgs(GIT_BASH, [], INTEGRATION_DIR, plain);
-    expect(plain).toEqual({ REMOTEA_BASH_INIT: '1' });
-  });
-
-  it('starts bash as asked when the script is missing, rather than skipping ~/.bashrc', () => {
-    const env: Record<string, string> = {};
-    expect(gitBashArgs(GIT_BASH, GIT_BASH_LOGIN_ARGS, path.join(os.tmpdir(), 'remotea-no-such-dir-427'), env)).toBeNull();
-    expect(env).toEqual({});
-  });
-});
-
-describe('WSLENV lets a Windows helper started in the pane reach remotea (#428)', () => {
-  const flags = new Map(WSL_ENV_PASSTHROUGH.split(':').map((entry) => {
-    const [name, flag = ''] = entry.split('/');
-    return [name, flag] as const;
-  }));
-
-  it('carries the surface, the pipe and the token both ways', () => {
-    for (const name of ['REMOTEA', 'REMOTEA_SURFACE_ID', 'REMOTEA_PIPE', 'REMOTEA_PIPE_TOKEN']) {
-      expect(flags.get(name), name).toBe('');
-    }
-    // Translated both ways: /mnt/c/... inside, C:\... for node.exe.
-    expect(flags.get('REMOTEA_CLI')).toBe('p');
-  });
-
-  it('keeps one-way what Windows must not get back', () => {
-    expect(flags.get('BROWSER')).toBe('u');
-    expect(flags.get('REMOTEA_REMOTE')).toBe('u');
-    expect(flags.get('REMOTEA_REMOTE_TOKEN')).toBe('u');
-    expect(flags.get('REMOTEA_WSL_NODE')).toBe('up');
-  });
-
-  it('never hands REMOTEA_NODE in: the cli-bin shim would run node.exe on a /mnt script path', () => {
-    expect(flags.has('REMOTEA_NODE')).toBe(false);
-  });
-
-  it('a WSL pane gets the runtime and the script the integration needs', () => {
-    const env: Record<string, string> = { REMOTEA_NODE: 'C:\\Program Files\\nodejs\\node.exe' };
-    buildShellArgs('wsl', env, INTEGRATION_DIR, undefined);
-    expect(env.REMOTEA_WSL_NODE).toBe('C:\\Program Files\\nodejs\\node.exe');
-    expect(env.REMOTEA_BASH_SCRIPT).toBe(SH);
-    expect(env.WSLENV).toContain('REMOTEA_BASH_SCRIPT/up');
   });
 });
 
@@ -158,94 +78,4 @@ describe.skipIf(!hasGitBash)('transport resolution', () => {
     ]);
     expect(out).toBe('||');
   });
-});
-
-/**
- * End to end: Git's launcher started the way pty-manager starts it, a fake
- * remotea pipe, and the real CLI carrying the reports. What arrives is what main
- * would get.
- */
-async function gitBashSession(login: boolean, commands: string[]): Promise<{ output: string; lines: string[] }> {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'remotea-gitbash-home-'));
-  // The long-name spelling: a CI runner's tmpdir is 8.3 (RUNNER~1), and the
-  // shell reports the directory under its long name.
-  const target = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'remotea-gitbash-cd-')));
-  fs.writeFileSync(path.join(home, '.bashrc'), 'echo "RC=bashrc"\n');
-  fs.writeFileSync(path.join(home, '.bash_profile'), 'echo "RC=profile"\n');
-  const pipe = `\\\\.\\pipe\\remotea-gitbash-${process.pid}-${login ? 'l' : 'n'}`;
-  const lines: string[] = [];
-  const server = net.createServer((socket) => {
-    let buf = '';
-    socket.on('data', (d) => {
-      buf += d.toString();
-      if (buf.includes('\n')) {
-        lines.push(buf.trim().replace(/^auth \S+ /, ''));
-        socket.end('ok\n');
-      }
-    });
-    socket.on('error', () => {});
-  });
-  await new Promise<void>((resolve) => server.listen(pipe, resolve));
-  try {
-    const env: Record<string, string> = {
-      ...(process.env as Record<string, string>),
-      HOME: home,
-      REMOTEA: '1', REMOTEA_SURFACE_ID: 'surf-gitbash', REMOTEA_PIPE: pipe, REMOTEA_PIPE_TOKEN: 'tok',
-      REMOTEA_CLI: CLI, REMOTEA_NODE: process.execPath,
-    };
-    const args = gitBashArgs(GIT_BASH, login ? GIT_BASH_LOGIN_ARGS : [], INTEGRATION_DIR, env);
-    expect(args).not.toBeNull();
-    const output = await new Promise<string>((resolve, reject) => {
-      const child = spawn(GIT_BASH, args as string[], { cwd: os.tmpdir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
-      let out = '';
-      child.stdout.on('data', (d) => { out += d.toString(); });
-      child.stderr.on('data', (d) => { out += d.toString(); });
-      child.on('error', reject);
-      child.on('exit', () => resolve(out));
-      child.stdin.write(`cd '${target.replace(/\\/g, '/')}'\n`);
-      for (const c of commands) child.stdin.write(`${c}\n`);
-      child.stdin.end('exit\n');
-    });
-    // The reports are backgrounded node processes; give the last ones time.
-    const deadline = Date.now() + 15_000;
-    while (Date.now() < deadline && !lines.some((l) => l.startsWith(`report_pwd surf-gitbash ${target}`))) {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    await new Promise((r) => setTimeout(r, 1500));
-    return { output, lines: lines.map((l) => l.replace(target, '<target>')) };
-  } finally {
-    server.close();
-    fs.rmSync(home, { recursive: true, force: true });
-    fs.rmSync(target, { recursive: true, force: true });
-  }
-}
-
-describe.skipIf(!hasGitBash)('a Git Bash pane reports a cwd remotea can restore (#427)', () => {
-  it('reports the cwd after `cd` as a Windows path, through the pipe', async () => {
-    const { lines } = await gitBashSession(true, []);
-    expect(lines).toContain('report_pwd surf-gitbash <target>');
-    // Never the MSYS spelling, which isPosixPath reads as a WSL path.
-    expect(lines.filter((l) => /^report_pwd surf-gitbash \//.test(l))).toEqual([]);
-  }, 60_000);
-
-  it('reads the login files for a login pane, ~/.bashrc otherwise, and clears its own variables', async () => {
-    const probe = 'echo "INIT=${REMOTEA_BASH_INIT-unset} LOGIN=${REMOTEA_BASH_LOGIN-unset}"';
-    const login = await gitBashSession(true, [probe]);
-    expect(login.output).toContain('RC=profile');
-    expect(login.output).not.toContain('RC=bashrc');
-    expect(login.output).toContain('INIT=unset LOGIN=unset');
-
-    const plain = await gitBashSession(false, [probe]);
-    expect(plain.output).toContain('RC=bashrc');
-    expect(plain.output).not.toContain('RC=profile');
-  }, 120_000);
-
-  it('reports "running" once per command line, not once per simple command', async () => {
-    const { lines } = await gitBashSession(false, ['true; true; true']);
-    const running = lines.filter((l) => / running$/.test(l)).length;
-    const idle = lines.filter((l) => / idle$/.test(l)).length;
-    // One per command line typed (cd, the loop, exit), never more than the prompts.
-    expect(running).toBeLessThanOrEqual(3);
-    expect(idle).toBeGreaterThanOrEqual(2);
-  }, 60_000);
 });

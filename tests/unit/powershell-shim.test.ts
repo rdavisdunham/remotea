@@ -3,13 +3,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import {
-  POWERSHELL_HOSTS,
-  SHIM_PROBE_MARKER,
-  probePowerShellShim,
-  type ProbeOutcome,
-  type ShimProbeDeps,
-} from '../../src/main/powershell-shim';
+
+const POWERSHELL_HOSTS = ['powershell.exe', 'pwsh.exe'];
 
 /**
  * PowerShell callers lost their argument quoting through remotea.cmd (issue #154):
@@ -23,71 +18,13 @@ import {
  * which is why the fix is a .ps1 (PowerShell prefers it over every PATHEXT
  * entry and splats @args natively) and not more careful batch quoting.
  *
- * A .ps1 PowerShell refuses to run is a hard error with no fallback to the .cmd
- * beside it, so the shim only goes on PATH once a probe from its own directory
- * has actually run. These tests pin that gate, and — where a PowerShell host
- * exists — that the shim really does deliver the reported argument intact.
+ * These tests pin what the shim file does, and — where a PowerShell host
+ * exists — that it really does deliver the reported argument intact.
  */
 
 const SHIM_DIR = path.join(__dirname, '..', '..', 'src', 'cli-bin-ps');
 
-const deps = (
-  outcomes: Record<string, ProbeOutcome>,
-  hosts: string[] = POWERSHELL_HOSTS,
-): ShimProbeDeps => ({
-  hosts,
-  run: async (exe) => outcomes[exe] ?? { status: 'missing' },
-});
-
-const ran = (stdout: string): ProbeOutcome => ({ status: 'ran', stdout });
-
-describe('PowerShell shim gate (issue #154)', () => {
-  it('enables the shim when every installed host runs the probe', async () => {
-    const ok = await probePowerShellShim(SHIM_DIR, deps({
-      'powershell.exe': ran(`${SHIM_PROBE_MARKER}\n`),
-      'pwsh.exe': ran(`${SHIM_PROBE_MARKER}\n`),
-    }));
-    expect(ok).toBe(true);
-  });
-
-  it('enables it when the only installed host runs it', async () => {
-    // pwsh-only machines are common; an absent host cannot be broken by a shim
-    // it never resolves.
-    const ok = await probePowerShellShim(SHIM_DIR, deps({ 'pwsh.exe': ran(SHIM_PROBE_MARKER) }));
-    expect(ok).toBe(true);
-  });
-
-  it('refuses when ANY installed host blocks scripts', async () => {
-    // Restricted is the Windows PowerShell 5.1 default, and a user's panes and
-    // their children do not all run the same host. One refusal is one place
-    // `remotea` would stop working entirely — worse than the quoting bug.
-    const ok = await probePowerShellShim(SHIM_DIR, deps({
-      'powershell.exe': ran(''),
-      'pwsh.exe': ran(`${SHIM_PROBE_MARKER}\n`),
-    }));
-    expect(ok).toBe(false);
-  });
-
-  it('refuses when no host could be probed at all', async () => {
-    // Unverified is not the same as unused: PATH is where the risk lives.
-    expect(await probePowerShellShim(SHIM_DIR, deps({}))).toBe(false);
-  });
-
-  it('refuses on output that is not the marker (a profile banner, an error)', async () => {
-    const ok = await probePowerShellShim(SHIM_DIR, deps({
-      'pwsh.exe': ran('cannot be loaded because running scripts is disabled'),
-    }));
-    expect(ok).toBe(false);
-  });
-
-  it('ships the probe script the gate executes, next to the shim it vouches for', () => {
-    // Same directory and same origin, or the probe stops being representative
-    // of the file it is clearing.
-    expect(fs.existsSync(path.join(SHIM_DIR, 'remotea.ps1'))).toBe(true);
-    expect(fs.readFileSync(path.join(SHIM_DIR, 'remotea-shim-probe.ps1'), 'utf-8'))
-      .toContain(SHIM_PROBE_MARKER);
-  });
-
+describe('PowerShell shim (issue #154)', () => {
   it('passes arguments through natively instead of re-exposing them to a shell', () => {
     const shim = fs.readFileSync(path.join(SHIM_DIR, 'remotea.ps1'), 'utf-8');
     expect(shim).toContain('@args');
@@ -99,8 +36,7 @@ describe('PowerShell shim gate (issue #154)', () => {
  * The reported repro, end to end: does `>` inside a free-form argument survive?
  *
  * Skipped where no PowerShell exists (CI on Linux). Where one does, this is the
- * assertion that would have caught the bug — the unit tests above only pin the
- * gate, not the quoting behaviour that motivated it.
+ * assertion that would have caught the bug.
  */
 const powershell = (() => {
   if (process.platform !== 'win32') return null;

@@ -317,9 +317,7 @@ describe('quitting the desktop', () => {
     // RemoteHosts.detachAllNow over a fake client map: detach only, no close / groupClose intent.
     const hosts = { clients: new Map([['desk', client]]) };
     const remote = { detachAllNow: () => RemoteHosts.prototype.detachAllNow.call(hosts as never) };
-    const local = { killAll: vi.fn() };
-    new TerminalRouter(local as never, remote as never).killAll();
-    expect(local.killAll).toHaveBeenCalled();
+    new TerminalRouter(remote as never).killAll();
     expect(client.detachNow).toHaveBeenCalled();
     expect(client.kill).not.toHaveBeenCalled();
     expect(client.intent).not.toHaveBeenCalled();

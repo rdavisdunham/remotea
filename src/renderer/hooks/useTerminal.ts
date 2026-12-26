@@ -43,7 +43,6 @@ import {
 } from '../utils/alt-screen-owner';
 import { forgetSurfaceShellState, treeSurfaceIds, workspaceShellState } from '../utils/surface-shell-state';
 import { forgetProgressTurn, noteSurfaceProgress } from '../utils/progress-turn';
-import { windowsPtyCompat } from '../utils/windows-pty';
 import { ReplayHold } from '../utils/replay-hold';
 import { RemountSnapshotCache, serializeRemountSnapshot } from '../utils/remount-snapshot';
 import { anchorViewportLikeConpty, captureCursorLine, captureViewportTop, restoreCursorLine } from '../utils/conpty-anchor';
@@ -1153,12 +1152,6 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
       // Read at click time, so referencing `terminal` here is safe (#280).
       linkHandler: links.linkHandler,
       scrollback: prefs.scrollbackLines || 10000,
-      // Every remotea PTY is ConPTY, and xterm grows rows differently for one.
-      // Without this a pane that gets TALLER (an adjacent pane closed, the
-      // window resized) leaves xterm and ConPTY disagreeing about which row the
-      // cursor is on, and the prompt strands itself in the middle of old output.
-      // See utils/windows-pty.ts for the mechanism.
-      windowsPty: remoteSpec ? undefined : windowsPtyCompat(window.remotea?.system?.osRelease ?? ''),
       // ConPTY reflows the cursor's line on a column change and sends nothing
       // after it; xterm's default leaves that line at the width it was drawn
       // at, so a prompt first drawn in a narrower pane stayed broken there
@@ -1211,16 +1204,15 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     });
 
     // Suppress xterm's automatic Primary Device Attributes (DA1) reply — the
-    // main process answers DA1 instead (see DA1_QUERY in pty-manager.ts).
+    // session server answers DA1 instead (remote-server/src/queries.ts).
     //
     // xterm would otherwise answer a DA1 query (`\x1b[c` / `\x1b[0c`) by emitting
     // a reply through onData that we forward to the PTY. With the image addon
-    // loaded that reply is `\x1b[?62;4;9;22c`. Because the PTY↔renderer hop is
-    // multi-process, that reply arrives too late: it lands after the shell has
-    // drawn its prompt, so oh-my-posh/PSReadLine echo it as a typed line (the
-    // `[?62;4;9;22c` junk) and re-render. The main process now answers the same
-    // probe in-process (instant), so we must stop xterm sending its slow
-    // duplicate — otherwise the late reply leaks again.
+    // loaded that reply is `\x1b[?62;4;9;22c`. Because the PTY↔renderer hop
+    // crosses processes and the network, that reply arrives too late: it lands
+    // after the shell has drawn its prompt, which echoes it as a typed line (the
+    // `[?62;4;9;22c` junk) and re-renders. The server answers the same probe
+    // next to the PTY, so we must stop xterm sending its slow duplicate.
     //
     // Registered AFTER the image addon so it wins precedence: xterm runs CSI
     // handlers newest-first and stops at the first returning true, so neither the
@@ -2024,15 +2016,6 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     // is exactly the "pty created = shell listening" assumption #251 is about:
     // cmd took 372 ms to be ready on the reporter's machine, pwsh 1.5 s.
 
-    // A shell spec that could not be resolved used to fall back to the default
-    // shell with nothing but a console.warn in main (#252): a Settings choice
-    // remotea could not honour looked exactly like one it ignored. Say so in the
-    // pane, once, before the shell's own output.
-    const noteShellFallback = (created: { shell: string; shellFallbackFrom?: string }) => {
-      if (!created.shellFallbackFrom) return;
-      terminal.writeln(`\x1b[33m[remotea] shell "${created.shellFallbackFrom}" was not found; started ${created.shell} instead.\x1b[0m`);
-    };
-
     // Resolve effective shell: explicit (workspace) > user default preference > main-process fallback.
     // Read prefs at spawn time so changing the default later doesn't re-spawn live PTYs.
     const effectiveShell = withPreference(shell, useStore.getState().workspacePrefs.defaultShell);
@@ -2091,7 +2074,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
           // remotea: a remote session is filed under this workspace's shared group (created on first use).
           const remoteGroup = remoteSpec ? ensureRemoteGroup(surfaceId, remoteSpec.hostId) : null;
           window.remotea.pty.create({ shell: effectiveShell, cwd: effectiveCwd, env: envRef.current ?? {}, surfaceId, startupCommands: spawnCommands, cols: initialCols, rows: initialRows, ...(remoteGroup ? { remote: remoteGroup } : {}) })
-            .then((created: { id: string; shell: string; launchShell?: string; reused: boolean; shellFallbackFrom?: string; snapshot?: TerminalSnapshot; unavailable?: PtyExitInfo; remote?: boolean }) => {
+            .then((created: { id: string; shell: string; launchShell?: string; reused: boolean; snapshot?: TerminalSnapshot; unavailable?: PtyExitInfo; remote?: boolean }) => {
               // PTY persists (keep-alive); a remount re-attaches via pty.has.
               if (disposed) return;
               if (created.unavailable) {
@@ -2103,7 +2086,6 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
               // `reused`: StrictMode's second mount loses the has() race and
               // lands here on the PTY its first mount just created.
               restoreSurfaceState(created.reused, created.snapshot);
-              noteShellFallback(created);
               attachToPty(created.id);
             })
             .catch((err: unknown) => terminal.writeln(`\r\n\x1b[31m[failed to create PTY: ${err}]\x1b[0m`));
@@ -2112,11 +2094,10 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     } else {
       // No surfaceId hint — always create new PTY
       window.remotea.pty.create({ shell: effectiveShell, cwd: effectiveCwd, env: envRef.current ?? {}, startupCommands: startupCommandsRef.current, cols: initialCols, rows: initialRows })
-        .then((created: { id: string; shell: string; launchShell?: string; reused: boolean; shellFallbackFrom?: string }) => {
+        .then((created: { id: string; shell: string; launchShell?: string; reused: boolean }) => {
           if (disposed) return;
           setResolvedShellForSurface(surfaceId, created.shell, created.launchShell);
           restoreSurfaceState(created.reused);
-          noteShellFallback(created);
           attachToPty(created.id);
         })
         .catch((err: unknown) => terminal.writeln(`\r\n\x1b[31m[failed to create PTY: ${err}]\x1b[0m`));
@@ -2287,7 +2268,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
       if (!term || replayHoldRef.current.isHolding) return;
       // The prompt list stays; its markers and anchor go, a prompt in progress
       // is re-based, and ConPTY is cleared before xterm (utils/terminal-clear.ts).
-      clearTerminalBuffer(term, surfaceId, ptyIdRef.current, window.remotea?.pty?.clear);
+      clearTerminalBuffer(term, surfaceId);
     };
     document.addEventListener('remotea:clear-terminal-buffer', handler);
     return () => document.removeEventListener('remotea:clear-terminal-buffer', handler);

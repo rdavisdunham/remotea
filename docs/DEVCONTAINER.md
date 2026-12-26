@@ -1,5 +1,10 @@
 # Driving remotea from a devcontainer
 
+> The app now opens terminals on remote hosts only, and a session on a host
+> reports through that host's session server. This guide covers the older
+> case of a pane in WSL on the same PC as the app, which the app no longer
+> starts. The bridge and the reports it describes are still in the CLI.
+
 remotea runs on Windows, but a Claude Code session often does not: it runs in a
 Linux devcontainer on top of WSL2 + Docker. Nothing in that container can open
 `\\.\pipe\remotea`, so the `remotea` CLI, the Claude Code hooks and the shell
@@ -75,8 +80,8 @@ remotea bridge --wsl --port 9787
 `--wsl` binds `0.0.0.0` instead of `127.0.0.1`, after checking that this really
 is a WSL distro and that it runs NAT networking. If it refuses, read
 [Mirrored networking](#mirrored-networking). If `remotea` is not on your `PATH`
-inside WSL2, invoke the shipped CLI directly — any remotea pane exports `REMOTEA_CLI`
-for exactly this:
+inside WSL2, invoke the shipped CLI directly, with `REMOTEA_CLI` set to the
+path of `resources/cli/remotea.js` in the app's install folder:
 
 ```bash
 node "$REMOTEA_CLI" bridge --wsl --port 9787

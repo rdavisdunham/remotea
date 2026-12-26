@@ -41,10 +41,9 @@ function TerminalRow({
   onAnswer(session: ClaudeSessionView, choiceId: string): void;
 }) {
   const t = useT();
-  const agentLabel = useStore(state => state.agentMeta.get(surface.id)?.label);
   const { host, session, state, unread, status, hasHarness } = useChatAttention(surface.id, reportedState(sessionControl));
   const uiMode = useStore(state => state.appearancePrefs.uiMode);
-  const label = getSurfaceLabel(surface, agentLabel, workspace.shell, t, oscTitle);
+  const label = getSurfaceLabel(surface, workspace.shell, t, oscTitle);
   const activityLabel = sessionControl?.answerPending || (state === 'working' && sessionControl?.working)
     ? activityDetail || status.label : status.label;
   const statusLabel = `${activityLabel}${host && !host.connected ? ' · offline' : ''}`;

@@ -249,7 +249,7 @@ function tree(): SplitNode {
 }
 
 function view(now = Date.now()) {
-  return agentsForWorkspace(tree(), { [surf]: getActivity(surf) as any }, new Map(), now);
+  return agentsForWorkspace(tree(), { [surf]: getActivity(surf) as any }, now);
 }
 
 function startShell(id: string, detail = 'Run the backend check') {

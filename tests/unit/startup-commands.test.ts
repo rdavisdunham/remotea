@@ -11,7 +11,6 @@ import {
   type StartupGateEvent,
   type StartupGateState,
 } from '../../src/main/startup-commands';
-import { looksLikePrompt as reexported } from '../../src/main/agent-manager';
 
 /**
  * Issue #251: startup commands (restore's `claude --resume <id>` among them)
@@ -62,10 +61,6 @@ describe('readiness classification', () => {
   it('does not treat a banner as a prompt', () => {
     expect(classifyStartupChunk('Loading personal and system profiles took 812ms.\r\n')).toBe('quiet');
     expect(classifyStartupChunk('Microsoft Windows [Version 10.0.26200]\r\n')).toBe('quiet');
-  });
-
-  it('agent-manager still exports the same looksLikePrompt', () => {
-    expect(reexported).toBe(looksLikePrompt);
   });
 });
 

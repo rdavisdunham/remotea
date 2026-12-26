@@ -221,12 +221,11 @@ export default function WorkspaceRow({
   }));
   const wsProgress = useMemo(() => aggregateProgress(wsProgressEntries), [wsProgressEntries]);
 
-  // ── Unified agent list (observer subagents + remotea-spawned agents) ──
-  const agentMeta = useStore((state) => state.agentMeta);
+  // ── Agent list (observer subagents) ──
   const doneAtRef = useRef<number | null>(null);
   const wsAgents = useMemo<WorkspaceAgentsView>(() => {
     const now = Date.now();
-    const view = agentsForWorkspace(workspace.splitTree, claudeActivity ?? {}, agentMeta, now, t);
+    const view = agentsForWorkspace(workspace.splitTree, claudeActivity ?? {}, now, t);
     if (view.lines.length === 0) { doneAtRef.current = null; return EMPTY_AGENTS_VIEW; }
     // A running background shell keeps the lines up as much as an agent does (#276).
     const linger = resolveAgentLinger(view.running + view.shells === 0, doneAtRef.current, now);
@@ -236,7 +235,7 @@ export default function WorkspaceRow({
     // lands on the same state.
     doneAtRef.current = linger.doneAt;
     return linger.visible ? view : EMPTY_AGENTS_VIEW;
-  }, [workspace.splitTree, claudeActivity, agentMeta, tick, t]);
+  }, [workspace.splitTree, claudeActivity, tick, t]);
   const runningAgentCount = wsAgents.running;
 
   // Use the same sources and precedence as the window-wide roster (#235).
@@ -584,12 +583,7 @@ export default function WorkspaceRow({
               className={[
                 'workspace-row__agent',
                 agent.done ? 'workspace-row__agent--done' : '',
-                agent.paneId ? 'workspace-row__agent--clickable' : '',
               ].filter(Boolean).join(' ')}
-              onClick={agent.paneId ? (e) => {
-                e.stopPropagation();
-                onFocusAgentPane?.(agent.paneId!);
-              } : undefined}
             >
               <span className="workspace-row__agent-glyph" aria-hidden="true">{i === wsAgents.lines.length - 1 ? '└' : '├'}</span>
               {!agent.done && <span className="workspace-row__agent-dot" />}

@@ -1,5 +1,4 @@
 import type { PaneId, SplitNode, SurfaceId, SurfaceRef } from '../../../shared/types';
-import { useStore } from '../../store';
 import { useT } from '../../i18n';
 import '../../styles/splitpane.css';
 import { getSurfaceLabel } from './surface-label';
@@ -19,10 +18,9 @@ export default function SplitPreviewOverlay({
   workspaceShell,
 }: SplitPreviewOverlayProps) {
   const t = useT();
-  const agentMeta = useStore((state) => state.agentMeta);
   const oscTitleFor = useOscTitleLookup();
   const getPreviewSurfaceLabel = (surface: SurfaceRef) =>
-    getSurfaceLabel(surface, agentMeta.get(surface.id)?.label, workspaceShell, t, oscTitleFor(surface.id));
+    getSurfaceLabel(surface, workspaceShell, t, oscTitleFor(surface.id));
   const dropHereLabel = t('splitPreview.dropHere', 'Drop here');
 
   return (

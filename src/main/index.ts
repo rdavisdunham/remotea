@@ -3,13 +3,11 @@ import './smoke-env';
 import { app, BrowserWindow, ipcMain, powerMonitor, session, shell } from 'electron';
 import { buildSharedTerminals } from './remote-console/shared-terminals';
 import { createHash as hashTerminalIdentity } from 'node:crypto';
-import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, agentManager, ptyManager, remoteHosts, reapOrphanedPtys, sshDetector, agentIdentity, replayRemoteBindings } from './ipc-handlers';
+import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, ptyManager, remoteHosts, sshDetector, agentIdentity, replayRemoteBindings } from './ipc-handlers';
 import { sequenceFrom, splitSequencedReport } from './ssh-detect';
 import { handleDetectionV2 } from './detection-rpc';
-import { isPtyCrashGuardInstalled } from './pty-manager';
 import { logDiagnostic, getDiagnosticsPath } from './crash-diagnostics';
 import { armExitWatchdog } from './exit-watchdog';
-import { planQuit } from './quit-sequence';
 import { decidePermission, windowOpenPolicy, willNavigatePolicy } from './security-policy';
 import { SMOKE_HOST, SMOKE_PROBE_SCRIPT, parseSmokeArgs, runSmoke, type RendererProbe, type SmokeOptions } from './smoke';
 import { isMoveRun, runMoveMode } from './move-mode';
@@ -17,7 +15,6 @@ import { withDeadline } from './with-deadline';
 import { verifyRestoredWorktrees } from './git-worktree';
 import { handleBridgeV2 } from './v2-bridge';
 import { PipeServer } from './pipe-server';
-import { PortScanner } from './port-scanner';
 import { IPC_CHANNELS, SurfaceId } from '../shared/types';
 import { getPipePath, getAppDataDir, ensurePipeToken, getAppUserModelId } from '../shared/instance';
 import { isFileEditTool } from '../shared/agent-tools';
@@ -61,7 +58,6 @@ import { applyHookToAgentState, hookEventName, type HookOrigin } from './agent-h
 import { readMarkdownFile } from './markdown-file';
 import { grantFilePath, clearFileGrants } from './file-grants';
 import { reportExplorerCwd } from './explorer-roots';
-import { ensurePowerShellShim } from './powershell-shim';
 import { loadSettings } from './settings-store';
 import { translateKeyName } from './pty-keys';
 import { initRemoteConsole, getRemoteConsole, handleRemoteConsoleV2 } from './remote-console';
@@ -123,20 +119,6 @@ windowManager.onWindowClosed = (id, webContentsId) => {
   saveSession({ version: 1, windows: sessionWindows.toArray() });
 };
 
-// Agent exit → renderer. Without this broadcast, sidebar agent lines would
-// pulse "running" forever: agentMeta is only written at spawn, and the old
-// 3s agent.list poll that used to sync statuses is gone. Mirrors the
-// 'spawned' AGENT_UPDATE emissions above.
-agentManager.setOnAgentExit((info) => {
-  BrowserWindow.getAllWindows().forEach((w) => {
-    if (!w.isDestroyed()) {
-      w.webContents.send(IPC_CHANNELS.AGENT_UPDATE, {
-        type: 'exited', surfaceId: info.surfaceId, exitCode: info.exitCode,
-      });
-    }
-  });
-});
-
 // window.* V2 methods (issue #78) run entirely in the main process against
 // windowManager — no renderer bridge involved. Returns true when handled so
 // the main dispatch switch can be skipped.
@@ -173,7 +155,6 @@ function handleWindowV2(
 const pipeToken = ensurePipeToken();
 process.env.REMOTEA_PIPE_TOKEN = pipeToken;
 const pipeServer = new PipeServer(getPipePath(), pipeToken);
-const portScanner = new PortScanner();
 
 // Strip MOTW (Mark of the Web) Zone.Identifier ADS from app directory.
 // Windows blocks taskbar pinning and shows security warnings for downloaded files.
@@ -808,7 +789,7 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
     }
     console.log(`[smoke] ${code === 0 ? 'PASS' : 'FAIL'} -> ${outFile}`);
     // No terminal runs on this computer and the seeded host never connected,
-    // so there is nothing to drain: leave at once.
+    // so there is nothing to wait for: leave at once.
     logDiagnostic('exit', { via: 'app.exit', reason: 'smoke', code });
     app.exit(code);
   };
@@ -1179,23 +1160,14 @@ app.whenReady().then(() => {
   if (!gotInstanceLock || moveRun) return;
 
   // First line of the run, so a crash report can state what this process was
-  // rather than infer it (#150). `guard` in particular: whether the node-pty
-  // exit-callback guard actually attached was a design claim nobody could
-  // check against a process that had already died.
+  // rather than infer it (#150).
   logDiagnostic('start', {
     version: app.getVersion(),
     electron: process.versions.electron,
-    guard: isPtyCrashGuardInstalled(),
   });
 
   hardenWebContents();
   restrictPermissions();
-
-  // Find out whether PowerShell will run the .ps1 shim before the renderer asks
-  // for its first PTY (issue #154). Unawaited on purpose: the answer only
-  // decides one PATH entry, and a pane that wins the race just gets the old
-  // remotea.cmd behaviour rather than a slower startup for everyone.
-  ensurePowerShellShim().catch(() => {});
 
   // IPC: renderer pushes session state (auto-save response or explicit save).
   // Every window answers the same broadcast, each with a one-entry `windows`
@@ -1310,17 +1282,9 @@ app.whenReady().then(() => {
     trustMs: WORKING_TRUST_MS,
   });
 
-  // Tree-kill whatever a previously CRASHED instance left running (issue #139).
-  // `will-quit` — the only thing that calls killAll() — does not run on a crash,
-  // and Windows does not tear down a process tree when its root dies, so every
-  // pane's shell, its agent and that agent's MCP servers survive. Restoring the
-  // session below then spawns a fresh set beside them, so without this a
-  // crash-loop multiplies processes instead of replacing them.
-  //
-  // Runs before the restore for tidiness only: the orphans are unrelated to the
-  // PTYs about to be created, and the reap itself is async and unawaited so
-  // startup never blocks on it.
-  reapOrphanedPtys();
+  // A build that ran terminals on this computer kept a list of their process
+  // ids here. Nothing reads it any more, so a leftover one is removed.
+  fs.rm(path.join(getAppDataDir(), 'pty-ledger.json'), { force: true }, () => {});
 
   // Clear stale session data on version change (clean start for upgrades/fresh installs)
   const previousVersion = savedVersion();
@@ -1444,18 +1408,6 @@ app.whenReady().then(() => {
   // loads the config and listens on nothing.
   startRemoteConsole();
 
-  portScanner.onResults((portsByPid) => {
-    BrowserWindow.getAllWindows().forEach(win => {
-      if (!win.isDestroyed()) {
-        win.webContents.send(IPC_CHANNELS.METADATA_UPDATE, {
-          command: 'ports_update',
-          surfaceId: '',
-          args: [JSON.stringify(Object.fromEntries(portsByPid))],
-        });
-      }
-    });
-  });
-
   /**
    * Tell every window which agent a surface is running.
    *
@@ -1542,10 +1494,6 @@ app.whenReady().then(() => {
   }
 
   pipeServer.on('v1', (cmd) => {
-    // Trigger port scan when requested from shell integration
-    if (cmd.command === 'ports_kick') {
-      portScanner.kick();
-    }
     if (cmd.surfaceId) applySurfaceReport(cmd);
 
     // Forward metadata updates to all windows.
@@ -2039,23 +1987,7 @@ app.on('before-quit', (event) => {
 
 // Windows is ending the session — logoff, shutdown, or a Windows Update
 // restart (issue #150). This is not cancellable and the OS is already on a
-// deadline, so it is the earliest and last honest chance to take the PTYs down
-// ourselves.
-//
-// Why that matters here specifically. Every PTY has a node-pty
-// ThreadSafeFunction whose exit callback runs on the main thread and does
-// `cb.Call({Napi::Number::New(env, code)})` — two napi calls outside any
-// node-addon-api try/catch. When Windows kills the child processes as part of
-// tearing the session down, those callbacks all fire at once, against an
-// environment that is itself being destroyed. A napi call that fails there
-// throws Napi::Error from a frame with no handler above it, which is
-// UnhandledExceptionFilter and then __fastfail(7) — the exact signature #150
-// has carried since 0.10.
-//
-// Killing here does not stop the callbacks; it makes them fire while the
-// environment is still healthy, instead of racing its teardown. That is a
-// narrower window, not a proof, and it is deliberately described that way:
-// the throw itself is upstream in node-pty and not something remotea can catch.
+// deadline, so the remote sessions are detached here and nothing else waits.
 // `session-end` is a WINDOW event, not an app one, in current Electron — so it
 // is attached centrally here rather than at each creation site, and made
 // one-shot: the OS ends the session once, however many windows are open.
@@ -2097,7 +2029,6 @@ windowManager.onVisibilityChanged = () => {
 windowManager.closeGuard = {
   enabled: () => workspacePrefOn('confirmAppClose'),
   bypass: () => isQuitting || sessionEndHandled,
-  ptyCount: () => ptyManager.count(),
   toTray: () => workspacePrefOn('closeToTray'),
   ensureTray: () => appTray.ensure(),
 };
@@ -2106,35 +2037,22 @@ app.on('browser-window-created', (_event, win) => {
   win.on('session-end', () => {
     if (sessionEndHandled) return;
     sessionEndHandled = true;
-    logDiagnostic('session-end', { ptys: ptyManager.count(), guard: isPtyCrashGuardInstalled() });
+    logDiagnostic('session-end');
     ptyManager.killAll();
   });
 });
 
 /**
- * Whether a `will-quit` pass has already taken charge of finishing the quit.
- *
- * The quit is deferred for PTY draining (#214). A second pass — `app.quit()`
- * from `window-all-closed` arriving mid-drain — must not fall through to the
- * normal exit and end the drain early, which is the race this exists to close.
- */
-let quitDeferred = false;
-
-/**
- * How long a quit may take before the exit watchdog ends the process. Far past
- * the PTY drain, which is the only thing a quit waits for.
+ * How long a quit may take before the exit watchdog ends the process.
  */
 const EXIT_WATCHDOG_DEADLINE_MS = 20_000;
 
-app.on('will-quit', (event) => {
+app.on('will-quit', () => {
   terminalVisits.flush();
-  const ptysAtQuit = ptyManager.count();
-  logDiagnostic('will-quit', { ptys: ptysAtQuit, guard: isPtyCrashGuardInstalled() });
+  logDiagnostic('will-quit');
   // A quit that wedges in native teardown never runs JS again (#289: alive 16 h
   // after `exit via=app.exit`). Another process is the only thing that can end
   // it, so arm one now — it leaves on its own as soon as this process is gone.
-  // The deadline is past the longest legitimate quit (the PTY drain) by a wide
-  // berth.
   armExitWatchdog({
     pid: process.pid,
     execPath: process.execPath,
@@ -2142,44 +2060,14 @@ app.on('will-quit', (event) => {
     logPath: getDiagnosticsPath(),
   });
   // Remote Console (#254): synchronous teardown — this handler cannot wait on
-  // anything. Before the PTY drain, so no phone is still being fed (and no tap
-  // still bound) while node-pty's exit callbacks land. Never allowed to throw
-  // past this line: nothing below may be skipped because a socket misbehaved.
+  // anything. Before the terminals are detached, so no phone is still being
+  // fed (and no tap still bound). Never allowed to throw past this line:
+  // nothing below may be skipped because a socket misbehaved.
   try { getRemoteConsole()?.stopNow(); } catch { /* quit must go on */ }
-  // Kill all PTYs before anything else tears down. Without this, node-pty's
-  // libuv async handles (batons) are still pending when the process exits,
-  // triggering the "Assertion failed: remove_pty_baton" MSVC runtime error.
-  //
-  // Deliberately still FIRST, ahead of the deferral below: #150 is about these
-  // callbacks firing while the environment is healthy, so nothing may push
-  // them later than they happen today.
+  // Detach from every remote session; they keep running on their hosts.
   ptyManager.killAll();
   pipeServer.stop();
-  portScanner.stop();
   sshDetector.stop();
-
-  const plan = planQuit({ ptysAtQuit, alreadyDeferred: quitDeferred });
-
-  if (!plan.defer) return;   // nothing outstanding — let Electron unwind normally
-  event.preventDefault();
-  if (!plan.hardExit) return;  // a sequence is already in flight; do not restart or shorten it
-
-  quitDeferred = true;
-
-  // The one place the process is allowed to leave once quit has been deferred.
-  // `app.exit()` rather than `app.quit()`: quit would re-enter this handler with
-  // nothing left for it to do, and — the point of #214 — unwinding is what lets
-  // node-pty's outstanding ConPTY exit callbacks race the environment teardown
-  // into `__fastfail`. See quit-sequence.ts.
-  const leave = (): void => {
-    logDiagnostic('exit', { via: 'app.exit', reason: plan.reason, drain: plan.drainMs });
-    app.exit(0);
-  };
-
-  // The drain: the PTYs were killed at the top of this handler, so their exit
-  // callbacks are already on their way. This is the window in which they can
-  // land against a healthy environment instead of a dying one.
-  setTimeout(leave, plan.drainMs);
 });
 
 app.on('window-all-closed', () => {

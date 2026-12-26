@@ -427,13 +427,6 @@ html.remotea-window-inactive .pane-wrapper--focused .surface-tab--active { box-s
   white-space: nowrap;
 }
 
-.surface-tab--agent .surface-tab__icon {
-  color: var(--ui-accent);
-}
-.surface-tab--agent .surface-tab__label {
-  color: rgba(var(--ui-accent-rgb), 0.8);
-}
-
 /* ─── Drag and drop ──────────────────────────────────────────────────────── */
 
 .surface-tab--dragging {

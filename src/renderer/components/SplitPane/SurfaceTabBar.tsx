@@ -60,8 +60,7 @@ function openEridani(link: EridaniTabLink): void {
   window.remotea?.system?.openExternal?.(link.url);
 }
 
-function surfaceIcon(type: string, isAgent: boolean): string {
-  if (isAgent) return '>_';
+function surfaceIcon(type: string): string {
   switch (type) {
     case 'terminal': return '>';
     case 'markdown': return '¶';
@@ -160,12 +159,10 @@ export default function SurfaceTabBar({
   const newCaretRef = useRef<HTMLButtonElement>(null);
   const layoutCaretRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const agentMeta = useStore((state) => state.agentMeta);
   const activeWorkspaceId = useStore((state) => state.activeWorkspaceId);
   const workspaces = useStore((state) => state.workspaces);
   const renameSurface = useStore((state) => state.renameSurface);
   const surfaceProgress = useStore((state) => state.surfaceProgress);
-  const getAgentMeta = (surfaceId: string) => agentMeta.get(surfaceId as any);
   // The OSC 0/2 title the pane's program set, when the tab has no name of its
   // own (issue #221). Gated on terminalPrefs.oscTitleTabs inside the hook.
   const oscTitleFor = useOscTitleLookup();
@@ -412,8 +409,6 @@ export default function SurfaceTabBar({
           const workspace = workspaces.find((workspace) => getAllPaneIds(workspace.splitTree).some((id) => findLeaf(workspace.splitTree, id)?.surfaces.some((tab) => tab.id === surface.id)));
           const source = surface.codeRootSurfaceId ? workspaces.flatMap((workspace) => getAllPaneIds(workspace.splitTree).flatMap((id) => findLeaf(workspace.splitTree, id)?.surfaces ?? [])).find((tab) => tab.id === surface.codeRootSurfaceId) : surface;
           const tabLocation = decodeLaunch(source?.shell || source?.resolvedShell || workspace?.shell).location;
-          const agentMeta = getAgentMeta(surface.id);
-          const isAgent = !!agentMeta;
           const isRenaming = renamingId === surface.id;
           const progress = surfaceProgress[surface.id];
           // A blocked agent in a BACKGROUND tab was invisible: the sidebar says
@@ -422,7 +417,7 @@ export default function SurfaceTabBar({
           const currentState = chatActivityState(serverSession, tabAgentState(surface.id) ?? undefined);
           const agentState = currentState === 'needs_you' ? 'blocked' : currentState;
           const chat = chatAttentionFor(surface.id);
-          const tabLabel = getSurfaceLabel(surface, agentMeta?.label, workspaceShell, t, oscTitleFor(surface.id));
+          const tabLabel = getSurfaceLabel(surface, workspaceShell, t, oscTitleFor(surface.id));
           // The name leads. Where the tab runs is a short tag after it, and
           // only for a host: "this computer" is the unmarked case.
           const hostTag = (surface.type === 'terminal' || surface.type === 'code') && tabLocation.kind === 'remote'
@@ -436,7 +431,6 @@ export default function SurfaceTabBar({
                 draggingSurfaceId === surface.id ? 'surface-tab--dragging' : '',
                 insertIndex === index ? 'surface-tab--insert-before' : '',
                 insertIndex === index + 1 && index === surfaces.length - 1 ? 'surface-tab--insert-after' : '',
-                isAgent ? 'surface-tab--agent' : '',
               ].filter(Boolean).join(' ')}
               data-chat-unread={chat.unread ? "true" : undefined}
               data-agent-state={agentState ?? undefined}
@@ -491,7 +485,7 @@ export default function SurfaceTabBar({
               }}
             >
               {chat.unread && <span className="chat-unread-dot" title="Unread chat" aria-label="Unread chat">●</span>}
-              <span className="surface-tab__icon">{surfaceIcon(surface.type, isAgent)}</span>
+              <span className="surface-tab__icon">{surfaceIcon(surface.type)}</span>
               {isRenaming ? (
                 <input
                   ref={renameInputRef}
@@ -635,13 +629,13 @@ export default function SurfaceTabBar({
                 </>
               )}
               <button role="menuitem" onClick={() => pickNew('terminal')}>
-                <span className="surface-tab-menu__icon">{surfaceIcon('terminal', false)}</span> {t('surfaceLabel.terminal', 'Terminal')}
+                <span className="surface-tab-menu__icon">{surfaceIcon('terminal')}</span> {t('surfaceLabel.terminal', 'Terminal')}
               </button>
               <button role="menuitem" onClick={() => pickNew('markdown')}>
-                <span className="surface-tab-menu__icon">{surfaceIcon('markdown', false)}</span> {t('surfaceLabel.markdown', 'Markdown')}
+                <span className="surface-tab-menu__icon">{surfaceIcon('markdown')}</span> {t('surfaceLabel.markdown', 'Markdown')}
               </button>
               <button role="menuitem" onClick={() => pickNew('prompts')}>
-                <span className="surface-tab-menu__icon">{surfaceIcon('prompts', false)}</span> {t('surfaceLabel.prompts', 'Prompts')}
+                <span className="surface-tab-menu__icon">{surfaceIcon('prompts')}</span> {t('surfaceLabel.prompts', 'Prompts')}
               </button>
               {profiles && profiles.length > 0 && (
                 <>
@@ -654,7 +648,7 @@ export default function SurfaceTabBar({
                       onClick={() => pickProfile(profile)}
                     >
                       <span className="surface-tab-menu__icon">
-                        {profile.icon || surfaceIcon(profile.type, false)}
+                        {profile.icon || surfaceIcon(profile.type)}
                       </span>
                       <span className="surface-tab-menu__profile-name">{profile.name}</span>
                     </button>

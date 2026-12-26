@@ -1215,12 +1215,6 @@ export class RemoteHostClient {
     if (s?.open) this.sendJson({ t: 'claim', id: s.id });
   }
 
-  deliverCommands(id: string, commands: string[]): boolean {
-    const s = this.surfs.get(id);
-    if (!s?.open || s.state !== 'live') return false;
-    return this.sendJson({ t: 'deliver', id: s.id, commands });
-  }
-
   /** Whether diagnostics can go to this server now (connected, and it offers 'diag'). */
   get acceptsDiag(): boolean {
     return this.ready && this.features.has('diag');
