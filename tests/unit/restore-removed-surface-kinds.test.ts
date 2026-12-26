@@ -85,6 +85,71 @@ describe('replaceAllWorkspaces leaves out tabs of a kind the app no longer has',
     expect(state.notifications[0].workspaceId).toBe(state.workspaces[1].id);
   });
 
+  // The Git view and the Diff view were removed. A session saved while one
+  // was open holds a `git` or `diff` tab with that view's own fields.
+  const gitTab = { id: 'surf-git', type: 'git', cwd: '/repo', gitMode: 'graph', gitBase: 'main', gitWorktree: '/repo' } as unknown as SurfaceRef;
+  const diffTab = { id: 'surf-diff', type: 'diff', cwd: '/repo' } as unknown as SurfaceRef;
+  const split = (a: SplitNode, b: SplitNode): SplitNode => ({ type: 'branch', direction: 'horizontal', ratio: 0.5, children: [a, b] });
+
+  it('restores a pane that held a Git tab and a Diff tab beside a terminal with the terminal only', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      { title: 'review', splitTree: leaf('pane-a', [gitTab, term('surf-term'), diffTab], 2) },
+    ]);
+    const tree = store.getState().workspaces[0].splitTree as SplitNode & { type: 'leaf' };
+    expect(tree.surfaces).toEqual([term('surf-term')]);
+    expect(tree.activeSurfaceIndex).toBe(0);
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire.mock.calls[0][0].text).toContain('2');
+  });
+
+  it('removes a pane that held only a Git tab, and one that held only a Diff tab, and keeps the terminal pane', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      { title: 'side by side', splitTree: split(leaf('pane-term', [term('surf-term')]), split(leaf('pane-git', [gitTab]), leaf('pane-diff', [diffTab]))) },
+    ]);
+    const tree = store.getState().workspaces[0].splitTree;
+    expect(tree).toEqual(leaf('pane-term', [term('surf-term')]));
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire.mock.calls[0][0].text).toContain('2');
+  });
+
+  it('removes a workspace that held nothing but a Git tab and a Diff tab', () => {
+    const store = makeStore();
+    store.getState().replaceAllWorkspaces([
+      { title: 'only review', splitTree: split(leaf('pane-git', [gitTab]), leaf('pane-diff', [diffTab])) },
+      { title: 'kept', splitTree: leaf('pane-b', [term('surf-term')]) },
+    ]);
+    expect(store.getState().workspaces.map((w) => w.title)).toEqual(['kept']);
+  });
+
+  // A workspace that was a git worktree saved which checkout it was. The app
+  // no longer makes or removes worktrees, so the record is not carried on.
+  it('restores a workspace saved as a worktree as a plain workspace', () => {
+    const store = makeStore();
+    const saved = {
+      title: 'feature', cwd: '/repo/.wt/feature', splitTree: leaf('pane-a', [term('surf-term')]),
+      worktree: { repoRoot: '/repo', branch: 'feature', baseBranch: 'main', baseSha: 'abc1234', worktreePath: '/repo/.wt/feature' },
+    };
+    store.getState().replaceAllWorkspaces([saved as Parameters<WorkspaceSlice['replaceAllWorkspaces']>[0][number]]);
+    const ws = store.getState().workspaces[0];
+    expect(ws.title).toBe('feature');
+    expect(ws.cwd).toBe('/repo/.wt/feature');
+    expect(ws).not.toHaveProperty('worktree');
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  // A terminal saved by an older build may carry an `env` map (extra shell
+  // environment for a terminal on this computer). Nothing reads it.
+  it('restores a terminal saved with an environment map', () => {
+    const store = makeStore();
+    const withEnv = { ...term('surf-term'), shell: 'remote:desk', env: { FOO: 'bar' } } as unknown as SurfaceRef;
+    store.getState().replaceAllWorkspaces([{ title: 'env', splitTree: leaf('pane-a', [withEnv]) }]);
+    const tree = store.getState().workspaces[0].splitTree as SplitNode & { type: 'leaf' };
+    expect(tree.surfaces.map((s) => s.id)).toEqual(['surf-term']);
+    expect(fire).not.toHaveBeenCalled();
+  });
+
   it('says nothing when every saved tab is restored', () => {
     const store = makeStore();
     store.getState().replaceAllWorkspaces([

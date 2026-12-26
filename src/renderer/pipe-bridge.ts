@@ -13,12 +13,12 @@ import { toRemoteRosterSource } from './utils/remote-roster';
 import { selectWorkspaceLabels } from './components/SplitPane/use-osc-title';
 import { openLinkFromBridge } from './utils/open-link';
 import { readScreenReport } from './utils/screen-report';
-import { PaneId, SurfaceId, WorkspaceId, SurfaceType, SURFACE_TYPES, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
+import { PaneId, SurfaceId, WorkspaceId, SurfaceType, SURFACE_TYPES, type WorkspaceLayout } from '../shared/types';
 import { promptSummary, type PromptEntry, type PromptSource } from './store/prompt-slice';
 import { v4 as uuid } from 'uuid';
 import { terminalRefusedMessage } from './store/launch-guard';
 import { translate, type TranslationKey } from './i18n/core';
-import { requestFocusSurface } from './components/Git/open-git';
+import { requestFocusSurface } from './utils/focus-surface';
 import { highlightTerminal } from './utils/terminal-highlight';
 
 /** Non-hook context (bridges the main process to the store) — reads the current language directly. */
@@ -33,8 +33,6 @@ function terminalRefused(): Error {
   return new Error(terminalRefusedMessage(useStore.getState().workspacePrefs.defaultShell));
 }
 
-/** Notices main may ask for by key (`__remotea_paneNoticeKey`). */
-const PANE_NOTICE_KEYS = ['worktree.restoreMissing'] as const;
 
 const WIRE_LAYOUTS: readonly WorkspaceLayout[] = ['grid', 'columns', 'rows', 'left', 'down'];
 
@@ -100,19 +98,6 @@ const publicPrompt = (entry: PromptEntry): PublicPrompt => ({
   summary: promptSummary(entry.text),
 });
 
-async function createWorktreeFor(
-  dir: string | undefined,
-  branch: string,
-  base: string | undefined,
-): Promise<WorktreeMetadata> {
-  if (!dir) throw new Error('Cannot tell which repository to branch from: pass --cwd <dir>');
-  const probe = await window.remotea?.worktree?.probe(dir);
-  if (!probe?.repoRoot) throw new Error(`Directory is not inside a git repository: ${dir}`);
-  const created = await window.remotea?.worktree?.create(probe.repoRoot, branch, base);
-  if (!created?.ok || !created.worktree) throw new Error(created?.error || 'Failed to create worktree');
-  return created.worktree as WorktreeMetadata;
-}
-
 /**
  * The tab kind a pipe caller asked for; none means a terminal. A kind the app
  * does not have is refused here, before anything is added to a split tree: a
@@ -133,20 +118,8 @@ export function initPipeBridge(): void {
 
   w.__remotea_createWorkspace = async (params?: {
     title?: string; shell?: string; cwd?: string; panes?: number; layout?: string;
-    worktree?: string; base?: string;
   }) => {
     const store = useStore.getState();
-    let worktreeMeta: WorktreeMetadata | undefined;
-    let targetCwd = params?.cwd;
-
-    // `--worktree` (#366): the repository is the CALLER's directory, which main
-    // has already put in `cwd` (an explicit --cwd, or the calling surface's
-    // reported folder). Never the focused workspace's — that guess is #246.
-    if (params?.worktree) {
-      worktreeMeta = await createWorktreeFor(params.cwd, params.worktree, params.base);
-      targetCwd = worktreeMeta.worktreePath;
-    }
-
     // `--panes` / `--layout` (issue #212) build a tree HERE rather than being
     // passed through to createWorkspace, because a caller-supplied splitTree is
     // exactly what createWorkspace already accepts — and going through
@@ -159,12 +132,11 @@ export function initPipeBridge(): void {
     const shape = resolveWireLayout(params, store.workspacePrefs);
     const splitTree = wants ? buildWorkspaceTree(shape.panes, shape.layout) : undefined;
     const id = store.createWorkspace({
-      title: params?.title ?? worktreeMeta?.branch,
+      title: params?.title,
       // No shell named: the workspace names none either, so its terminals open
       // on the default host, in `cwd` when that is a host path.
       shell: params?.shell || undefined,
-      cwd: targetCwd,
-      worktree: worktreeMeta,
+      cwd: params?.cwd,
       ...(splitTree ? { splitTree } : {}),
     }, bridgeT);
     if (!id) throw terminalRefused();
@@ -538,16 +510,6 @@ export function initPipeBridge(): void {
     if (!w.__remotea_locateSurface(surfaceId)) return false;
     showPaneNotice(surfaceId, String(text).slice(0, 500));
     return true;
-  };
-
-  /**
-   * The same notice, named by i18n KEY so main never writes English into a
-   * pane (#366: a restored worktree workspace whose folder is gone). Only the
-   * keys listed here are accepted; anything else is refused, not echoed.
-   */
-  w.__remotea_paneNoticeKey = (surfaceId: string, key: string) => {
-    if (!(PANE_NOTICE_KEYS as readonly string[]).includes(key)) return false;
-    return w.__remotea_paneNotice(surfaceId, bridgeT(key as TranslationKey));
   };
 
   w.__remotea_getActiveSurfaceId = () => {

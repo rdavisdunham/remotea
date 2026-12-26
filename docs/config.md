@@ -109,7 +109,7 @@ mode = "smart"                  # smart | always | off
 prevent-display-sleep = false   # also keep the screen on
 
 [remote]
-# In a direct SSH pane, SCP local files before inserting their remote paths.
+# Send pasted or dropped files to the pane's host before typing their paths there.
 upload-on-paste = true
 upload-on-drop  = true
 
@@ -225,8 +225,8 @@ session keep theirs.
 
 ## Remote file upload
 
-The optional `[remote]` section controls local files pasted or dropped into a
-pane connected directly over SSH:
+The optional `[remote]` section controls files on this computer that are
+pasted or dropped into a terminal:
 
 ```toml
 [remote]
@@ -239,26 +239,17 @@ file inserted with either paste shortcut; ordinary clipboard text is never
 uploaded. `upload-on-drop` covers one or more files dropped onto the terminal.
 Hold Shift while dropping to bypass upload for that drop.
 
-remotea invokes the Windows OpenSSH `scp` paired with the detected `ssh` client and
-uses `BatchMode=yes`. The connection must therefore authenticate without an
-interactive password or passphrase prompt, normally with a key or `ssh-agent`.
-Each successful file is inserted as a unique path in a private remote batch
-directory, such as `/tmp/remotea-ssh-drop-<batch-id>/<file-id>.png`, and remains there
-for the receiving program to use.
-
-Detection covers a direct `ssh` launched from an integrated PowerShell or Bash
-pane. Nested SSH (running a second `ssh` after reaching the
-first host) is not supported because that second client is outside the Windows
-process tree. remotea may still identify the outer Windows SSH process, so turn the
-relevant setting off (or hold Shift for a drop) while working on the inner host.
+A terminal runs on its host, so the files are sent to that host over the app's
+own connection to it, and the paths they have there are typed into the
+terminal. When a setting is off, the path on this computer is typed instead.
 
 Run `remotea reload-config` after changing either value.
 
 ## Pasted images
 
 A pasted image (a screenshot, or anything else copied as an image) is written to
-`%TEMP%\remotea\screenshot-<time>.png` and its path is typed into the pane, or
-uploaded first in an SSH pane (see above).
+`%TEMP%\remotea\screenshot-<time>.png`, then sent to the pane's host (see above),
+and its path there is typed into the pane.
 
 ```toml
 [paste]

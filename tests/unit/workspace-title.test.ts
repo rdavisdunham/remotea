@@ -109,7 +109,6 @@ describe('deriveWorkspaceTitle — labels', () => {
   it('labels other surfaces by their translated type, among named tabs', () => {
     const tree = leaf(
       named('api'),
-      s({ type: 'diff' }),
       s({ type: 'prompts' }),
       s({ type: 'markdown' }),
       s({ type: 'code' }),
@@ -117,7 +116,7 @@ describe('deriveWorkspaceTitle — labels', () => {
     );
     const t = (key: string, fallback?: string) => `<${fallback ?? key}>`;
     expect(deriveWorkspaceTitle(tree, undefined, undefined, t as never))
-      .toBe('api + <Diff> + <Prompts> + <Markdown> + <Code> + <Terminal>');
+      .toBe('api + <Prompts> + <Markdown> + <Code> + <Terminal>');
   });
 });
 

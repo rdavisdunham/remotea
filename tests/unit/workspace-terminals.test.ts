@@ -6,7 +6,7 @@ import WorkspaceRow from '../../src/renderer/components/Sidebar/WorkspaceRow';
 import { useStore } from '../../src/renderer/store';
 import { setLatestRemoteViews } from '../../src/renderer/remote-sessions/registry-cache';
 import { useLocalChatAttention } from '../../src/renderer/remote-sessions/chat-attention';
-import { FOCUS_SURFACE_EVENT } from '../../src/renderer/components/Git/open-git';
+import { FOCUS_SURFACE_EVENT } from '../../src/renderer/utils/focus-surface';
 import type { RemoteRegistryView } from '../../src/shared/remote-hosts-types';
 import type { PaneId, SurfaceId, WorkspaceId } from '../../src/shared/types';
 import { DEFAULT_SIDEBAR_PREFS } from '../../src/renderer/store/settings-slice';

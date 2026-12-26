@@ -56,9 +56,6 @@ export const LEGACY_REGISTRY_VERB = 'wmux';
 /** Prefix of the desktop's localStorage-backed keys in settings.json. */
 export const LEGACY_STORAGE_PREFIX = 'wmux-';
 
-/** Project files in the user's own repositories. The move never touches them. */
-export const LEGACY_PROJECT_FILES = ['.wmux.json', 'wmux.workspace.json', '.wmux/workspace.json'] as const;
-
 /**
  * Old file names of the plugins and rule files remotea wrote into agent
  * folders, by agent. Each sits in the folder the agent's own module already

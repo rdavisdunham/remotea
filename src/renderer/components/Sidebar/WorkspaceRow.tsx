@@ -18,7 +18,7 @@ import { traceState } from './trace-signals';
 import { resolveStatusText, statusClassFor, stateDotClassFor, backgroundShellsText, type StatusTextInputs, type T } from './workspace-status';
 import { buildContextLine, sidebarDetails } from './context-line';
 import { useWorkspaceLabel } from '../SplitPane/use-osc-title';
-import { requestFocusSurface } from '../Git/open-git';
+import { requestFocusSurface } from '../../utils/focus-surface';
 
 /** Stable empty view — avoids allocating a fresh object every collapsed tick. */
 const EMPTY_AGENTS_VIEW: WorkspaceAgentsView = { lines: [], total: 0, running: 0, shells: 0 };
@@ -76,20 +76,6 @@ function rowAccentStyle(customColor: string | undefined): React.CSSProperties {
   const style: React.CSSProperties = {};
   if (customColor) (style as Record<string, string>)['--row-accent'] = customColor;
   return style;
-}
-
-/** `[WT]` on a workspace that is a remotea-created git worktree (#366). */
-function WorktreeBadge({ worktree }: { worktree?: WorkspaceInfo['worktree'] }) {
-  const t = useT();
-  if (!worktree) return null;
-  const title = t('worktree.badgeTitle', 'Worktree: {branch} (base: {base})')
-    .split('{branch}').join(worktree.branch)
-    .split('{base}').join(worktree.baseBranch);
-  return (
-    <span className="workspace-row__badge workspace-row__badge--worktree" title={title}>
-      [WT]
-    </span>
-  );
 }
 
 interface WorkspaceRowProps {
@@ -383,7 +369,7 @@ export default function WorkspaceRow({
   // ── Context line: "branch* · ~/path/to/dir · :3000" (see ./context-line) ──
   const contextLine = useMemo(
     () => buildContextLine(workspace, details, window.remotea?.system?.homeDir),
-    [workspace.gitBranch, workspace.gitDirty, workspace.cwd, workspace.ports, details],
+    [workspace.gitBranch, workspace.gitDirty, workspace.cwd, details],
   );
 
   const stateDotClass = stateDotClassFor(statusInputs, isClaudeActive);
@@ -410,7 +396,6 @@ export default function WorkspaceRow({
 
   const rowBadges = (
     <>
-      <WorktreeBadge worktree={workspace.worktree} />
 
 
       {/* Work odometer: total tool calls this workspace's sessions have made.

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getAppDataDir } from '../shared/instance';
-import type { EridaniTaskRef, WorktreeMetadata } from '../shared/types';
+import type { EridaniTaskRef } from '../shared/types';
 
 const APPDATA_DIR = getAppDataDir();
 const SESSIONS_DIR = path.join(APPDATA_DIR, 'sessions');
@@ -41,13 +41,6 @@ export interface SessionData {
       explorerShowHidden?: boolean;
       remoteGroups?: Record<string, string>;
       eridaniTask?: EridaniTaskRef;
-      // Which remotea-created worktree this workspace is (#366). Carried through
-      // EVERY copy — auto-session, the version-change Auto-backup, named
-      // sessions, snapshots — because a restore that drops it turns a live
-      // checkout into an anonymous folder. Nothing sweeps on the strength of a
-      // missing binding any more, but the [WT] identity and the close dialog
-      // depend on it surviving an update.
-      worktree?: WorktreeMetadata;
     }>;
   }>;
 }
@@ -168,7 +161,6 @@ function backupAutoSession(previousVersion: string): void {
         explorerShowHidden: w.explorerShowHidden,
         remoteGroups: w.remoteGroups,
         eridaniTask: w.eridaniTask,
-        worktree: w.worktree,
       })),
       sidebarWidth: windows[0]?.sidebarWidth ?? 260,
     };
@@ -470,7 +462,6 @@ export function writeSessionSnapshot(data: SessionData, at: number = Date.now())
         explorerShowHidden: w.explorerShowHidden,
         remoteGroups: w.remoteGroups,
         eridaniTask: w.eridaniTask,
-        worktree: w.worktree,
       })),
       sidebarWidth: windows[0]?.sidebarWidth ?? 260,
     };

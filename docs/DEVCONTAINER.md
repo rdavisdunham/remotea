@@ -3,13 +3,13 @@
 > The app now opens terminals on remote hosts only, and a session on a host
 > reports through that host's session server. This guide covers the older
 > case of a pane in WSL on the same PC as the app, which the app no longer
-> starts. The bridge and the reports it describes are still in the CLI.
+> starts. The bridge it describes is still in the CLI. The shell scripts that
+> reported a pane's folder, branch and state are gone, and so is `raw-v1`.
 
 remotea runs on Windows, but a Claude Code session often does not: it runs in a
 Linux devcontainer on top of WSL2 + Docker. Nothing in that container can open
-`\\.\pipe\remotea`, so the `remotea` CLI, the Claude Code hooks and the shell
-integration all fail silently — panes show no cwd or git branch, and the
-sidebar never leaves "Running".
+`\\.\pipe\remotea`, so the `remotea` CLI and the Claude Code hooks fail
+silently, and the sidebar never leaves "Running".
 
 This guide sets up a path from the container to that pipe. It needs no Bosch
 feature, no vendor tooling and no code you have to write: one binary, one
@@ -23,7 +23,7 @@ long-running command, and two environment variables.
  │ claude                │ ───────► │ remotea bridge --wsl  │ ────────► │ remotea    │
  │  remotea CLI          │  :9787   │  listens 0.0.0.0      │           │            │
  │  remotea-hook.js      │          │  npiperelay.exe ×N    │ ═════════ │ \\.\pipe   │
- │  bash integration     │ ◄─────── │  (warm pool)          │ ◄──────── │  \remotea  │
+ │                       │ ◄─────── │  (warm pool)          │ ◄──────── │  \remotea  │
  └───────────────────────┘          └───────────────────────┘           └────────────┘
    REMOTEA_REMOTE=                     remotea bridge is a byte relay:
    host.docker.internal:9787           no parsing, no auth of its own
@@ -174,8 +174,8 @@ Mount it read-only from the remotea install directory (`resources/` next to
 }
 ```
 
-Then give the container a `remotea` command and let the shell integration report
-to it, in the image or in `postCreateCommand`:
+Then give the container a `remotea` command, in the image or in
+`postCreateCommand`:
 
 ```bash
 printf 'remotea() { node "$REMOTEA_CLI" "$@"; }\nexport -f remotea\n' >> ~/.bashrc
@@ -203,7 +203,6 @@ Everything routes through the same transport, with no per-tool configuration:
 |---|---|
 | `remotea <any command>` | the CLI's `--remote` / `REMOTEA_REMOTE` support (issue #78) |
 | `remotea-hook.js` (Claude Code hooks) | its own TCP branch on `REMOTEA_REMOTE` — this is what unsticks the sidebar |
-| `remotea-bash-integration.sh` | `remotea raw-v1 <line>`, instead of the WSL temp-file drop it cannot write to |
 
 With `REMOTEA_REMOTE` unset, every one of these falls back to the local named
 pipe exactly as before. The transport is additive.
@@ -232,57 +231,6 @@ and would make every client a casualty of one relay dying.
 The 30-second floor exists because the CLI's normal 5-second deadline sits
 *below* that 7-second worst case: without it, a container reported `timed out`
 for calls that had already succeeded.
-
-## Session restore: `report_startup_command`
-
-A restored pane is a fresh WSL shell on the Windows host. It has no idea it
-used to be inside a container, so by default it comes back as a plain WSL
-prompt and the container session is gone.
-
-`report_startup_command` is how a shell says how to bring itself back. Report
-it once, from inside the container, and remotea stores it on that surface and
-replays it into the pane it restores:
-
-```bash
-_remotea_report "report_startup_command ${REMOTEA_SURFACE_ID} cd '/home/me/project' && ./relaunch.sh"
-```
-
-Or from anywhere with a CLI:
-
-```bash
-remotea raw-v1 "report_startup_command $REMOTEA_SURFACE_ID cd '/home/me/project' && ./relaunch.sh"
-```
-
-It is stored per surface, so two containers sharing one pane restore to two
-different containers. Sending it with no command clears it.
-
-> **The command must be cwd-independent.** This is a hard requirement, not a
-> precaution.
-
-remotea replays the command into a freshly spawned login shell, and makes no
-promise about where that shell starts. `wsl.exe --cd <dir>` is applied *before*
-the shell reads its rc files, so a distro whose `/etc/profile` or `~/.profile`
-ends in `$HOME` — common on managed images — silently discards it:
-
-```console
-$ wsl --cd /tmp -- pwd     # non-interactive → /tmp   (--cd holds)
-$ wsl --cd /tmp            # interactive login → ~    (the rc wins)
-```
-
-A relative `./relaunch.sh` therefore dies with "No such file or directory" and
-the container is never re-entered. Lead with an absolute `cd`, as above.
-
-Two details that bite:
-
-- **Expand the path where you send the report**, not where it runs. The stored
-  string must hold a literal host-side path; a `$WORKSPACE` in it would be
-  expanded by the restored shell, which has never heard of it.
-- **Single-quote the path.** It is replayed as a shell line, so an unquoted
-  space splits it and an unquoted `$` expands.
-
-The same asymmetry applies to `report_pwd`: `$(pwd)` inside a container is a
-container path that means nothing to Windows or WSL. Report the host-side
-workspace path instead.
 
 ## Security
 

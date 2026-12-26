@@ -26,9 +26,7 @@ function reasonFallback(
   // a style, because the difference changes how much the user should trust it.
   if (entry.stateSource === 'detected') return t('agentNavigator.fromScreen', 'read from the screen');
   if (entry.state !== 'unknown') return '';
-  return entry.identitySource === 'probe'
-    ? t('agentNavigator.silentProbed', 'detected — reports no state')
-    : t('agentNavigator.silent', 'reports no state');
+  return t('agentNavigator.silent', 'reports no state');
 }
 
 const FILTER_KEYS: Record<string, Filter> = {

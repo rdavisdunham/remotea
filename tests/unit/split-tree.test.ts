@@ -601,9 +601,9 @@ describe('dropUnrestorableSurfaces', () => {
       ],
     } as any);
     expect((out.tree as any).surfaces.map((s: any) => s.id)).toEqual([
-      'surf-term', 'surf-md', 'surf-diff', 'surf-code', 'surf-prompts', 'surf-git',
+      'surf-term', 'surf-md', 'surf-code', 'surf-prompts',
     ]);
-    expect(out.dropped).toBe(1);
+    expect(out.dropped).toBe(3);
   });
 });
 

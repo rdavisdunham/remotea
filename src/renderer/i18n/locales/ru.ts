@@ -134,7 +134,6 @@ export const ru: Translation = {
   // SplitPane — названия вкладок по умолчанию (surface-label.ts)
   'surfaceLabel.terminal': 'Терминал',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Код',
   'surfaceLabel.tab': 'Вкладка',
   // SplitPane — оверлей предпросмотра разделения
@@ -333,7 +332,6 @@ export const ru: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Показывать ветку git',
   'settings.sidebarPanel.showWorkingDir': 'Показывать рабочий каталог',
   'settings.sidebarPanel.showPR': 'Показывать статус PR',
-  'settings.sidebarPanel.showPorts': 'Показывать порты',
   'settings.sidebarPanel.showNotificationMessage': 'Показывать текст уведомления',
   'settings.sidebarPanel.hideAllDetails': 'Скрыть все сведения',
   'settings.sidebarPanel.appearanceSection': 'Внешний вид',
@@ -382,7 +380,7 @@ export const ru: Translation = {
   'settings.workspacePanel.placement.end': 'В конце',
   'settings.workspacePanel.autoReorder': 'Автопереупорядочивание при уведомлении',
   'settings.workspacePanel.restoreClaudeSessions': 'Возобновлять сессии Claude Code при восстановлении',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Когда remotea восстанавливает сессию, каждый терминал, в котором работал Claude Code, перезапускается командой `claude --resume` в исходном каталоге. По умолчанию выключено: все такие панели разом запускают агента. Панели, разговора которых у Claude больше нет, пропускаются, а корректно завершённый Claude не возобновляется.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Когда remotea восстанавливает сессию, каждый терминал, в котором работал Claude Code, перезапускается командой `claude --resume` в исходном каталоге. По умолчанию выключено: все такие панели разом запускают агента. Корректно завершённый Claude не возобновляется.',
   'settings.workspacePanel.closeToTray': 'Сворачивать в трей',
   'settings.workspacePanel.closeToTrayHint':
     'Кнопка × окна или Alt+F4 скрывает последнее окно remotea в системный трей вместо выхода, поэтому сеансы терминала и агенты продолжают работать. Щёлкните значок в трее, чтобы вернуть окно; «Выйти из remotea» в его меню завершает работу по-настоящему. Имеет приоритет над подтверждением выше.',
@@ -404,15 +402,6 @@ export const ru: Translation = {
   'cheatSheet.category.view': 'Вид',
   'cheatSheet.category.other': 'Другое',
   // Панель Diff
-  'diffPane.failedToLoad': 'Не удалось загрузить изменённые файлы',
-  'diffPane.loadingChanges': 'Загрузка изменений...',
-  'diffPane.changed': 'Изменено',
-  'diffPane.refresh': 'Обновить',
-  'diffPane.noChanges': 'Изменений не обнаружено',
-  'diffPane.selectFile': 'Выберите файл для просмотра изменений',
-  'diffPane.waitingForChanges': 'Ожидание изменений...',
-  'diffPane.hint': 'Диффы появятся здесь, когда агент отредактирует файлы',
-  'diffPane.noDiffAvailable': 'Для {file} дифф недоступен',
   // Терминал — режим копирования, строка поиска, уведомление о звонке
   'terminal.bell': 'Звонок терминала',
   'terminal.uploadFailed': 'Не удалось загрузить на {host}: {reason}',

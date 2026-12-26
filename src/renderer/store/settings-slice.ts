@@ -443,7 +443,6 @@ export interface SidebarPrefs {
   showGitBranch: boolean;
   showWorkingDir: boolean;
   showPR: boolean;
-  showPorts: boolean;
   showNotificationMessage: boolean;
   hideAllDetails: boolean;
   activeTabIndicator: 'leftRail' | 'solidFill';
@@ -490,7 +489,6 @@ export const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = {
   showGitBranch: true,
   showWorkingDir: true,
   showPR: true,
-  showPorts: true,
   showNotificationMessage: true,
   hideAllDetails: false,
   activeTabIndicator: 'leftRail',
@@ -516,9 +514,7 @@ export interface WorkspacePrefs {
    * was launched from, which for a taskbar/Start-menu launch is
    * C:\Windows\system32.
    *
-   * Stored exactly as typed. `~` and `%VAR%` are expanded at spawn time by
-   * resolveSpawnCwd, so a path stays portable across machines instead of being
-   * frozen to whatever the picker resolved on the day it was set.
+   * Stored exactly as typed.
    */
   defaultCwd: string;
   /** Show the welcome/tutorial screen on first launch (issue #22). */

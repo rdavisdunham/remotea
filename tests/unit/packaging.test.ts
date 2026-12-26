@@ -136,19 +136,22 @@ describe('electron-builder packaging', () => {
    * the package has to be copied there by hand. Builtins and type-only imports
    * need nothing.
    */
-  function packageImports(entry: string): string[] {
+  function packageSpecs(source: string): string[] {
     const { builtinModules } = require('module') as typeof import('module');
     const builtins = new Set(builtinModules);
-    const lines = fs.readFileSync(path.join(repoRoot, 'src/cli', `${entry}.ts`), 'utf8').split('\n');
     // Real import statements only — remotea.ts carries plenty of help text that
     // contains the word "from" followed by a quote.
-    const specs = lines
+    const specs = source.split('\n')
       .filter((l) => /^import (?!type )/.test(l) || /\brequire\('/.test(l))
       .map((l) => /(?:from |require\()['"]([^'"./][^'"]*)['"]/.exec(l)?.[1])
       .filter((s): s is string => !!s);
     return specs
       .map((s) => (s.startsWith('@') ? s.split('/').slice(0, 2).join('/') : s.split('/')[0]))
       .filter((pkg) => !builtins.has(pkg) && !pkg.startsWith('node:'));
+  }
+
+  function packageImports(entry: string): string[] {
+    return packageSpecs(fs.readFileSync(path.join(repoRoot, 'src/cli', `${entry}.ts`), 'utf8'));
   }
 
   it('packages every npm package the shipped CLI files import', () => {
@@ -162,7 +165,8 @@ describe('electron-builder packaging', () => {
   });
 
   it('finds the package imports it is meant to be checking', () => {
-    expect(packageImports('codex-relay')).toContain('ws');
+    // No shipped CLI file imports a package today, so the scan is proven on text.
+    expect(packageSpecs("import fs from 'fs';\nimport { WebSocket } from 'ws';\nconst x = require('@scope/pkg/sub');")).toEqual(['ws', '@scope/pkg']);
   });
 
   it('finds the sibling imports it is meant to be checking', () => {

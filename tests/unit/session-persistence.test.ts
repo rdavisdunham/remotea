@@ -3,7 +3,6 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import type { SessionData } from '../../src/main/session-persistence';
-import type { WorktreeMetadata } from '../../src/shared/types';
 
 // Use a temp directory for tests
 const TEST_DIR = path.join(os.tmpdir(), 'remotea-test-sessions-' + process.pid);
@@ -445,19 +444,38 @@ describe('explorer panel state persistence', () => {
   });
 });
 
-describe('worktree metadata persistence (#366)', () => {
+// A session saved by a build that had worktree workspaces carries a `worktree`
+// record on the workspace. It still loads, and the named copies the app writes
+// from it (update backup, auto-save snapshot) no longer carry the record.
+describe('a saved session that carries a worktree record', () => {
   const APPDATA_OVERRIDE = path.join(os.tmpdir(), 'remotea-worktree-session-test-' + process.pid);
   let mod: typeof import('../../src/main/session-persistence');
   let savedAppData: string | undefined;
   const leaf = { type: 'leaf', paneId: 'pane-1', surfaces: [], activeSurfaceIndex: 0 };
-
-  const sampleWorktree: WorktreeMetadata = {
-    repoRoot: 'C:\\projects\\my-repo',
+  const worktree = {
+    repoRoot: '/home/u/repo',
     branch: 'feat/test-worktree',
     baseBranch: 'main',
     baseSha: '0123456789abcdef0123456789abcdef01234567',
-    worktreePath: 'C:\\Users\\user\\.remotea\\wt\\my-repo\\feat-test-worktree-abc123',
+    worktreePath: '/home/u/.remotea/wt/repo/feat-test-worktree-abc123',
   };
+  const saved = (): SessionData => ({
+    version: 1,
+    windows: [{
+      bounds: { x: 0, y: 0, width: 1200, height: 800 },
+      sidebarWidth: 260,
+      activeWorkspaceId: 'ws-1',
+      workspaces: [{
+        id: 'ws-1',
+        title: 'wt-workspace',
+        pinned: false,
+        shell: 'remote:desk',
+        cwd: worktree.worktreePath,
+        splitTree: leaf,
+        worktree,
+      }],
+    }],
+  } as unknown as SessionData);
 
   beforeEach(async () => {
     savedAppData = process.env.APPDATA;
@@ -474,90 +492,29 @@ describe('worktree metadata persistence (#366)', () => {
     fs.rmSync(APPDATA_OVERRIDE, { recursive: true, force: true });
   });
 
-  it('round-trips worktree metadata in saveSession / loadSession', () => {
-    const data: SessionData = {
-      version: 1,
-      windows: [{
-        bounds: { x: 0, y: 0, width: 1200, height: 800 },
-        sidebarWidth: 260,
-        activeWorkspaceId: 'ws-1',
-        workspaces: [{
-          id: 'ws-1',
-          title: 'wt-workspace',
-          pinned: false,
-          shell: 'pwsh',
-          cwd: sampleWorktree.worktreePath,
-          splitTree: leaf,
-          worktree: sampleWorktree,
-        }],
-      }],
-    };
-    mod.saveSession(data);
-    const loaded = mod.loadSession();
-    expect(loaded).not.toBeNull();
-    const ws = loaded!.windows[0].workspaces[0];
-    expect(ws.worktree).toEqual(sampleWorktree);
+  it('loads, with its workspace intact', () => {
+    mod.saveSession(saved());
+    const ws = mod.loadSession()!.windows[0].workspaces[0];
+    expect(ws.title).toBe('wt-workspace');
+    expect(ws.cwd).toBe(worktree.worktreePath);
   });
 
-  // Every update restores from this backup: dropping the binding there is what
-  // let the old startup sweep remove live worktrees.
-  it('keeps worktree metadata in backupAutoSession across version changes', () => {
+  it('is backed up across a version change without the record', () => {
     mod.handleVersionChange('1.0.0');
-    const data: SessionData = {
-      version: 1,
-      windows: [{
-        bounds: { x: 0, y: 0, width: 1200, height: 800 },
-        sidebarWidth: 260,
-        activeWorkspaceId: 'ws-1',
-        workspaces: [{
-          id: 'ws-1',
-          title: 'wt-workspace',
-          pinned: false,
-          shell: 'pwsh',
-          cwd: sampleWorktree.worktreePath,
-          splitTree: leaf,
-          worktree: sampleWorktree,
-        }],
-      }],
-    };
-    mod.saveSession(data);
-
+    mod.saveSession(saved());
     mod.handleVersionChange('1.0.1');
-
-    const name = mod.listNamedSessions().map(s => s.name).find((n) => n.startsWith('Auto-backup'))!;
+    const name = mod.listNamedSessions().map((s) => s.name).find((n) => n.startsWith('Auto-backup'))!;
     expect(name).toBeDefined();
     const backup = mod.loadNamedSession(name)!;
-    expect(backup).not.toBeNull();
     expect(backup.workspaces[0].title).toBe('wt-workspace');
-    expect((backup.workspaces[0] as any).worktree).toEqual(sampleWorktree);
+    expect(backup.workspaces[0]).not.toHaveProperty('worktree');
   });
 
-  it('keeps worktree metadata in writeSessionSnapshot', () => {
-    const data: SessionData = {
-      version: 1,
-      windows: [{
-        bounds: { x: 0, y: 0, width: 1200, height: 800 },
-        sidebarWidth: 260,
-        activeWorkspaceId: 'ws-1',
-        workspaces: [{
-          id: 'ws-1',
-          title: 'wt-workspace',
-          pinned: false,
-          shell: 'pwsh',
-          cwd: sampleWorktree.worktreePath,
-          splitTree: leaf,
-          worktree: sampleWorktree,
-        }],
-      }],
-    };
-
-    const stamp = 1700000000000;
-    const name = mod.writeSessionSnapshot(data, stamp);
+  it('is snapshotted without the record', () => {
+    const name = mod.writeSessionSnapshot(saved(), 1700000000000);
     expect(name).not.toBeNull();
-
     const snapshot = mod.loadNamedSession(name!)!;
-    expect(snapshot).not.toBeNull();
     expect(snapshot.workspaces[0].title).toBe('wt-workspace');
-    expect((snapshot.workspaces[0] as any).worktree).toEqual(sampleWorktree);
+    expect(snapshot.workspaces[0]).not.toHaveProperty('worktree');
   });
 });

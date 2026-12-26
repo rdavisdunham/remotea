@@ -123,7 +123,6 @@ export const nl: Translation = {
   // SplitPane — standaard tabbladlabels (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Tabblad',
   // SplitPane — voorbeeldoverlay bij slepen om te splitsen
@@ -322,7 +321,6 @@ export const nl: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Git-branch tonen',
   'settings.sidebarPanel.showWorkingDir': 'Werkmap tonen',
   'settings.sidebarPanel.showPR': 'PR-status tonen',
-  'settings.sidebarPanel.showPorts': 'Poorten tonen',
   'settings.sidebarPanel.showNotificationMessage': 'Meldingstekst tonen',
   'settings.sidebarPanel.hideAllDetails': 'Alle details verbergen',
   'settings.sidebarPanel.appearanceSection': 'Weergave',
@@ -371,7 +369,7 @@ export const nl: Translation = {
   'settings.workspacePanel.placement.end': 'Einde',
   'settings.workspacePanel.autoReorder': 'Automatisch herordenen bij melding',
   'settings.workspacePanel.restoreClaudeSessions': 'Claude Code-sessies hervatten bij herstel',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Wanneer remotea een sessie herstelt, wordt elke terminal waarin Claude Code draaide opnieuw gestart met `claude --resume`, in de map waar hij stond. Standaard uit: al die vensters starten in één keer een agent. Vensters waarvan Claude het gesprek niet meer heeft worden overgeslagen, en een Claude die je netjes hebt afgesloten wordt niet hervat.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Wanneer remotea een sessie herstelt, wordt elke terminal waarin Claude Code draaide opnieuw gestart met `claude --resume`, in de map waar hij stond. Standaard uit: al die vensters starten in één keer een agent. Een Claude die je netjes hebt afgesloten wordt niet hervat.',
   'settings.workspacePanel.closeToTray': 'Sluiten naar systeemvak',
   'settings.workspacePanel.closeToTrayHint':
     'De ×-knop van het venster of Alt+F4 verbergt het laatste remotea-venster in het systeemvak in plaats van af te sluiten, zodat terminalsessies en agents blijven draaien. Klik op het pictogram om het terug te halen; "remotea afsluiten" in het menu sluit echt af. Gaat voor op de bevestiging hierboven.',
@@ -393,15 +391,6 @@ export const nl: Translation = {
   'cheatSheet.category.view': 'Weergave',
   'cheatSheet.category.other': 'Overig',
   // Diffpaneel
-  'diffPane.failedToLoad': 'Gewijzigde bestanden konden niet worden geladen',
-  'diffPane.loadingChanges': 'Wijzigingen worden geladen...',
-  'diffPane.changed': 'Gewijzigd',
-  'diffPane.refresh': 'Vernieuwen',
-  'diffPane.noChanges': 'Geen wijzigingen gedetecteerd',
-  'diffPane.selectFile': 'Selecteer een bestand om wijzigingen te bekijken',
-  'diffPane.waitingForChanges': 'Wachten op wijzigingen...',
-  'diffPane.hint': 'Diffs verschijnen hier wanneer een agent bestanden bewerkt',
-  'diffPane.noDiffAvailable': 'Geen diff beschikbaar voor {file}',
   // Terminal — kopieermodus, zoekbalk, belmelding
   'terminal.bell': 'Terminalbel',
   'terminal.uploadFailed': 'Uploaden naar {host} mislukt: {reason}',

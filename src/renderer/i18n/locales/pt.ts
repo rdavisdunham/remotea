@@ -123,7 +123,6 @@ export const pt: Translation = {
   // SplitPane — rótulos padrão das abas (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Aba',
   // SplitPane — overlay de pré-visualização ao arrastar para dividir
@@ -322,7 +321,6 @@ export const pt: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Mostrar branch do git',
   'settings.sidebarPanel.showWorkingDir': 'Mostrar diretório de trabalho',
   'settings.sidebarPanel.showPR': 'Mostrar status do PR',
-  'settings.sidebarPanel.showPorts': 'Mostrar portas',
   'settings.sidebarPanel.showNotificationMessage': 'Mostrar mensagem de notificação',
   'settings.sidebarPanel.hideAllDetails': 'Ocultar todos os detalhes',
   'settings.sidebarPanel.appearanceSection': 'Aparência',
@@ -371,7 +369,7 @@ export const pt: Translation = {
   'settings.workspacePanel.placement.end': 'No final',
   'settings.workspacePanel.autoReorder': 'Reordenar automaticamente ao notificar',
   'settings.workspacePanel.restoreClaudeSessions': 'Retomar sessões do Claude Code ao restaurar',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Quando o remotea restaura uma sessão, relança cada terminal que estava executando o Claude Code com `claude --resume`, no diretório em que estava. Desativado por padrão: cada painel desses inicia um agente de uma só vez. Painéis cuja conversa o Claude não tem mais são ignorados, e um Claude que você encerrou corretamente não é retomado.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Quando o remotea restaura uma sessão, relança cada terminal que estava executando o Claude Code com `claude --resume`, no diretório em que estava. Desativado por padrão: cada painel desses inicia um agente de uma só vez. Um Claude que você encerrou corretamente não é retomado.',
   'settings.workspacePanel.closeToTray': 'Fechar para a bandeja',
   'settings.workspacePanel.closeToTrayHint':
     'O botão × da janela ou Alt+F4 oculta a última janela do remotea na bandeja do sistema em vez de sair, então as sessões de terminal e os agentes continuam em execução. Clique no ícone da bandeja para trazê-la de volta; "Sair do remotea" no menu dele sai de verdade. Tem prioridade sobre a confirmação acima.',
@@ -393,15 +391,6 @@ export const pt: Translation = {
   'cheatSheet.category.view': 'Visualização',
   'cheatSheet.category.other': 'Outros',
   // Painel diff
-  'diffPane.failedToLoad': 'Falha ao carregar arquivos alterados',
-  'diffPane.loadingChanges': 'Carregando alterações...',
-  'diffPane.changed': 'Alterados',
-  'diffPane.refresh': 'Atualizar',
-  'diffPane.noChanges': 'Nenhuma alteração detectada',
-  'diffPane.selectFile': 'Selecione um arquivo para ver as alterações',
-  'diffPane.waitingForChanges': 'Aguardando alterações...',
-  'diffPane.hint': 'Os diffs aparecerão aqui quando um agente editar arquivos',
-  'diffPane.noDiffAvailable': 'Nenhum diff disponível para {file}',
   // Terminal — modo de cópia, barra de busca, notificação de campainha
   'terminal.bell': 'Campainha do terminal',
   'terminal.uploadFailed': 'Falha ao enviar para {host}: {reason}',

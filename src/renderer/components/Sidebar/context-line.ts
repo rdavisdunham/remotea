@@ -1,4 +1,4 @@
-// ─── The workspace row's context line: "branch* · ~/path · :3000" ───────────
+// ─── The workspace row's context line: "branch* · ~/path" ───────────
 // Pure, beside workspace-status.ts, for the same reason that file exists: the
 // row is a component, and the decisions worth pinning are not.
 //
@@ -20,19 +20,17 @@ export interface SidebarDetails {
   gitBranch: boolean;
   workingDir: boolean;
   pr: boolean;
-  ports: boolean;
   notificationMessage: boolean;
 }
 
 /** "Hide all details" wins over every individual toggle. */
 export function sidebarDetails(prefs: Pick<SidebarPrefs,
-  'showGitBranch' | 'showWorkingDir' | 'showPR' | 'showPorts' | 'showNotificationMessage' | 'hideAllDetails'>): SidebarDetails {
+  'showGitBranch' | 'showWorkingDir' | 'showPR' | 'showNotificationMessage' | 'hideAllDetails'>): SidebarDetails {
   const on = !prefs.hideAllDetails;
   return {
     gitBranch: on && prefs.showGitBranch,
     workingDir: on && prefs.showWorkingDir,
     pr: on && prefs.showPR,
-    ports: on && prefs.showPorts,
     notificationMessage: on && prefs.showNotificationMessage,
   };
 }
@@ -65,7 +63,6 @@ export interface ContextLineInputs {
   gitBranch?: string;
   gitDirty?: boolean;
   cwd?: string;
-  ports?: number[];
 }
 
 /** The joined line, or null when nothing it could show is both known and enabled. */
@@ -73,6 +70,5 @@ export function buildContextLine(ws: ContextLineInputs, details: SidebarDetails,
   const parts: string[] = [];
   if (details.gitBranch && ws.gitBranch) parts.push(`${ws.gitBranch}${ws.gitDirty ? '*' : ''}`);
   if (details.workingDir && ws.cwd) parts.push(shortenCwd(ws.cwd, homeDir));
-  if (details.ports && ws.ports && ws.ports.length > 0) parts.push(ws.ports.map((p) => `:${p}`).join(' '));
   return parts.length > 0 ? parts.join(' · ') : null;
 }

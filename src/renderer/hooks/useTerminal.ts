@@ -18,8 +18,6 @@ import { UserColorScheme } from '../store/settings-slice';
 import { normalizeOscTitle, isConsoleDefaultTitle } from '../store/osc-title-slice';
 import { terminalBgAlpha } from '../store/backdrop';
 import { createTerminalLinkActivation } from '../utils/terminal-links';
-import { createFileLinkProvider } from '../utils/terminal-file-links';
-import { openTerminalFileLink, terminalFileLinkExists } from '../utils/open-terminal-file-link';
 import {
   MouseModeState,
   applyMouseModeSequences,
@@ -107,8 +105,6 @@ interface UseTerminalOptions {
   colorScheme?: string;
   /** Quick-launch profile commands, run once after the PTY is first created (issue #32). */
   startupCommands?: string[];
-  /** Extra shell environment (manifest panes, #284); `${env:NAME}` is resolved in main. */
-  env?: Record<string, string>;
   /**
    * Claude Code session this surface was running when the session was saved
    * (issue #186). Only present on a restored tree, only honoured when
@@ -237,9 +233,9 @@ function remoteGoneLine(info: PtyExitInfo): string {
 /**
  * Type whatever main decided a paste or drop should produce.
  *
- * Main resolves the whole gesture — reads its own clipboard, uploads to the
- * pane's remote host when it is inside ssh, and quotes for the receiving
- * shell — so there is nothing to decide here. A null text means either
+ * Main resolves the whole gesture — reads its own clipboard, uploads files to
+ * the pane's host, and quotes for the receiving shell — so there is nothing
+ * to decide here. A null text means either
  * nothing to paste or a reported failure; inserting a local path in the
  * failure case would read as success while handing the remote shell a path
  * it cannot open.
@@ -273,20 +269,6 @@ function applyInsertion(
   if (!result.text) return;
   term.paste(result.text);
   try { term.focus(); } catch { /* no-op */ }
-}
-
-/** Ctrl+click on a file path printed in the terminal; needs a surface to jail against. */
-function registerFileLinks(
-  terminal: Terminal,
-  surfaceId: SurfaceId | undefined,
-  handlers: Parameters<typeof createFileLinkProvider>[2],
-): void {
-  if (!surfaceId) return;
-  terminal.registerLinkProvider(createFileLinkProvider(
-    terminal,
-    (path) => terminalFileLinkExists(surfaceId, path),
-    handlers,
-  ));
 }
 
 /** Buffer switches and resizes for `remotea read-screen --events`; none without a surface. */
@@ -666,9 +648,9 @@ function registerPromptMarks(terminal: Terminal, surfaceId: string | undefined) 
   if (!surfaceId) return null;
 
   // OSC 133 is the FinalTerm convention, as implemented by iTerm2, VS Code,
-  // WezTerm and Windows Terminal. remotea's own shell integration emits it, and so
-  // do bash-preexec, Starship and oh-my-posh — so a user who already had prompt
-  // marks configured gets the prompt log with no remotea-specific setup at all.
+  // WezTerm and Windows Terminal. bash-preexec, Starship and oh-my-posh emit it,
+  // so a user who already had prompt marks configured on the host gets the
+  // prompt log with no remotea-specific setup at all.
   terminal.parser.registerOscHandler(133, (data) => {
     try {
       return handlePromptMark(terminal, surfaceId, data);
@@ -937,7 +919,7 @@ export async function fetchTheme(name: string): Promise<ThemeConfig> {
   }
 }
 
-export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = true, attachGeneration, fontZoom = 1, colorScheme, startupCommands, env, claudeSessionId, codexSessionId, opencodeSessionId, agySessionId, qwenSessionId, ompSessionId }: UseTerminalOptions = {}): UseTerminalResult {
+export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = true, attachGeneration, fontZoom = 1, colorScheme, startupCommands, claudeSessionId, codexSessionId, opencodeSessionId, agySessionId, qwenSessionId, ompSessionId }: UseTerminalOptions = {}): UseTerminalResult {
   const t = useT();
   const terminalRef = useRef<HTMLDivElement | null>(null);
   const xtermRef = useRef<Terminal | null>(null);
@@ -978,8 +960,6 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
   const startupCommandsRef = useRef<string[] | undefined>(startupCommands);
   startupCommandsRef.current = startupCommands;
   // Read at spawn only, like the commands: a later edit applies to the next PTY.
-  const envRef = useRef<Record<string, string> | undefined>(env);
-  envRef.current = env;
   const claudeSessionIdRef = useRef<string | undefined>(claudeSessionId);
   claudeSessionIdRef.current = claudeSessionId;
   const codexSessionIdRef = useRef<string | undefined>(codexSessionId);
@@ -1117,11 +1097,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     // Link clicks for both of xterm's link sources. A plain click on a link is
     // left to the app while it has mouse tracking on (#280) — see
     // utils/terminal-links. The getter runs on click, after `terminal` exists.
-    const linkSurfaceId = surfaceId as SurfaceId | undefined;
-    const links = createTerminalLinkActivation(
-      () => terminal.modes.mouseTrackingMode,
-      linkSurfaceId ? (path) => { void openTerminalFileLink(linkSurfaceId, path); } : undefined,
-    );
+    const links = createTerminalLinkActivation(() => terminal.modes.mouseTrackingMode);
 
     // remotea: a `remote:<host>` shell is a Linux PTY on another machine, so
     // none of the ConPTY workarounds below apply to it. Resolved the same way
@@ -1187,7 +1163,6 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     terminal.loadAddon(unicode11Addon);
     terminal.loadAddon(imageAddon);
     terminal.loadAddon(serializeAddon);
-    registerFileLinks(terminal, linkSurfaceId, links.fileLinkHandlers);
     terminal.unicode.activeVersion = '11';
 
     // OSC 9;4 progress (ConEmu/Windows Terminal convention) → store, keyed by
@@ -1614,7 +1589,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
         return;
       }
       // The SAME resolver as Ctrl+V, so a right-click means exactly what it
-      // does: bracketed paste, image/file paste, scp for an ssh pane (#195).
+      // does: bracketed paste, image/file paste, upload to the pane's host.
       if (!managedInputBlocked(latestRemoteViews(), surfaceId)) finishInsertion(window.remotea.remote.resolvePaste(surfaceId ?? ''));
     };
     dropHost.addEventListener('dragover', onDragOver);
@@ -2025,8 +2000,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     // session — and the preference only fills the hole that was otherwise left
     // to node-pty's default (wherever remotea.exe was launched from). Read at
     // spawn time for the same reason as the shell: changing it must not
-    // re-spawn the PTYs already running. Left as the user typed it; `~` and
-    // `%VAR%` are expanded in the main process by resolveSpawnCwd.
+    // re-spawn the PTYs already running. Left as the user typed it.
     const effectiveCwd = withPreference(cwd, useStore.getState().workspacePrefs.defaultCwd);
 
     // Spawn the PTY at the already-measured terminal size. Otherwise it starts at
@@ -2073,7 +2047,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
           });
           // remotea: a remote session is filed under this workspace's shared group (created on first use).
           const remoteGroup = remoteSpec ? ensureRemoteGroup(surfaceId, remoteSpec.hostId) : null;
-          window.remotea.pty.create({ shell: effectiveShell, cwd: effectiveCwd, env: envRef.current ?? {}, surfaceId, startupCommands: spawnCommands, cols: initialCols, rows: initialRows, ...(remoteGroup ? { remote: remoteGroup } : {}) })
+          window.remotea.pty.create({ shell: effectiveShell, cwd: effectiveCwd, surfaceId, startupCommands: spawnCommands, cols: initialCols, rows: initialRows, ...(remoteGroup ? { remote: remoteGroup } : {}) })
             .then((created: { id: string; shell: string; launchShell?: string; reused: boolean; snapshot?: TerminalSnapshot; unavailable?: PtyExitInfo; remote?: boolean }) => {
               // PTY persists (keep-alive); a remount re-attaches via pty.has.
               if (disposed) return;
@@ -2093,7 +2067,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
       });
     } else {
       // No surfaceId hint — always create new PTY
-      window.remotea.pty.create({ shell: effectiveShell, cwd: effectiveCwd, env: envRef.current ?? {}, startupCommands: startupCommandsRef.current, cols: initialCols, rows: initialRows })
+      window.remotea.pty.create({ shell: effectiveShell, cwd: effectiveCwd, startupCommands: startupCommandsRef.current, cols: initialCols, rows: initialRows })
         .then((created: { id: string; shell: string; launchShell?: string; reused: boolean }) => {
           if (disposed) return;
           setResolvedShellForSurface(surfaceId, created.shell, created.launchShell);

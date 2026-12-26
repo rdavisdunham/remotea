@@ -1,17 +1,13 @@
-import { useT } from '../../i18n';
-import { decodeLaunch, resolveLaunchDirectory } from '../../../shared/execution-location';
+import { resolveLaunchDirectory } from '../../../shared/execution-location';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PaneId, SplitNode, SurfaceId, WorkspaceId, QuickLaunchProfile } from '../../../shared/types';
 import { workspaceFallbackCwd } from '../../../shared/paths';
 import { listenAppActions } from '../../utils/app-action';
-import { activeTerminalShell, findLeaf, getAllPaneIds } from '../../store/split-utils';
+import { activeTerminalShell, findLeaf } from '../../store/split-utils';
 import KeptAliveTerminal from '../Terminal/KeptAliveTerminal';
 import MarkdownPane from '../Markdown/MarkdownPane';
-import DiffPane from '../Diff/DiffPane';
-import { worktreeDiffBase } from '../Diff/diff-base';
 import CodePane from '../Code/CodePane';
 import PromptsPane from '../Terminal/PromptsPane';
-import GitPane from '../Git/GitPane';
 import NotificationRing from '../Terminal/NotificationRing';
 import SurfaceTabBar from './SurfaceTabBar';
 import { useStore } from '../../store';
@@ -61,7 +57,6 @@ export default function PaneWrapper({
   onFocusPane,
   paneZoom = 1,
 }: PaneWrapperProps) {
-  const t = useT();
   const { surfaces, activeSurfaceIndex, paneId } = leaf;
   const highlightedSurfaceId = useTerminalHighlight((state) => state.surfaceId);
   const activeSurface = surfaces[activeSurfaceIndex];
@@ -262,9 +257,6 @@ export default function PaneWrapper({
 
   const renderAllSurfaces = () =>
     surfaces.map((surface, index) => {
-      const reviewRoot = surface.cwd ?? workspace?.cwd;
-      const hostSource = workspace && !surface.shell && reviewRoot ? getAllPaneIds(workspace.splitTree).flatMap((id) => findLeaf(workspace.splitTree, id)?.surfaces ?? []).find((tab) => tab.type === 'terminal' && (tab.currentCwd || tab.cwd) === reviewRoot && decodeLaunch(tab.shell || tab.resolvedShell || workspace.shell).location.kind === 'remote') : undefined;
-      const reviewIsRemote = decodeLaunch(surface.shell || hostSource?.shell || hostSource?.resolvedShell || workspace?.shell).location.kind === 'remote';
       const isActive = index === activeSurfaceIndex;
       const isVisible = isActive && isWorkspaceActive;
       return (
@@ -292,7 +284,6 @@ export default function PaneWrapper({
               cwd={surface.cwd || workspaceFallbackCwd(surface.shell || workspace?.shell || defaultShell, workspace)}
               colorScheme={surface.colorScheme}
               startupCommands={surface.startupCommands}
-              env={surface.env}
               claudeSessionId={surface.claudeSessionId}
               codexSessionId={surface.codexSessionId}
               opencodeSessionId={surface.opencodeSessionId}
@@ -345,28 +336,8 @@ export default function PaneWrapper({
                 })}
             />
           )}
-          {/* A tab opened from the explorer is pinned to the explorer's root
-              (#325); one made by Ctrl+Shift+G follows the workspace. A
-              worktree workspace's base applies only inside its worktree. */}
-          {(surface.type === 'diff' || surface.type === 'git') && reviewIsRemote && <p role="status">{t('execution.desktopOnly')}</p>}
-          {surface.type === 'diff' && !reviewIsRemote && (
-            <DiffPane
-              surfaceId={surface.id}
-              cwd={surface.cwd ?? workspace?.cwd}
-              baseRef={worktreeDiffBase(surface.cwd ?? workspace?.cwd, workspace?.worktree)}
-            />
-          )}
           {surface.type === 'code' && <CodePane surfaceId={surface.id} />}
           {surface.type === 'prompts' && <PromptsPane surfaceId={surface.id} />}
-          {/* Pinned to its own folder (#362): it never follows focus. */}
-          {surface.type === 'git' && !reviewIsRemote && (
-            <GitPane
-              surfaceId={surface.id}
-              cwd={surface.cwd ?? workspace?.cwd}
-              surface={surface}
-              onPatch={(patch) => updateSurface(workspaceId, paneId, surface.id, patch)}
-            />
-          )}
         </div>
       );
     });

@@ -7,7 +7,6 @@
 // on purpose — one stamp per provider, mutually exclusive through
 // agent-session-persistence.ts.
 
-import fs from 'node:fs';
 import type { SurfaceId } from '../shared/types';
 import { mapSurfaces } from './claude-resume';
 
@@ -55,41 +54,4 @@ export function stampOmpSessionIds<T>(tree: T, lookup: (id: SurfaceId) => string
     delete rest.ompSessionId;
     return rest;
   });
-}
-
-/**
- * Drop stamped omp session paths whose session file is no longer on disk,
- * before restoring panes. This prevents launching `omp --resume <path>`
- * on deleted sessions, which would fail or prompt in an unhelpful way.
- */
-export function pruneDeadOmpSessions<T>(tree: T, exists: (file: string) => boolean = fs.existsSync): { tree: T; dropped: number } {
-  let dropped = 0;
-  const pruned = mapSurfaces(tree, surface => {
-    if (surface.type !== 'terminal' || typeof surface.ompSessionId !== 'string') return surface;
-    if (!isCheckableHere(surface.ompSessionId) || safeExists(exists, surface.ompSessionId)) return surface;
-    dropped++;
-    const rest = { ...surface };
-    delete rest.ompSessionId;
-    return rest;
-  });
-  return { tree: pruned, dropped };
-}
-
-/**
- * Only a drive-letter path is answerable from here. A POSIX path is an omp
- * running inside WSL or over ssh — Node on Windows would resolve `/home/u/…`
- * to `C:\home\u\…` and drop every such handle — and a UNC path (`\\wsl$\…`, a
- * share) can stall startup on the network. Those are kept; omp itself reports
- * a missing file when it is resumed.
- */
-function isCheckableHere(file: string): boolean {
-  return process.platform !== 'win32' ? file.startsWith('/') : /^[a-zA-Z]:[\\/]/.test(file);
-}
-
-function safeExists(exists: (file: string) => boolean, file: string): boolean {
-  try {
-    return exists(file);
-  } catch {
-    return false;
-  }
 }

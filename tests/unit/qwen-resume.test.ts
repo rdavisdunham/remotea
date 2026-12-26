@@ -1,12 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import * as os from 'os';
-import * as fs from 'fs';
-import * as path from 'path';
+import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  getQwenRuntimeDir,
   isValidQwenSessionId,
-  listKnownQwenSessionIds,
-  pruneDeadQwenSessions,
   stampQwenSessionIds,
 } from '../../src/main/qwen-resume';
 import { withClaudeResume, resetResumedSurfaces } from '../../src/renderer/hooks/claude-resume-command';
@@ -31,35 +25,6 @@ describe('qwen resume, main side', () => {
     expect(stamped.surfaces[1].qwenSessionId).toBeUndefined();
     expect(stampQwenSessionIds(stamped, () => undefined)).toBe(stamped);
     expect((stampQwenSessionIds(stamped, () => null) as any).surfaces[0].qwenSessionId).toBeUndefined();
-  });
-
-  it('resolves the runtime dir: QWEN_RUNTIME_DIR, then QWEN_HOME, absolute only', () => {
-    expect(getQwenRuntimeDir({}, 'H')).toBe(path.join('H', '.qwen'));
-    const a = path.resolve('/qa'); const b = path.resolve('/qb');
-    expect(getQwenRuntimeDir({ QWEN_HOME: b }, 'H')).toBe(b);
-    expect(getQwenRuntimeDir({ QWEN_RUNTIME_DIR: a, QWEN_HOME: b }, 'H')).toBe(a);
-    expect(getQwenRuntimeDir({ QWEN_HOME: 'rel' }, 'H')).toBe(path.join('H', '.qwen'));
-  });
-
-  describe('pruning', () => {
-    let tmp: string;
-    beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'remotea-qwen-rt-')); });
-    afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
-
-    it('lists transcripts under projects/*/chats and prunes the rest', () => {
-      expect(listKnownQwenSessionIds(tmp)).toBeNull();
-      const chats = path.join(tmp, 'projects', 'c--repo', 'chats');
-      fs.mkdirSync(chats, { recursive: true });
-      fs.writeFileSync(path.join(chats, `${ID}.jsonl`), '');
-      const known = listKnownQwenSessionIds(tmp)!;
-      expect([...known]).toEqual([ID]);
-      const dead = '11111111-2222-4333-8444-555555555555';
-      const tree = leaf([{ id: 's1', type: 'terminal', qwenSessionId: ID }, { id: 's2', type: 'terminal', qwenSessionId: dead }]);
-      const { tree: pruned, dropped } = pruneDeadQwenSessions(tree, known);
-      expect(dropped).toBe(1);
-      expect((pruned as any).surfaces.map((s: any) => s.qwenSessionId)).toEqual([ID, undefined]);
-      expect(pruneDeadQwenSessions(tree, null).dropped).toBe(0);
-    });
   });
 });
 

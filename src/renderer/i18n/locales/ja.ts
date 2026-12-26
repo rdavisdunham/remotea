@@ -134,7 +134,6 @@ export const ja: Translation = {
   // SplitPane — 既定のタブラベル (surface-label.ts)
   'surfaceLabel.terminal': 'ターミナル',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'コード',
   'surfaceLabel.tab': 'タブ',
   // SplitPane — ドラッグ分割のプレビューオーバーレイ
@@ -333,7 +332,6 @@ export const ja: Translation = {
   'settings.sidebarPanel.showGitBranch': 'git ブランチを表示',
   'settings.sidebarPanel.showWorkingDir': '作業ディレクトリを表示',
   'settings.sidebarPanel.showPR': 'PR ステータスを表示',
-  'settings.sidebarPanel.showPorts': 'ポートを表示',
   'settings.sidebarPanel.showNotificationMessage': '通知メッセージを表示',
   'settings.sidebarPanel.hideAllDetails': 'すべての詳細を非表示',
   'settings.sidebarPanel.appearanceSection': '外観',
@@ -382,7 +380,7 @@ export const ja: Translation = {
   'settings.workspacePanel.placement.end': '末尾',
   'settings.workspacePanel.autoReorder': '通知時に自動で並べ替え',
   'settings.workspacePanel.restoreClaudeSessions': '復元時に Claude Code のセッションを再開',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea がセッションを復元するとき、Claude Code が動いていた各ターミナルを元のディレクトリで `claude --resume` により起動し直します。既定はオフです。対象のペインが一斉にエージェントを起動するためです。Claude に会話が残っていないペインはスキップされ、正常に終了した Claude は再開されません。',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea がセッションを復元するとき、Claude Code が動いていた各ターミナルを元のディレクトリで `claude --resume` により起動し直します。既定はオフです。対象のペインが一斉にエージェントを起動するためです。正常に終了した Claude は再開されません。',
   'settings.workspacePanel.closeToTray': '閉じるとトレイに格納',
   'settings.workspacePanel.closeToTrayHint':
     'ウィンドウの × ボタンや Alt+F4 で remotea を終了せず、最後の remotea ウィンドウをシステムトレイに隠します。ターミナルセッションとエージェントは動き続けます。トレイアイコンをクリックすると元に戻り、そのメニューの「remotea を終了」で実際に終了します。上の確認より優先されます。',
@@ -404,15 +402,6 @@ export const ja: Translation = {
   'cheatSheet.category.view': '表示',
   'cheatSheet.category.other': 'その他',
   // diff ペイン
-  'diffPane.failedToLoad': '変更されたファイルを読み込めませんでした',
-  'diffPane.loadingChanges': '変更を読み込み中...',
-  'diffPane.changed': '変更あり',
-  'diffPane.refresh': '更新',
-  'diffPane.noChanges': '変更は検出されませんでした',
-  'diffPane.selectFile': '変更を確認するファイルを選択',
-  'diffPane.waitingForChanges': '変更を待機中...',
-  'diffPane.hint': 'エージェントがファイルを編集すると、ここに diff が表示されます',
-  'diffPane.noDiffAvailable': '{file} の diff は利用できません',
   // ターミナル — コピーモード、検索バー、ベルの通知
   'terminal.bell': 'ターミナルベル',
   'terminal.uploadFailed': '{host} へのアップロードに失敗しました: {reason}',

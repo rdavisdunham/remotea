@@ -140,12 +140,6 @@ export interface WorkspaceSlice {
    */
   pendingLayoutSave: { workspaceId: WorkspaceId; suggestedName: string } | null;
   /**
-   * Workspace pending close-confirmation for a Git Worktree (#7).
-   * Prompt options: Keep branch (default), Discard (delete branch), Cancel.
-   */
-  pendingCloseWorktree: WorkspaceInfo | null;
-  cancelCloseWorktree(): void;
-  /**
    * The connect screen is up: a terminal was asked for while there is no
    * default host to open it on. It offers adding one. Runtime-only.
    */
@@ -272,7 +266,6 @@ function removeWorkspaceEntry(set: SliceSet, get: SliceGet, id: WorkspaceId): vo
     return {
       workspaces: next,
       activeWorkspaceId: nextActiveId,
-      pendingCloseWorktree: state.pendingCloseWorktree?.id === id ? null : state.pendingCloseWorktree,
     };
   });
 }
@@ -310,11 +303,6 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
   pendingCloseWorkspaceIds: [],
   pendingRemoteClose: [],
   pendingLayoutSave: null,
-  pendingCloseWorktree: null,
-
-  cancelCloseWorktree(): void {
-    set({ pendingCloseWorktree: null });
-  },
 
   connectScreenOpen: false,
 
@@ -362,10 +350,8 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       // honoured from ws.prSurfaceId; see pr-metadata.ts). Copying it keeps
       // the PR fields internally consistent regardless.
       prSurfaceId: options.prSurfaceId,
-      ports: options.ports,
       notificationText: options.notificationText,
       shellState: options.shellState,
-      worktree: options.worktree,
       remoteGroups: options.remoteGroups,
       eridaniTask: options.eridaniTask,
     };
@@ -500,10 +486,6 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       enqueueRemoteClose(set, { workspaceId: id, scope: 'workspace', surfaceIds: [] });
       return;
     }
-    if (ws?.worktree) {
-      set({ pendingCloseWorktree: ws });
-      return;
-    }
     // The pref lives in the settings slice; the composed store carries both
     // slices at runtime, but this creator is only typed for its own slice.
     const prefs = (get() as unknown as { workspacePrefs?: { confirmWorkspaceClose?: boolean } })
@@ -614,7 +596,6 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       explorerWidth: config.explorerWidth,
       explorerExpanded: config.explorerExpanded,
       explorerShowHidden: config.explorerShowHidden,
-      worktree: config.worktree,
       remoteGroups: config.remoteGroups,
       eridaniTask: config.eridaniTask,
     }));

@@ -25,7 +25,7 @@ export type SplitNode =
  * the type and makes saved state that still holds it load without those tabs
  * (`dropUnrestorableSurfaces` in the renderer's split-utils).
  */
-export const SURFACE_TYPES = ['terminal', 'markdown', 'diff', 'code', 'prompts', 'git'] as const;
+export const SURFACE_TYPES = ['terminal', 'markdown', 'code', 'prompts'] as const;
 export type SurfaceType = (typeof SURFACE_TYPES)[number];
 
 /**
@@ -34,37 +34,6 @@ export type SurfaceType = (typeof SURFACE_TYPES)[number];
  * profile's saved commands in a shell its author never asked for.
  */
 export const QUICK_LAUNCH_SURFACE_TYPES: readonly SurfaceType[] = ['terminal', 'markdown'];
-
-export interface WorktreeMetadata {
-  repoRoot: string;      // the MAIN checkout, not this one
-  branch: string;
-  baseBranch: string;
-  baseSha: string;       // D6 — the name moves, the SHA does not
-  worktreePath: string;  // always under the remotea root; nothing else is removable
-}
-
-/**
- * How the close dialog ends a worktree workspace (#366). `keep` removes the
- * checkout only when git status (ignored files included) lists nothing and
- * never touches the branch; `discard` force-removes it and deletes the branch
- * main recorded. Anything else leaves the directory on disk.
- */
-export type WorktreeCloseMode = 'keep' | 'discard';
-
-export interface WorktreeRemoveResult {
-  outcome: 'removed' | 'has-work' | 'not-ours' | 'absent' | 'left-behind' | 'error';
-  /** Entries git status listed, for `has-work`. */
-  count?: number;
-  /** Discard only: whether `git branch -D` succeeded. */
-  branchDeleted?: boolean;
-  message?: string;
-}
-
-export interface WorktreeInspectResult {
-  outcome: 'clean' | 'has-work' | 'not-ours' | 'absent' | 'error';
-  count?: number;
-  message?: string;
-}
 
 export interface SurfaceRef {
   id: SurfaceId;
@@ -108,13 +77,6 @@ export interface SurfaceRef {
   currentCwd?: string;
   /** Commands run once after the terminal PTY spawns (quick-launch profiles — issue #32). */
   startupCommands?: string[];
-  /**
-   * Extra environment for this terminal's shell (workspace manifests, #284).
-   * Persisted as WRITTEN: a `${env:NAME}` reference stays a reference.
-   * Nothing reads it now: a session runs on a remote host, and main sends
-   * that host none of this computer's environment.
-   */
-  env?: Record<string, string>;
   /**
    * Claude Code session this terminal was running when the session was saved
    * (issue #186). Written only into the PERSISTED copy of the tree, by
@@ -168,18 +130,6 @@ export interface SurfaceRef {
    *  split-tree restructures remount the pane and would otherwise reset it. */
   markdownViewMode?: 'preview' | 'source';
 
-  // ─── Project Git view (#362) ───────────────────────────────────────────────
-  // The repository itself is `cwd` (pinned when the tab opens, like a Diff tab
-  // opened from the explorer). These are the review CONTEXT, persisted so a
-  // split-tree remount or a restart keeps it — and, the point of the request,
-  // so focusing another agent's pane never moves it.
-
-  /** Worktree under review (path as `git worktree list` prints it). */
-  gitWorktree?: string;
-  /** Base of the branch review (`develop`, `origin/main`, …). */
-  gitBase?: string;
-  gitMode?: 'working' | 'branch' | 'graph';
-  gitGraphScope?: 'all' | 'local' | 'worktree';
   /** mtime of the backing file as of the last successful load or save (F3).
    *  Compared before overwriting so an agent rewriting the file under the pane
    *  is caught instead of silently losing to whoever saves last. */
@@ -318,12 +268,6 @@ export interface ExplorerListError { error: string; code: ExplorerErrorCode }
 
 export type ExplorerListResult = ExplorerListOk | ExplorerListError;
 
-export type TerminalFileLinkTarget =
-  | { kind: 'jailed'; relPath: string; absPath: string; name: string; viewable: boolean }
-  | { kind: 'markdown'; absPath: string; name: string };
-
-export type TerminalFileLinkResult = TerminalFileLinkTarget | ExplorerListError;
-
 /**
  * One changed file, as the explorer's +N/-N column consumes it.
  *
@@ -429,12 +373,6 @@ export interface WorkspaceInfo {
   gitDirty?: boolean;
   cwd?: string;
   /**
-   * Git worktree metadata if this workspace is an isolated worktree.
-   * Note: this is NOT cwd: cwd is rewritten by report_pwd on every prompt (§5.3),
-   * so an agent running cd .. moves it.
-   */
-  worktree?: WorktreeMetadata;
-  /**
    * The WSL fallback survives a neighbouring Windows pane's cwd report. May be
    * POSIX, a drive path or WSL UNC: wsl.exe --cd accepts all three spellings.
    */
@@ -449,7 +387,6 @@ export interface WorkspaceInfo {
   // Gates `clear_pr` in `applyPrCommand` (pr-metadata.ts) and the badge's
   // teardown-on-close in `surface-slice.ts`.
   prSurfaceId?: SurfaceId;
-  ports?: number[];
   notificationText?: string;
   shellState?: 'idle' | 'running' | 'interrupted';
   // Manual pin of the sidebar status indicator (issue #81). When set it wins
@@ -545,23 +482,6 @@ export interface NotificationInfo {
   title?: string;
   timestamp: number;
   read: boolean;
-}
-
-// Sidebar metadata
-export interface SidebarMetadata {
-  gitBranch?: string;
-  gitDirty?: boolean;
-  cwd?: string;
-  prNumber?: number;
-  prStatus?: string;
-  prLabel?: string;
-  prSurfaceId?: SurfaceId;
-  ports?: number[];
-  notificationText?: string;
-  shellState?: 'idle' | 'running' | 'interrupted';
-  statusEntries?: Record<string, string>;
-  progress?: { value: number; label?: string };
-  logs?: Array<{ level: string; message: string; timestamp: number }>;
 }
 
 // Saved session (user-named layout snapshot)
@@ -777,12 +697,6 @@ export const IPC_CHANNELS = {
   SESSION_DELETE_NAMED: 'session:delete-named',
   // Auto-saved session (the rolling 30s snapshot the main process writes)
   SESSION_LOAD_AUTO: 'session:load-auto',
-  // Diff viewer
-  DIFF_GET_FILES: 'diff:get-files',
-  DIFF_GET_DIFF: 'diff:get-diff',
-  DIFF_UPDATE: 'diff:update',
-  // The project Git view (#362): one tagged, read-only request per call.
-  GIT_VIEW: 'git:view',
   // Markdown viewer (issue #54) — file picker for the manual "open markdown" UI
   MARKDOWN_OPEN_FILE: 'markdown:open-file',
   // Markdown viewer (issue #116) — path-aware surfaces: re-read a known file
@@ -797,10 +711,7 @@ export const IPC_CHANNELS = {
   // File explorer: directory enumeration, jailed to the surface's root in main.
   EXPLORER_LIST_DIR: 'explorer:list-dir',
   // Per-file change counts for the tree's +N/-N column. Takes a surfaceId and
-  // NOT a cwd: `diff:get-files` above answers the same question from an
-  // absolute path the renderer supplies, which predates the explorer's jail and
-  // is exactly the pattern it exists to reject. Both call the same
-  // diff-provider, so the two views can never disagree about what changed.
+  // NOT a cwd: the pane's host counts them under that pane's own root.
   EXPLORER_DIFF_STATS: 'explorer:diff-stats',
   // Code viewer: read one text file, jailed to the same root list-dir uses.
   CODE_READ_FILE: 'code:read-file',
@@ -811,7 +722,6 @@ export const IPC_CHANNELS = {
   // Distinct from MARKDOWN_READ_FILE, which takes a renderer-supplied absolute
   // path and mints nothing.
   EXPLORER_READ_MARKDOWN: 'explorer:read-markdown',
-  TERMINAL_RESOLVE_FILE_LINK: 'terminal:resolve-file-link',
   // OSC 7 cwd report from a terminal's own output (#378). Takes the RAW
   // payload: main parses and gates it, so the allow-list sits on the trusted
   // side. Answers the accepted Windows path, or null.
@@ -846,11 +756,6 @@ export const IPC_CHANNELS = {
   // receives the surface's PTY_DATA so the snapshot is ordered against it.
   REMOTE_RENDERER_REQUEST: 'remote-console:renderer-request',
   REMOTE_RENDERER_REPLY: 'remote-console:renderer-reply',
-  // Git worktree
-  GIT_WORKTREE_CREATE: 'git-worktree:create',
-  GIT_WORKTREE_REMOVE: 'git-worktree:remove',
-  GIT_WORKTREE_PROBE: 'git-worktree:probe',
-  GIT_WORKTREE_INSPECT: 'git-worktree:inspect',
 } as const;
 
 /**

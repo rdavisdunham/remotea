@@ -311,8 +311,3 @@ html.remotea-transparent #root {
 .confirm-dialog__btn--primary:hover {
   background: color-mix(in srgb, var(--ui-accent) 35%, transparent);
 }
-
-/* Worktree close dialog (#366): what Discard destroys, spelled out. */
-.confirm-dialog__message--warning {
-  color: #e5534b;
-}

@@ -116,7 +116,6 @@ Persisted `sidebarPrefs`, except Sidebar mode in `appearancePrefs`. All apply li
 | Show git branch | `showGitBranch=true` | on/off; workspace tooltip for terminal workspaces | Sidebar:40 |
 | Show working directory | `showWorkingDir=true` | on/off; workspace tooltip for terminal workspaces | Sidebar:50 |
 | Show PR status | `showPR=true` | on/off | Sidebar:60 |
-| Show ports | `showPorts=true` | on/off | Sidebar:70 |
 | Show notification message | `showNotificationMessage=true` | on/off | Sidebar:80 |
 | Hide all details | `hideAllDetails=false` | on/off; other detail toggles remain editable | Sidebar:90 |
 | Sidebar mode | `appearancePrefs.uiMode='trace'` | Classic / TRACE — live circuit | Sidebar:103 |
@@ -136,12 +135,12 @@ Persisted `sidebarPrefs`, except Sidebar mode in `appearancePrefs`. All apply li
 | Confirm before closing a local workspace | `confirmWorkspaceClose=false` | on/off; local-workspace UI/shortcut closes, not CLI. Host workspaces/tabs have a separate mandatory Hide/End decision | Workspace:224–243 |
 | Confirm before closing remotea | `confirmAppClose=false` | on/off; window X / Alt+F4. Updates/restarts/OS shutdown bypass. Local processes end; host views detach without requesting termination. Offline host liveness remains unknown | Workspace:246–258 |
 | Save layout snapshots every | `sessionSnapshotMinutes=5` | Never/5/10/15/30/60 minutes in UI; TOML accepts 0–240. Retains last 3 distinct layouts, not terminal process checkpoint | Workspace:263–282 |
-| Resume Claude Code sessions on restore | `restoreClaudeSessions=false` | Relaunch exact known conversation with claude --resume on local restored panes, skips clean exits/missing conversations | Workspace:287–298 |
-| Resume local Codex conversations when restoring | `restoreCodexSessions=false` | Native Windows Codex, Node.js, PowerShell/Command Prompt; new terminal captures conversation | Workspace:303–312 |
+| Resume Claude Code sessions on restore | `restoreClaudeSessions=false` | Relaunch the exact known conversation with claude --resume in restored tabs; a clean exit is not resumed. A conversation the host no longer has is reported by Claude in the terminal | Workspace |
+| Resume Codex conversations when restoring | `restoreCodexSessions=false` | codex resume in restored tabs; the agent hooks on the terminal's host record the conversation | Workspace |
 | Resume local OpenCode conversations when restoring | `restoreOpencodeSessions=false` | Requires integration plugin; OpenCode 2 capture requires --standalone; deleted session may become new | Workspace:316–325 |
 | Resume local Antigravity conversations when restoring | `restoreAgySessions=false` | agy --conversation; Status hooks + Node.js | Workspace:329–338 |
-| Resume local Qwen Code conversations when restoring | `restoreQwenSessions=false` | qwen --resume; Status hooks + Qwen 0.14+, skips clean/missing | Workspace:342–351 |
-| Resume omp sessions on restore | `restoreOmpSessions=false` | omp --resume path; Status hooks, missing file skips safely | Workspace:355–364 |
+| Resume local Qwen Code conversations when restoring | `restoreQwenSessions=false` | qwen --resume; Status hooks + Qwen 0.14+, skips clean exits | Workspace:342–351 |
+| Resume omp sessions on restore | `restoreOmpSessions=false` | omp --resume path; Status hooks; a clean exit is not reopened | Workspace:355–364 |
 | Read agent screens to infer state | `detectAgentScreens=true` | Local screen matching; rules configurable in app-data/agent-detection. Declared state takes precedence | Workspace:368–379 |
 | Show the file explorer by default | `explorerOpenByDefault=true` | Opens when cwd known, per-workspace closure retained; global off hides all | Workspace:384–395 |
 | Keep computer awake | main `remotea-keep-awake.mode='smart'` | Smart (when agents are working) / Always (keep awake while remotea is open) / Off (system defaults). Affects desktop machine; smart working-claim expiry 15min | Workspace:416–430; `awake-manager.ts:29–31` |
@@ -349,7 +348,7 @@ The following remain separate follow-ups rather than claims of implemented featu
 - The snapshot TOML interval accepts intermediate values absent from the UI select. The profile command editor still trims lines and drops empty lines as typed. Full editing/import/export of those formats is not added here.
 - Shortcut conflict warnings remain advisory; no conflict-resolution workflow or new Mac Command support is introduced. Terminal byte remaps remain separate from app actions.
 - Per-field default/settings.json/TOML/snapshot provenance requires additional load metadata. The current inspector does not infer a source chain it cannot prove.
-- Full host Git/worktree parity and remote OS-open adapters remain unavailable; source-bound remote file editing and change statistics are preserved.
+- There is no Git view, Diff view or worktree workspace, and no remote OS-open adapter; source-bound remote file editing and change statistics are preserved.
 
 No installed user settings, live host sessions or paired devices were changed to produce this reference. Source inspection and automated tests do not certify a user's live runtime readiness.
 

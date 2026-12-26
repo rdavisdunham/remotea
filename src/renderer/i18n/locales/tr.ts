@@ -134,7 +134,6 @@ export const tr: Translation = {
   // SplitPane — varsayılan sekme adları (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Sekme',
   // SplitPane — bölme önizleme katmanı
@@ -333,7 +332,6 @@ export const tr: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Git dalını göster',
   'settings.sidebarPanel.showWorkingDir': 'Çalışma dizinini göster',
   'settings.sidebarPanel.showPR': 'PR durumunu göster',
-  'settings.sidebarPanel.showPorts': 'Portları göster',
   'settings.sidebarPanel.showNotificationMessage': 'Bildirim mesajını göster',
   'settings.sidebarPanel.hideAllDetails': 'Tüm ayrıntıları gizle',
   'settings.sidebarPanel.appearanceSection': 'Görünüm',
@@ -382,7 +380,7 @@ export const tr: Translation = {
   'settings.workspacePanel.placement.end': 'Son',
   'settings.workspacePanel.autoReorder': 'Bildirimde otomatik yeniden sırala',
   'settings.workspacePanel.restoreClaudeSessions': 'Geri yüklerken Claude Code oturumlarını sürdür',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea bir oturumu geri yüklediğinde, Claude Code çalıştıran her terminali bulunduğu dizinde `claude --resume` ile yeniden başlatır. Varsayılan olarak kapalıdır: bu bölmelerin hepsi aynı anda bir ajan başlatır. Claude’un konuşması artık elinde olmayan bölmeler atlanır ve düzgün kapattığınız bir Claude sürdürülmez.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea bir oturumu geri yüklediğinde, Claude Code çalıştıran her terminali bulunduğu dizinde `claude --resume` ile yeniden başlatır. Varsayılan olarak kapalıdır: bu bölmelerin hepsi aynı anda bir ajan başlatır. Düzgün kapattığınız bir Claude sürdürülmez.',
   'settings.workspacePanel.closeToTray': 'Sistem tepsisine kapat',
   'settings.workspacePanel.closeToTrayHint':
     'Pencerenin × düğmesi veya Alt+F4, remotea’tan çıkmak yerine son remotea penceresini sistem tepsisine gizler; terminal oturumları ve agent’lar çalışmaya devam eder. Geri getirmek için tepsi simgesine tıklayın; menüsündeki "remotea’tan çık" gerçekten çıkar. Yukarıdaki onaya göre önceliklidir.',
@@ -404,15 +402,6 @@ export const tr: Translation = {
   'cheatSheet.category.view': 'Görünüm',
   'cheatSheet.category.other': 'Diğer',
   // Diff paneli
-  'diffPane.failedToLoad': 'Değiştirilen dosyalar yüklenemedi',
-  'diffPane.loadingChanges': 'Değişiklikler yükleniyor...',
-  'diffPane.changed': 'Değişti',
-  'diffPane.refresh': 'Yenile',
-  'diffPane.noChanges': 'Değişiklik algılanmadı',
-  'diffPane.selectFile': 'Değişiklikleri görüntülemek için bir dosya seçin',
-  'diffPane.waitingForChanges': 'Değişiklikler bekleniyor...',
-  'diffPane.hint': 'Bir aracı dosyaları düzenlediğinde alınan farklar burada görünür',
-  'diffPane.noDiffAvailable': '{file} için fark yok',
   // Terminal — kopyalama modu, bulma çubuğu, zil bildirimi
   'terminal.bell': 'Terminal zili',
   'terminal.uploadFailed': '{host} sunucusuna yükleme başarısız: {reason}',

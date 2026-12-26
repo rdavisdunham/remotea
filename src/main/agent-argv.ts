@@ -17,7 +17,52 @@
  * looks exactly like an agent path. A wrong answer here does not fail loudly —
  * it mislabels a pane, and every layer above trusts the label.
  */
-import { splitCommandLine, normalizedExecutableName } from './ssh-argv';
+/** `C:\\npm\\claude.exe` -> `claude`; `/usr/bin/claude` -> `claude`. */
+export function normalizedExecutableName(executable: string): string {
+  const trimmed = executable.trim();
+  if (!trimmed) return '';
+  const base = trimmed.split(/[\\/]/).pop() ?? trimmed;
+  return base.toLowerCase().replace(/\.exe$/, '');
+}
+
+/**
+ * Split a raw command-line string into an argv.
+ *
+ * Windows quoting only: double quotes group, and a doubled `""` inside a quoted
+ * run is a literal quote. Single quotes are NOT grouping characters here: on
+ * Windows they reach the process verbatim, so they are kept rather than
+ * silently stripped.
+ */
+export function splitCommandLine(commandLine: string): string[] {
+  const argv: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  let hasContent = false;
+
+  for (let i = 0; i < commandLine.length; i++) {
+    const ch = commandLine[i];
+    if (ch === '"') {
+      if (inQuotes && commandLine[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+        hasContent = true;
+      }
+      continue;
+    }
+    if (!inQuotes && /\s/.test(ch)) {
+      if (hasContent) argv.push(current);
+      current = '';
+      hasContent = false;
+      continue;
+    }
+    current += ch;
+    hasContent = true;
+  }
+  if (hasContent) argv.push(current);
+  return argv;
+}
 
 /**
  * Canonical agent kind → every executable name that means it.

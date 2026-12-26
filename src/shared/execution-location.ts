@@ -7,8 +7,6 @@
 import { parseRemoteShellSpec, remoteShellSpec } from './remote-shell-spec';
 
 export type ExecutionLocation = { kind: 'local' } | { kind: 'remote'; hostId: string };
-export type ExecutionCapability = 'terminal' | 'files' | 'diffStats' | 'gitReview' | 'worktrees' | 'osOpen' | 'agentLaunch' | 'eridani';
-export interface CapabilitySupport { state: 'available' | 'unavailable' | 'unknown'; reason: string }
 export function decodeLaunch(shell?: string | null): { location: ExecutionLocation; command: string } {
   const spec = parseRemoteShellSpec(shell);
   return spec ? { location: { kind: 'remote', hostId: spec.hostId }, command: spec.command ?? '' }
@@ -16,18 +14,6 @@ export function decodeLaunch(shell?: string | null): { location: ExecutionLocati
 }
 export function encodeLaunch(location: ExecutionLocation, command: string): string {
   return location.kind === 'remote' ? remoteShellSpec(location.hostId, command) : command;
-}
-export function locationLabel(location: ExecutionLocation, hosts: Record<string, { name: string }> = {}): string {
-  return location.kind === 'local' ? 'This computer' : hosts[location.hostId]?.name ?? `Remote host: ${location.hostId}`;
-}
-export function executionCapability(location: ExecutionLocation, capability: ExecutionCapability): CapabilitySupport {
-  if (location.kind === 'local') {
-    if (capability === 'eridani') return { state: 'unavailable', reason: 'Native desktop Eridani execution is not implemented. Configure an execution host.' };
-    return { state: 'available', reason: capability === 'agentLaunch' ? 'Desktop AgentManager uses the local PTY manager; installed agent runtime required.' : 'Provided by desktop handlers. Installed tools and permissions still apply.' };
-  }
-  if (['gitReview', 'worktrees', 'osOpen'].includes(capability)) return { state: 'unavailable', reason: 'This desktop action is not routed to remote hosts. Remote file browsing, editing and change statistics remain available.' };
-  if (capability === 'agentLaunch' || capability === 'eridani') return { state: 'unknown', reason: 'Requires reported host/runtime support. Desktop AgentManager launches locally; a host terminal command does not establish Eridani readiness.' };
-  return { state: 'available', reason: 'Provided by the session host when connected and permitted.' };
 }
 export function remoteDirectoryIssue(cwd?: string): string | null {
   return cwd && !(cwd.startsWith('/') || cwd === '~' || cwd.startsWith('~/'))

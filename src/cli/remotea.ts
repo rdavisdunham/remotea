@@ -1275,73 +1275,6 @@ async function cmdAgentActivity(args: string[]): Promise<void> {
   await sendV2('agent.activity', params);
 }
 
-/**
- * V1 passthrough for the shell integration (issue #19: devcontainer support).
- *
- * remotea-bash-integration.sh writes its state lines straight to the local pipe
- * when it can reach one. Inside a devcontainer it can't, so it calls
- * `remotea raw-v1` instead and gets the CLI's transport — including TCP via
- * --remote / REMOTEA_REMOTE to a `remotea bridge` (issue #78) — without the CLI
- * growing a near-identical wrapper per verb. Auth is unchanged: sendV1 still
- * prefixes `auth <token>`.
- *
- * Restricted to the verbs the integration actually emits. A generic passthrough
- * would make this a permanent side door into V1: every future V1 command becomes
- * reachable from a container the day it is added, with no review of whether that
- * was intended, and the pipe's V1 surface stops being something the V1 handler
- * alone defines. Nothing is lost by naming them — the set is short, and a real
- * new caller wants a real CLI command anyway.
- */
-export const RAW_V1_VERBS = [
-  'report_pwd',
-  'report_git_branch',
-  'clear_git_branch',
-  'report_shell_state',
-  'ports_kick',
-  'report_startup_command',
-  // The command line a pane just ran, so remotea can tell it has ssh'd somewhere
-  // and upload a pasted file to that host instead of typing a local path.
-  'report_command',
-] as const;
-
-export function rawV1Error(verb: string | undefined): string | null {
-  if (!verb) return 'Usage: remotea raw-v1 <command> [surfaceId] [args...]';
-  if ((RAW_V1_VERBS as readonly string[]).includes(verb)) return null;
-  return `raw-v1: ${verb} is not a passthrough command. Accepted: ${RAW_V1_VERBS.join(', ')}`;
-}
-
-/**
- * Split a `raw-v1` argv into the V1 line to send and the verb to check.
- *
- * The two callers disagree about argv, and both are legitimate. A hand-typed
- * call splits naturally — `remotea raw-v1 report_pwd surf-1 /tmp` — but
- * remotea-bash-integration.sh builds the line as a single string and passes it
- * quoted: `remotea raw-v1 "report_pwd $surface_id $(pwd)"`. There the whole line
- * is args[1].
- *
- * Checking args[1] against the allowlist therefore rejected every report the
- * shell integration ever sent: "report_pwd surf-1 /tmp" is not in RAW_V1_VERBS,
- * so the CLI exited 1 before sendV1 was reached. Nothing reached the wire, and
- * because the integration fires into `>/dev/null 2>&1 &` there was no symptom
- * beyond a sidebar that never showed a cwd or a branch.
- *
- * Taking the first whitespace token is not a loosening — it is what the server
- * already does. pipe-server.ts handleV1() parses the command as the first token
- * of the line, so this makes the allowlist agree with the parser it guards
- * rather than with one caller's argv habits.
- */
-export function rawV1Parse(args: string[]): { line: string; verb: string } {
-  const line = args.slice(1).join(' ');
-  return { line, verb: line.trim().split(/\s+/)[0] ?? '' };
-}
-
-async function cmdRawV1(args: string[]): Promise<void> {
-  const { line, verb } = rawV1Parse(args);
-  const problem = rawV1Error(verb);
-  if (problem) { console.error(problem); process.exit(1); }
-  console.log(await sendV1(line));
-}
-
 // ─── Crash reports (issue #174) ──────────────────────────────────────────────
 //
 // "remotea crashed, here's a dump" is a request a maintainer makes casually and a
@@ -2031,7 +1964,6 @@ export const COMMAND_SPECS = {
     value: ['--events', '--log-lines'],
   },
 
-  diff: { usage: 'remotea diff [--file <path>]', value: ['--file'] },
   hook: {
     usage: 'remotea hook --event <type> --tool <name> [--agent <id>] [--prompt <text>]',
     value: ['--event', '--tool', '--agent', '--prompt'],
@@ -2044,10 +1976,6 @@ export const COMMAND_SPECS = {
     usage: `remotea agent-activity [--tool T] [--skill S] [--done|--active] [--surface <id>]   ${SURFACE_NOTE}`,
     value: ['--tool', '--skill', '--surface'],
     bool: ['--done', '--active'],
-  },
-  'raw-v1': {
-    usage: 'remotea raw-v1 <command> [surfaceId] [args...]   (send a raw V1 line; used by shell integration)',
-    passthrough: true,
   },
 
   // Declared agent state (issue #128)
@@ -2282,15 +2210,10 @@ const COMMANDS: Record<CommandName, (args: string[]) => Promise<void> | void> = 
   'sidebar-state': async () => print(await sendV2('sidebar.get_state')),
   'crash-report': cmdCrashReport,
 
-  diff: async (args) => {
-    const file = args.find((a, i) => args[i - 1] === '--file') || '';
-    print(await sendV2('diff.refresh', { file }));
-  },
   hook: cmdHook,
   'opencode-tui': cmdOpencodeTui,
   'agent-activity': cmdAgentActivity,
   // Devcontainer support (issue #19)
-  'raw-v1': cmdRawV1,
   ...AGENT_STATE_COMMANDS,
 };
 
@@ -2375,7 +2298,6 @@ Terminal:   send <text>, send-key <key>, read-screen [--lines N] [--surface <id>
              recover, since an agent TUI repaints over its own scrollback)
 Markdown:   markdown <file>   (open a file in a new markdown view)
             markdown set <id> --content <text> | --file <path>
-Diff:       diff [--file <path>]
 Notify:     notify <text>, list-notifications, clear-notifications
 Sidebar:    set-status, set-progress, log, sidebar-state
 Hook:       hook --event <type> --tool <name> [--agent <id>] [--prompt <text>]

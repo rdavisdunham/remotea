@@ -1,33 +1,23 @@
 /**
  * agent-identity.ts — which agent, if any, is running in each surface.
  *
- * The precedence chain is lifted from `ssh-detect.ts` rather than reinvented,
- * because it answers the same platform question. Windows has no tty foreground
- * process group, so there is no equivalent of "ask the terminal what owns it";
- * what remotea has instead is three signals of decreasing authority, and the rule
- * that the weakest may only CORROBORATE the others, never establish an answer
- * on its own.
+ * Nothing can ask a terminal on another machine what owns it, so the answer
+ * comes from two signals of decreasing authority:
  *
- *   1. Shell spec — remotea launched this pane's shell itself (`remotea new-workspace
- *                   --shell claude`, `remotea agent spawn --cmd`). If that command
- *                   line is an agent, the pane is that agent for as long as it
- *                   lives. Authoritative and free.
- *   2. Command    — the shell-integration preexec hook reported the command the
- *                   user just submitted. Instant, covers `claude` typed into a
- *                   pwsh pane, and cleared the moment the shell is back at its
- *                   prompt — which is what makes it safe to trust.
- *   3. Probe      — a `Win32_Process` sweep found an agent process descended
- *                   from the pane's PTY. Cannot distinguish foreground from
- *                   background, so it only fills the gap where neither of the
- *                   above spoke.
+ *   1. Shell spec — the pane's launch spec carries a command line
+ *                   (`remote:desk claude --resume x`). If that command line is
+ *                   an agent, the pane is that agent for as long as it lives.
+ *                   Authoritative and free.
+ *   2. Command    — a shell reported the command the user just submitted.
+ *                   Covers an agent typed into a shell pane, and is cleared
+ *                   the moment the shell is back at its prompt, which is what
+ *                   makes it safe to trust.
  *
- * Unlike ssh-detect, a wrong answer here is cosmetic: a mislabelled pane, not a
- * file uploaded to the wrong host. That is why the probe is allowed to stand
- * alone at all — but it is still ranked last, and it is still debounced.
+ * A wrong answer here is cosmetic: a mislabelled pane.
  */
 import { identifyAgentCommand } from './agent-argv';
 
-export type IdentitySource = 'shell-spec' | 'command' | 'probe';
+export type IdentitySource = 'shell-spec' | 'command';
 
 export interface AgentIdentity {
   /** Canonical agent kind — see AGENT_ALIASES. */
@@ -37,24 +27,36 @@ export interface AgentIdentity {
   at: number;
 }
 
-/**
- * Consecutive sweeps that must miss an agent before the probe drops it.
- *
- * Asymmetric on purpose: adopting on the first hit is right because a sweep
- * that SAW a process is proof it existed, while a sweep that missed one proves
- * very little — the sweep is 3s wide and ~550ms slow, so an agent restarting,
- * or a sweep landing mid-exec, reads as absence. Dropping on the first miss made
- * the label flicker on a perfectly healthy pane.
- */
-const PROBE_MISSES_BEFORE_DROP = 2;
-
 /** Same bound, and the same reason, as agent-state.ts's record map. */
 const MAX_TRACKED_SURFACES = 256;
 
-interface ProbeEntry {
-  kind: string;
-  at: number;
-  misses: number;
+/** The number in a `seq=<n>` marker (or a bare number), when it is one. */
+export function sequenceFrom(value: string | number | undefined): number | undefined {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  const match = /^seq=(\d+)$/.exec(value ?? '');
+  if (!match) return undefined;
+  const parsed = Number(match[1]);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
+
+/**
+ * Split a `seq=<n> <rest>` report into its marker and its payload.
+ *
+ * Hand-written rather than a regex because the payload is a whole command line
+ * of arbitrary length and `^(seq=\d+)\s+(.*)$` over it is a backtracking
+ * liability for no benefit. This walks the prefix once and slices.
+ */
+export function splitSequencedReport(raw: string): { sequence?: string; rest: string } {
+  if (!raw.startsWith('seq=')) return { rest: raw };
+  let digits = 'seq='.length;
+  while (digits < raw.length && raw[digits] >= '0' && raw[digits] <= '9') digits += 1;
+  if (digits === 'seq='.length) return { rest: raw };
+  let payload = digits;
+  while (payload < raw.length && /\s/.test(raw[payload])) payload += 1;
+  // `seq=7` with nothing after it is not a sequenced report, it is a payload
+  // that happens to look like a marker. Treat it as the payload.
+  if (payload === digits) return { rest: raw };
+  return { sequence: raw.slice(0, digits), rest: raw.slice(payload) };
 }
 
 export class AgentIdentityTracker {
@@ -62,9 +64,7 @@ export class AgentIdentityTracker {
   private shellSpec = new Map<string, AgentIdentity>();
   /** Layer 2: what the preexec hook says is running right now. */
   private command = new Map<string, AgentIdentity>();
-  /** Layer 3: what the last sweep saw, with its miss counter. */
-  private probe = new Map<string, ProbeEntry>();
-  /** Monotonic per-surface guard, mirroring ssh-detect's sequence discipline. */
+  /** Monotonic per-surface guard: an older report never replaces a newer one. */
   private lastSequence = new Map<string, number>();
 
   private evictIfFull(map: Map<string, unknown>): void {
@@ -130,32 +130,6 @@ export class AgentIdentityTracker {
     return true;
   }
 
-  /**
-   * Layer 3. Apply one sweep's findings for every live surface.
-   *
-   * Takes the WHOLE map rather than one surface at a time so the miss counters
-   * advance exactly once per sweep. Called per-surface, a sweep that happened to
-   * touch one pane twice would age every other pane's counter unevenly.
-   */
-  applyProbe(found: Map<string, string>, liveSurfaceIds: string[], now = Date.now()): void {
-    for (const surfaceId of liveSurfaceIds) {
-      const kind = found.get(surfaceId);
-      const existing = this.probe.get(surfaceId);
-
-      if (kind) {
-        this.evictIfFull(this.probe);
-        // A CHANGED kind resets the clock: this is a different agent, not the
-        // same one seen again.
-        this.probe.set(surfaceId, { kind, at: existing?.kind === kind ? existing.at : now, misses: 0 });
-        continue;
-      }
-
-      if (!existing) continue;
-      existing.misses += 1;
-      if (existing.misses >= PROBE_MISSES_BEFORE_DROP) this.probe.delete(surfaceId);
-    }
-  }
-
   /** The answer for one surface, or null when no layer claims it. */
   identify(surfaceId: string): AgentIdentity | null {
     const spec = this.shellSpec.get(surfaceId);
@@ -164,15 +138,12 @@ export class AgentIdentityTracker {
     const reported = this.command.get(surfaceId);
     if (reported) return reported;
 
-    const probed = this.probe.get(surfaceId);
-    if (probed) return { kind: probed.kind, source: 'probe', at: probed.at };
-
     return null;
   }
 
   /** Every surface currently attributed to an agent. */
   list(): Array<AgentIdentity & { surfaceId: string }> {
-    const ids = new Set([...this.shellSpec.keys(), ...this.command.keys(), ...this.probe.keys()]);
+    const ids = new Set([...this.shellSpec.keys(), ...this.command.keys()]);
     const out: Array<AgentIdentity & { surfaceId: string }> = [];
     for (const surfaceId of ids) {
       const identity = this.identify(surfaceId);
@@ -185,7 +156,6 @@ export class AgentIdentityTracker {
   forget(surfaceId: string): void {
     this.shellSpec.delete(surfaceId);
     this.command.delete(surfaceId);
-    this.probe.delete(surfaceId);
     this.lastSequence.delete(surfaceId);
   }
 
@@ -193,7 +163,6 @@ export class AgentIdentityTracker {
   reset(): void {
     this.shellSpec.clear();
     this.command.clear();
-    this.probe.clear();
     this.lastSequence.clear();
   }
 }
@@ -201,9 +170,9 @@ export class AgentIdentityTracker {
 /**
  * The one tracker.
  *
- * Exported from the module that DEFINES it rather than from ipc-handlers, where
- * sshDetector lives: agent-state-rpc needs to read it to answer
- * `pane.agent_state`, and ipc-handlers already imports agent-state-rpc — so
- * hanging the singleton off ipc-handlers would close an import cycle.
+ * Exported from the module that DEFINES it rather than from ipc-handlers:
+ * agent-state-rpc needs to read it to answer `pane.agent_state`, and
+ * ipc-handlers already imports agent-state-rpc — so hanging the singleton off
+ * ipc-handlers would close an import cycle.
  */
 export const agentIdentity = new AgentIdentityTracker();

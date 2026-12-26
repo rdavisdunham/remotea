@@ -124,7 +124,6 @@ export const es: Translation = {
   // SplitPane — etiquetas de pestaña por defecto
   'surfaceLabel.terminal': 'Terminal',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Pestaña',
   // SplitPane — vista previa de arrastrar para dividir
@@ -323,7 +322,6 @@ export const es: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Mostrar rama de git',
   'settings.sidebarPanel.showWorkingDir': 'Mostrar directorio de trabajo',
   'settings.sidebarPanel.showPR': 'Mostrar estado de la PR',
-  'settings.sidebarPanel.showPorts': 'Mostrar puertos',
   'settings.sidebarPanel.showNotificationMessage': 'Mostrar mensaje de notificación',
   'settings.sidebarPanel.hideAllDetails': 'Ocultar todos los detalles',
   'settings.sidebarPanel.appearanceSection': 'Apariencia',
@@ -372,7 +370,7 @@ export const es: Translation = {
   'settings.workspacePanel.placement.end': 'Al final',
   'settings.workspacePanel.autoReorder': 'Reordenar automáticamente al notificar',
   'settings.workspacePanel.restoreClaudeSessions': 'Reanudar sesiones de Claude Code al restaurar',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Cuando remotea restaura una sesión, relanza cada terminal que ejecutaba Claude Code con `claude --resume`, en el directorio en el que estaba. Desactivado por defecto: cada panel de este tipo inicia un agente a la vez. Se omiten los paneles cuya conversación Claude ya no tiene, y un Claude que cerraste correctamente no se reanuda.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Cuando remotea restaura una sesión, relanza cada terminal que ejecutaba Claude Code con `claude --resume`, en el directorio en el que estaba. Desactivado por defecto: cada panel de este tipo inicia un agente a la vez. Un Claude que cerraste correctamente no se reanuda.',
   'settings.workspacePanel.closeToTray': 'Cerrar a la bandeja',
   'settings.workspacePanel.closeToTrayHint':
     'El botón × de la ventana o Alt+F4 oculta la última ventana de remotea en la bandeja del sistema en lugar de salir, así que las sesiones de terminal y los agentes siguen en marcha. Haz clic en el icono de la bandeja para recuperarla; «Salir de remotea» en su menú sale de verdad. Tiene prioridad sobre la confirmación de arriba.',
@@ -394,15 +392,6 @@ export const es: Translation = {
   'cheatSheet.category.view': 'Vista',
   'cheatSheet.category.other': 'Otro',
   // Panel de diferencias
-  'diffPane.failedToLoad': 'No se pudieron cargar los archivos modificados',
-  'diffPane.loadingChanges': 'Cargando cambios...',
-  'diffPane.changed': 'Modificados',
-  'diffPane.refresh': 'Actualizar',
-  'diffPane.noChanges': 'No se detectaron cambios',
-  'diffPane.selectFile': 'Selecciona un archivo para ver los cambios',
-  'diffPane.waitingForChanges': 'Esperando cambios...',
-  'diffPane.hint': 'Los diffs aparecerán aquí cuando un agente edite archivos',
-  'diffPane.noDiffAvailable': 'No hay diferencias disponibles para {file}',
   // Terminal — modo copia, barra de búsqueda, notificación de campana
   'terminal.bell': 'Campana del terminal',
   'terminal.uploadFailed': 'Error al subir a {host}: {reason}',

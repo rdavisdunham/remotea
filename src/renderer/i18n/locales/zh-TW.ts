@@ -219,7 +219,6 @@ export const zhTW: Translation = {
   // SplitPane — 預設分頁標籤 (surface-label.ts)
   'surfaceLabel.terminal': '終端機',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': '差異',
   'surfaceLabel.code': '程式碼',
   'surfaceLabel.prompts': '提示詞',
   'surfaceLabel.tab': '分頁',
@@ -443,7 +442,6 @@ export const zhTW: Translation = {
   'settings.sidebarPanel.showGitBranch': '顯示 git 分支',
   'settings.sidebarPanel.showWorkingDir': '顯示工作目錄',
   'settings.sidebarPanel.showPR': '顯示 PR 狀態',
-  'settings.sidebarPanel.showPorts': '顯示連接埠',
   'settings.sidebarPanel.showNotificationMessage': '顯示通知訊息',
   'settings.sidebarPanel.hideAllDetails': '隱藏所有細節',
   'settings.sidebarPanel.appearanceSection': '外觀',
@@ -512,10 +510,10 @@ export const zhTW: Translation = {
   'settings.workspacePanel.restoreOpencodeSessionsHint': '以 `opencode -s` 在每個還原分頁原本的目錄中重新開啟它的 OpenCode 工作階段。需要 remotea 的 OpenCode 整合（伺服器外掛，或為 OpenCode 2 以 `remotea opencode-tui` 安裝的 TUI 外掛）。正常結束的 OpenCode 不會重新開啟。若工作階段已被刪除，OpenCode 會改為建立新的工作階段。OpenCode 2 在遠端或共用伺服器上由 TUI 外掛記錄；remotea 更新後請在該環境重新執行 `remotea opencode-tui`。',
   'settings.workspacePanel.restoreAgySessionsHint': '以 `agy --conversation` 在每個還原分頁原本的目錄中重新開啟它的 agy 對話。需要 remotea 的 agy 外掛（已啟用狀態掛鉤）與 Node.js。對話會在開始時記錄，或在繼續後的第一則訊息時記錄。結束 agy 回到 shell 提示字元後，不會重新開啟。',
   'settings.workspacePanel.restoreOmpSessions': '還原時繼續 omp 工作階段',
-  'settings.workspacePanel.restoreOmpSessionsHint': '以 `omp --resume <path>` 在每個還原分頁原本的目錄中重新開啟它的精確 omp 工作階段。需要啟用 remotea 的 omp 擴充功能（狀態掛鉤已開啟）。正常結束的 omp 不會重新開啟。若工作階段檔案已被刪除，該窗格會安全略過，絕不偷偷建立新工作階段。',
-  'settings.workspacePanel.restoreCodexSessionsHint': '在每個還原的分頁中重新開啟原本那段 Codex 對話。先啟用這個選項，再到新的 remotea 終端機啟動 codex。需要 Node.js，以及在 PowerShell 或命令提示字元中執行的原生 Windows 版 Codex CLI。正常結束的工作階段不會重新開啟。',
+  'settings.workspacePanel.restoreOmpSessionsHint': '以 `omp --resume <path>` 在每個還原分頁原本的目錄中重新開啟它的精確 omp 工作階段。需要啟用 remotea 的 omp 擴充功能（狀態掛鉤已開啟）。正常結束的 omp 不會重新開啟。',
+  'settings.workspacePanel.restoreCodexSessionsHint': '在每個還原的分頁中重新開啟原本那段 Codex 對話。會在分頁中執行 `codex resume`。每個分頁的對話由安裝在終端機主機上的 agent hooks 記錄。正常結束的工作階段不會重新開啟。',
   'settings.workspacePanel.restoreClaudeSessions': '還原時繼續 Claude Code 工作階段',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea 還原工作階段時，會在原本的目錄下用 `claude --resume` 重新啟動每個曾執行 Claude Code 的終端機。預設關閉：這些窗格會同時各啟動一個 agent。Claude 已沒有對應對話的窗格會被略過，你正常結束的 Claude 也不會被還原。',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea 還原工作階段時，會在原本的目錄下用 `claude --resume` 重新啟動每個曾執行 Claude Code 的終端機。預設關閉：這些窗格會同時各啟動一個 agent。你正常結束的 Claude 不會被還原。',
   'settings.workspacePanel.defaultCwd': '起始目錄',
   // 新工作區的形狀 (issue #212)
   'settings.workspacePanel.newWorkspaceSection': '新工作區',
@@ -560,15 +558,6 @@ export const zhTW: Translation = {
   'cheatSheet.category.view': '檢視',
   'cheatSheet.category.other': '其他',
   // 差異面板
-  'diffPane.failedToLoad': '無法載入變更的檔案',
-  'diffPane.loadingChanges': '正在載入變更…',
-  'diffPane.changed': '已變更',
-  'diffPane.refresh': '重新整理',
-  'diffPane.noChanges': '沒有偵測到變更',
-  'diffPane.selectFile': '選擇一個檔案以檢視變更',
-  'diffPane.waitingForChanges': '等待變更中…',
-  'diffPane.hint': '當 agent 編輯檔案時，差異會顯示在這裡',
-  'diffPane.noDiffAvailable': '{file} 沒有可顯示的差異',
   // 終端機 — 複製模式、尋找列、提示音通知
   'terminal.bell': '終端機提示音',
   'terminal.uploadFailed': '上傳到 {host} 失敗：{reason}',
@@ -668,7 +657,6 @@ export const zhTW: Translation = {
   'settings.workspacePanel.closeToTray': '關閉時縮小到系統匣',
   'settings.workspacePanel.closeToTrayHint':
     '視窗的 × 按鈕或 Alt+F4 不再結束 remotea，而是把最後一個 remotea 視窗隱藏到系統匣，終端機工作階段和 agent 會繼續執行。按一下系統匣圖示即可還原；選單中的「結束 remotea」才會真正結束。優先於上面的確認設定。',
-  'agentNavigator.silentProbed': '已偵測——未回報狀態',
   'agentNavigator.hint': '↑↓ 移動 · Enter 前往 · a/b/q/w/i/u 篩選 · Esc 關閉',
   'agentNavigator.workspacesWithAgents': '個工作區',
   // ─── agent 辦公室 ───

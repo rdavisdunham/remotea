@@ -174,10 +174,7 @@
 }
 
 /* ─── Change counts (the +N/-N column) ───────────────────────────────────────
-   The two colours are lifted verbatim from diff.css's .diff-pane__stat-*, not
-   re-picked: the tree and the diff viewer describe the same changes, and two
-   greens that are nearly the same green read as a rendering bug rather than as
-   a distinction. */
+   Added lines in green, removed lines in red. */
 .explorer-row__diff {
   display: flex;
   gap: 4px;

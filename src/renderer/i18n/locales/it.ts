@@ -123,7 +123,6 @@ export const it: Translation = {
   // SplitPane — etichette predefinite delle schede
   'surfaceLabel.terminal': 'Terminale',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Scheda',
   // SplitPane — anteprima di divisione trascina-e-rilascia
@@ -322,7 +321,6 @@ export const it: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Mostra branch git',
   'settings.sidebarPanel.showWorkingDir': 'Mostra directory di lavoro',
   'settings.sidebarPanel.showPR': 'Mostra stato PR',
-  'settings.sidebarPanel.showPorts': 'Mostra porte',
   'settings.sidebarPanel.showNotificationMessage': 'Mostra messaggio di notifica',
   'settings.sidebarPanel.hideAllDetails': 'Nascondi tutti i dettagli',
   'settings.sidebarPanel.appearanceSection': 'Aspetto',
@@ -371,7 +369,7 @@ export const it: Translation = {
   'settings.workspacePanel.placement.end': 'In fondo',
   'settings.workspacePanel.autoReorder': 'Riordino automatico alla notifica',
   'settings.workspacePanel.restoreClaudeSessions': 'Riprendi le sessioni di Claude Code al ripristino',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Quando remotea ripristina una sessione, rilancia ogni terminale che stava eseguendo Claude Code con `claude --resume`, nella directory in cui si trovava. Disattivato di default: ognuno di questi pannelli avvia un agente tutto insieme. I pannelli la cui conversazione Claude non ha più vengono saltati, e un Claude chiuso correttamente non viene ripreso.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Quando remotea ripristina una sessione, rilancia ogni terminale che stava eseguendo Claude Code con `claude --resume`, nella directory in cui si trovava. Disattivato di default: ognuno di questi pannelli avvia un agente tutto insieme. Un Claude chiuso correttamente non viene ripreso.',
   'settings.workspacePanel.closeToTray': 'Chiudi nell\'area di notifica',
   'settings.workspacePanel.closeToTrayHint':
     'Il pulsante × della finestra o Alt+F4 nasconde l\'ultima finestra di remotea nell\'area di notifica invece di uscire, così le sessioni del terminale e gli agenti continuano a funzionare. Fai clic sull\'icona per riaprirla; «Esci da remotea» nel suo menu esce davvero. Ha la precedenza sulla conferma qui sopra.',
@@ -393,15 +391,6 @@ export const it: Translation = {
   'cheatSheet.category.view': 'Vista',
   'cheatSheet.category.other': 'Altro',
   // Pannello diff
-  'diffPane.failedToLoad': 'Impossibile caricare i file modificati',
-  'diffPane.loadingChanges': 'Caricamento modifiche...',
-  'diffPane.changed': 'Modificati',
-  'diffPane.refresh': 'Aggiorna',
-  'diffPane.noChanges': 'Nessuna modifica rilevata',
-  'diffPane.selectFile': 'Seleziona un file per vedere le modifiche',
-  'diffPane.waitingForChanges': 'In attesa di modifiche...',
-  'diffPane.hint': 'Le modifiche appariranno qui quando un agente modifica i file',
-  'diffPane.noDiffAvailable': 'Nessuna differenza disponibile per {file}',
   // Terminale — modalità copia, barra di ricerca, notifica campanella
   'terminal.bell': 'Campanella del terminale',
   'terminal.uploadFailed': 'Caricamento su {host} non riuscito: {reason}',

@@ -9,7 +9,7 @@ import { RESET_TERMINAL_LEAVE_ALT_ACTION } from '../../utils/alt-screen-owner';
 import { useOscTitleLookup, useWorkspaceLabels } from '../SplitPane/use-osc-title';
 import { getSurfaceLabel } from '../SplitPane/surface-label';
 import { terminalSurfaces } from '../Sidebar/WorkspaceTerminals';
-import { requestFocusSurface } from '../Git/open-git';
+import { requestFocusSurface } from '../../utils/focus-surface';
 import { toggleTea } from '../Tea/tea-events';
 import { useRemoteRegistry } from '../../remote-sessions/registry-cache';
 import { chatActivityState, markChatRead, useLocalChatAttention } from '../../remote-sessions/chat-attention';

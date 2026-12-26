@@ -64,10 +64,8 @@ function surfaceIcon(type: string): string {
   switch (type) {
     case 'terminal': return '>';
     case 'markdown': return '¶';
-    case 'diff': return '±';
     case 'code': return '{}';
     case 'prompts': return '❯';
-    case 'git': return '⑂';
     default: return '○';
   }
 }

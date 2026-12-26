@@ -6,7 +6,7 @@ import { useRemoteHosts } from '../../remote-sessions/status';
 import { requestTea } from '../../remote-sessions/tea';
 import { useStore } from '../../store';
 import { findSurfaceOwner } from '../../store/split-utils';
-import { requestFocusSurface } from '../Git/open-git';
+import { requestFocusSurface } from '../../utils/focus-surface';
 import { highlightTerminal } from '../../utils/terminal-highlight';
 import '../../styles/tea.css';
 

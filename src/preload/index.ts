@@ -2,7 +2,6 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { decodeHostInfoArg } from '../shared/host-info';
 import { IPC_CHANNELS, type InsertionResult, type NotificationSoundPickResult, type UpdateTriggerResult,
   type KeepAwakeMode, type KeepAwakeState,
-  type WorktreeCloseMode, type WorktreeInspectResult, type WorktreeRemoveResult,
 } from '../shared/types';
 import type { HostDTO, HostSaveRequest, HostStatus, HostTestRequest, HostTestResult, PtyExitInfo, RegistryPayload, RemoteSize, RemoteRegistryView, TerminalSnapshot } from '../shared/remote-hosts-types';
 import type {
@@ -40,7 +39,7 @@ const hostInfo = decodeHostInfoArg(process.argv);
 
 contextBridge.exposeInMainWorld('remotea', {
   pty: {
-    create: (options: { shell: string; cwd: string; env: Record<string, string>; surfaceId?: string; startupCommands?: string[]; cols?: number; rows?: number }) =>
+    create: (options: { shell: string; cwd: string; surfaceId?: string; startupCommands?: string[]; cols?: number; rows?: number }) =>
       ipcRenderer.invoke(IPC_CHANNELS.PTY_CREATE, options) as Promise<{ id: string; shell: string; launchShell: string; startupCommandsConsumed?: boolean; reused: boolean }>,
     write: (id: string, data: string) =>
       ipcRenderer.send(IPC_CHANNELS.PTY_WRITE, id, data),
@@ -215,8 +214,8 @@ contextBridge.exposeInMainWorld('remotea', {
   remote: {
     /**
      * What should Ctrl+V type into this surface? Main reads its own
-     * clipboard, uploads to the remote host if the pane is inside ssh, and
-     * returns the finished text.
+     * clipboard, uploads files to the pane's host, and returns the finished
+     * text.
      */
     resolvePaste: (surfaceId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.REMOTE_RESOLVE_PASTE, surfaceId) as Promise<InsertionResult>,
@@ -436,15 +435,13 @@ contextBridge.exposeInMainWorld('remotea', {
     listDir: (surfaceId: string, relPath: string, opts?: { showHidden?: boolean }) =>
       ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_LIST_DIR, surfaceId, relPath, opts),
     // Per-file change counts for the tree's +N/-N column. A surfaceId only —
-    // main derives the root and calls the same diff provider the DiffPane uses.
+    // main asks the pane's host, which derives the root itself.
     diffStats: (surfaceId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_DIFF_STATS, surfaceId),
     // The jailed markdown read, which is the one that mints a write grant.
     // `markdown.readFile` below takes an absolute path and mints nothing.
     readMarkdown: (surfaceId: string, relPath: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_READ_MARKDOWN, surfaceId, relPath),
-    resolveTerminalLink: (surfaceId: string, text: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.TERMINAL_RESOLVE_FILE_LINK, surfaceId, text),
     // A pane's own OSC 7 cwd report (#378), forwarded RAW: main decides what
     // it means. Resolves to the accepted Windows path, or null.
     reportOsc7: (surfaceId: string, data: string): Promise<string | null> =>
@@ -463,20 +460,6 @@ contextBridge.exposeInMainWorld('remotea', {
     // standing between two writers and a silent data loss.
     writeFile: (surfaceId: string, relPath: string, content: string, expectedMtimeMs?: number) =>
       ipcRenderer.invoke(IPC_CHANNELS.CODE_WRITE_FILE, surfaceId, relPath, content, expectedMtimeMs),
-  },
-  diff: {
-    getFiles: (cwd: string, baseRef?: string, sourceSurfaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.DIFF_GET_FILES, cwd, baseRef, sourceSurfaceId),
-    getFileDiff: (cwd: string, file: string, baseRef?: string, sourceSurfaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.DIFF_GET_DIFF, cwd, file, baseRef, sourceSurfaceId),
-    onUpdate: (callback: (data: { file?: string }) => void) => {
-      const handler = (_event: any, data: any) => callback(data);
-      ipcRenderer.on(IPC_CHANNELS.DIFF_UPDATE, handler);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.DIFF_UPDATE, handler);
-    },
-  },
-  // The project Git view (#362). One read-only request shape, validated in
-  // main; the renderer never names a git sub-command or an argument.
-  git: {
-    view: (request: unknown, sourceSurfaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.GIT_VIEW, request, sourceSurfaceId),
   },
   window: {
     create: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_CREATE),
@@ -510,18 +493,5 @@ contextBridge.exposeInMainWorld('remotea', {
     closeSelf: () => ipcRenderer.send(IPC_CHANNELS.WINDOW_CLOSE_SELF),
     isFrameless: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_IS_FRAMELESS),
     relaunch: () => ipcRenderer.send(IPC_CHANNELS.WINDOW_RELAUNCH),
-  },
-  // Git worktree workspaces (#366). `remove` names a path and a mode and
-  // nothing else: main reads the repository and branch from its own record of
-  // what it created, so there is no "delete this branch" call to abuse.
-  worktree: {
-    create: (repoDir: string, branch: string, base?: string, sourceSurfaceId?: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_CREATE, repoDir, branch, base, ...(sourceSurfaceId ? [sourceSurfaceId] : [])),
-    inspect: (worktreePath: string): Promise<WorktreeInspectResult> =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_INSPECT, worktreePath),
-    remove: (worktreePath: string, mode: WorktreeCloseMode): Promise<WorktreeRemoveResult> =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_REMOVE, worktreePath, mode),
-    probe: (dir: string, sourceSurfaceId?: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_PROBE, dir, ...(sourceSurfaceId ? [sourceSurfaceId] : [])),
   },
 });

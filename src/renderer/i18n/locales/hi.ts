@@ -134,7 +134,6 @@ export const hi: Translation = {
   // SplitPane — डिफ़ॉल्ट टैब लेबल (surface-label.ts)
   'surfaceLabel.terminal': 'टर्मिनल',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'कोड',
   'surfaceLabel.tab': 'टैब',
   // SplitPane — विभाजित करने के लिए खींचने वाला पूर्वावलोकन ओवरले
@@ -333,7 +332,6 @@ export const hi: Translation = {
   'settings.sidebarPanel.showGitBranch': 'git ब्रांच दिखाएँ',
   'settings.sidebarPanel.showWorkingDir': 'कार्यशील डायरेक्टरी दिखाएँ',
   'settings.sidebarPanel.showPR': 'PR स्थिति दिखाएँ',
-  'settings.sidebarPanel.showPorts': 'पोर्ट दिखाएँ',
   'settings.sidebarPanel.showNotificationMessage': 'सूचना संदेश दिखाएँ',
   'settings.sidebarPanel.hideAllDetails': 'सभी विवरण छिपाएँ',
   'settings.sidebarPanel.appearanceSection': 'दिखावट',
@@ -382,7 +380,7 @@ export const hi: Translation = {
   'settings.workspacePanel.placement.end': 'अंत',
   'settings.workspacePanel.autoReorder': 'सूचना पर स्वतः पुनः क्रमित करें',
   'settings.workspacePanel.restoreClaudeSessions': 'पुनर्स्थापना पर Claude Code सत्र फिर से शुरू करें',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'जब remotea कोई सत्र पुनर्स्थापित करता है, तो Claude Code चला रहे हर टर्मिनल को उसी डायरेक्टरी में `claude --resume` के साथ फिर से चलाता है। डिफ़ॉल्ट रूप से बंद: ऐसा हर पेन एक साथ एजेंट शुरू कर देता है। जिन पेन की बातचीत Claude के पास नहीं है उन्हें छोड़ दिया जाता है, और जिस Claude को आपने ठीक से बंद किया था वह फिर से शुरू नहीं होता।',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'जब remotea कोई सत्र पुनर्स्थापित करता है, तो Claude Code चला रहे हर टर्मिनल को उसी डायरेक्टरी में `claude --resume` के साथ फिर से चलाता है। डिफ़ॉल्ट रूप से बंद: ऐसा हर पेन एक साथ एजेंट शुरू कर देता है। जिस Claude को आपने ठीक से बंद किया था वह फिर से शुरू नहीं होता।',
   'settings.workspacePanel.closeToTray': 'ट्रे में बंद करें',
   'settings.workspacePanel.closeToTrayHint':
     'विंडो का × बटन या Alt+F4 remotea से बाहर निकलने के बजाय आख़िरी remotea विंडो को सिस्टम ट्रे में छिपा देता है, ताकि टर्मिनल सत्र और एजेंट चलते रहें। उसे वापस लाने के लिए ट्रे आइकन पर क्लिक करें; उसके मेनू में "remotea से बाहर निकलें" सचमुच बंद करता है। ऊपर की पुष्टि से पहले लागू होता है।',
@@ -404,15 +402,6 @@ export const hi: Translation = {
   'cheatSheet.category.view': 'दृश्य',
   'cheatSheet.category.other': 'अन्य',
   // diff पैन
-  'diffPane.failedToLoad': 'बदली हुई फ़ाइलें लोड नहीं हो सकीं',
-  'diffPane.loadingChanges': 'बदलाव लोड हो रहे हैं...',
-  'diffPane.changed': 'बदला हुआ',
-  'diffPane.refresh': 'ताज़ा करें',
-  'diffPane.noChanges': 'कोई बदलाव नहीं मिला',
-  'diffPane.selectFile': 'बदलाव देखने के लिए फ़ाइल चुनें',
-  'diffPane.waitingForChanges': 'बदलावों की प्रतीक्षा...',
-  'diffPane.hint': 'जब कोई एजेंट फ़ाइलें संपादित करेगा तो diff यहाँ दिखेंगे',
-  'diffPane.noDiffAvailable': '{file} के लिए कोई diff उपलब्ध नहीं',
   // टर्मिनल — कॉपी मोड, खोज बार, घंटी की सूचना
   'terminal.bell': 'टर्मिनल घंटी',
   'terminal.uploadFailed': '{host} पर अपलोड विफल: {reason}',

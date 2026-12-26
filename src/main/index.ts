@@ -3,8 +3,8 @@ import './smoke-env';
 import { app, BrowserWindow, ipcMain, powerMonitor, session, shell } from 'electron';
 import { buildSharedTerminals } from './remote-console/shared-terminals';
 import { createHash as hashTerminalIdentity } from 'node:crypto';
-import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, ptyManager, remoteHosts, sshDetector, agentIdentity, replayRemoteBindings } from './ipc-handlers';
-import { sequenceFrom, splitSequencedReport } from './ssh-detect';
+import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, ptyManager, remoteHosts, agentIdentity, replayRemoteBindings } from './ipc-handlers';
+import { sequenceFrom, splitSequencedReport } from './agent-identity';
 import { handleDetectionV2 } from './detection-rpc';
 import { logDiagnostic, getDiagnosticsPath } from './crash-diagnostics';
 import { armExitWatchdog } from './exit-watchdog';
@@ -12,12 +12,10 @@ import { decidePermission, windowOpenPolicy, willNavigatePolicy } from './securi
 import { SMOKE_HOST, SMOKE_PROBE_SCRIPT, parseSmokeArgs, runSmoke, type RendererProbe, type SmokeOptions } from './smoke';
 import { isMoveRun, runMoveMode } from './move-mode';
 import { withDeadline } from './with-deadline';
-import { verifyRestoredWorktrees } from './git-worktree';
 import { handleBridgeV2 } from './v2-bridge';
 import { PipeServer } from './pipe-server';
 import { IPC_CHANNELS, SurfaceId } from '../shared/types';
 import { getPipePath, getAppDataDir, ensurePipeToken, getAppUserModelId } from '../shared/instance';
-import { isFileEditTool } from '../shared/agent-tools';
 import { resolveUserDataDir } from './chromium-profile';
 import {
   loadSession,
@@ -37,12 +35,6 @@ import { removeExplorerVerb } from './shell-context-menu';
 import { installGpuWatchdog } from './gpu-watchdog';
 import { getAgentState, currentPromptId, currentPromptView, reportAgentSession, hookSessionProvider, isAnsweringInput, noteHumanInput, onAgentStateBroadcast, onAgentSessionChanged, releaseAgyAtPrompt, listAgentStates, WORKING_TRUST_MS } from './agent-state';
 import { getAwakeManager, bindAwakeToAgentStates } from './awake-manager';
-import {
-  pruneDeadClaudeSessions,
-  listKnownTranscriptIds,
-} from './claude-resume';
-import { pruneDeadQwenSessions, listKnownQwenSessionIds } from './qwen-resume';
-import { pruneDeadOmpSessions } from './omp-resume';
 import { sessionWindows, MAX_RESTORED_WINDOWS } from './session-windows';
 import { WindowManager, appIconCandidates, getAppIcon } from './window-manager';
 import { AppTray } from './app-tray';
@@ -57,7 +49,6 @@ import { handleAgentStateV2, setAnswerWriter, deliverAnswer } from './agent-stat
 import { applyHookToAgentState, hookEventName, type HookOrigin } from './agent-hook-bridge';
 import { readMarkdownFile } from './markdown-file';
 import { grantFilePath, clearFileGrants } from './file-grants';
-import { reportExplorerCwd } from './explorer-roots';
 import { loadSettings } from './settings-store';
 import { translateKeyName } from './pty-keys';
 import { initRemoteConsole, getRemoteConsole, handleRemoteConsoleV2 } from './remote-console';
@@ -84,11 +75,6 @@ function routeSpecialV2(
   if (request.method === 'remote.status') { handleRemoteConsoleV2(request.method, request.params, respond, respondError); return true; }
   if (request.method.startsWith('window.')) {
     return handleWindowV2(request.method, request.params, respond, respondError);
-  }
-  if (request.method === 'pane.codex_restore_config') {
-    const prefs = loadSettings()['remotea-workspace-prefs'] as { restoreCodexSessions?: boolean } | undefined;
-    respond({ enabled: !isQuitting && ptyManager.has(request.params?.surfaceId) && prefs?.restoreCodexSessions === true });
-    return true;
   }
   // The CLI exiting because remotea is shutting down must not erase recovery IDs.
   // A quitting remotea kills every PTY, and an agent that exits because of it did
@@ -467,7 +453,7 @@ setAnswerWriter(async (surfaceId, payload) => {
 });
 
 /**
- * A shell-integration V1 report (or one of main's own, shaped the same way),
+ * A V1 report from the pipe (or one of main's own, shaped the same way),
  * forwarded verbatim to every window's metadata listener.
  */
 function broadcastMetadataUpdate(cmd: V1Command): void {
@@ -919,18 +905,6 @@ function handleSubagentReport(
   respond({ ok: true, tracked });
 }
 
-/** Edit/Write hooks refresh the diff view; delays let the DiffPane mount first. */
-function pushDiffUpdate(file: string): void {
-  // Stagger updates: 500ms for immediate feedback, 2s to catch slower writes.
-  for (const delay of [500, 2000]) {
-    setTimeout(() => {
-      BrowserWindow.getAllWindows().forEach(w => {
-        if (!w.isDestroyed()) w.webContents.send(IPC_CHANNELS.DIFF_UPDATE, { file });
-      });
-    }, delay);
-  }
-}
-
 /** The `hook.event` fields that say which thread and which tool call fired it (#399). */
 function hookOrigin(params: any): HookOrigin {
   return {
@@ -997,16 +971,6 @@ function handleHookEvent(params: any): void {
       provider: hookSessionProvider(params.provider),
     });
   }
-
-  // Always refresh the diff for Edit/Write, even without a file path — but only
-  // once the write has happened. PreToolUse carries the same tool name and fires
-  // BEFORE it, so refreshing on that would render the diff as it was (issue #151).
-  // Any agent's spelling of an editing tool, not only Claude's (issue #440).
-  const isPost = !params?.event || params.event === 'PostToolUse';
-  // remotea: a replay restates an earlier event for an app that just attached;
-  // the diff it would refresh is long since written.
-  if (params?.replay) return;
-  if (isPost && isFileEditTool(params?.tool)) pushDiffUpdate(params.file || '');
 }
 
 // ─── Claude session restore (issue #186) ─────────────────────────────────────
@@ -1025,100 +989,6 @@ function stampWindowAgentSessions(state: SavedWindow | undefined): void {
   if (!state?.workspaces) return;
   for (const ws of state.workspaces) {
     ws.splitTree = stampAgentSessionIds(ws.splitTree);
-  }
-}
-
-/**
- * Drop ids whose transcript Claude no longer has, before restore turns them
- * into `claude --resume` on a command line.
- *
- * The transcript index is read ONCE for the whole restore rather than per
- * surface: `~/.claude/projects` is one directory per project and the scan is
- * cheap, but doing it inside the walk would re-list every project directory for
- * every pane, and `create()` is already on the synchronous startup path that
- * #176 was about.
- */
-function pruneRestoredClaudeSessions(windows: SavedWindow[]): void {
-  if (windows.length === 0) return;
-  const known = listKnownTranscriptIds();
-  if (!known) return; // Claude not installed / unreadable — keep everything.
-  let dropped = 0;
-  for (const state of windows) {
-    for (const ws of state.workspaces ?? []) {
-      const result = pruneDeadClaudeSessions(ws.splitTree, known);
-      ws.splitTree = result.tree;
-      dropped += result.dropped;
-    }
-  }
-  if (dropped > 0) {
-    console.log(`[claude-resume] dropped ${dropped} session id(s) with no transcript`);
-  }
-}
-function pruneRestoredOmpSessions(windows: SavedWindow[]): void {
-  if (windows.length === 0) return;
-  let dropped = 0;
-  for (const state of windows) {
-    for (const ws of state.workspaces ?? []) {
-      const result = pruneDeadOmpSessions(ws.splitTree);
-      ws.splitTree = result.tree;
-      dropped += result.dropped;
-    }
-  }
-  if (dropped > 0) {
-    console.log(`[omp-resume] dropped ${dropped} session id(s) with no session file`);
-  }
-}
-
-
-/** The same pruning for Qwen Code: a `qwen --resume` of a deleted session exits 1. */
-function pruneRestoredQwenSessions(windows: SavedWindow[]): void {
-  if (windows.length === 0) return;
-  const known = listKnownQwenSessionIds();
-  if (!known) return; // Qwen never ran here / unreadable — keep everything.
-  let dropped = 0;
-  for (const state of windows) {
-    for (const ws of state.workspaces ?? []) {
-      const result = pruneDeadQwenSessions(ws.splitTree, known);
-      ws.splitTree = result.tree;
-      dropped += result.dropped;
-    }
-  }
-  if (dropped > 0) {
-    console.log(`[qwen-resume] dropped ${dropped} session id(s) with no transcript`);
-  }
-}
-
-/**
- * Delivers a translated notice (an i18n KEY, never English text) to a
- * surface's pane across all windows. Attaches a did-finish-load listener if a
- * window is still loading so startup notices are not lost.
- */
-function deliverPaneNotice(surfaceId: string, key: string): void {
-  const script = `window.__remotea_paneNoticeKey?.(${JSON.stringify(surfaceId)}, ${JSON.stringify(key)}) === true`;
-  const deliverToWindow = (win: BrowserWindow) => {
-    if (win.isDestroyed()) return;
-    if (win.webContents.isLoading()) {
-      win.webContents.once('did-finish-load', () => {
-        if (!win.isDestroyed()) {
-          win.webContents.executeJavaScript(script).catch(() => {});
-        }
-      });
-    } else {
-      win.webContents.executeJavaScript(script).catch(() => {});
-    }
-  };
-
-  const windows = BrowserWindow.getAllWindows();
-  if (windows.length === 0) {
-    setImmediate(() => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        deliverToWindow(win);
-      }
-    });
-  } else {
-    for (const win of windows) {
-      deliverToWindow(win);
-    }
   }
 }
 
@@ -1308,10 +1178,8 @@ app.whenReady().then(() => {
   // and PTY id is surface id, so the clone would attach to live PTYs (#143).
   const savedSession = loadSession();
   const savedWindows = (savedSession?.windows ?? []).slice(0, MAX_RESTORED_WINDOWS);
-  pruneRestoredClaudeSessions(savedWindows);
-  pruneRestoredQwenSessions(savedWindows);
-  pruneRestoredOmpSessions(savedWindows);
-  verifyRestoredWorktrees(savedWindows, { showNotice: deliverPaneNotice });
+  // Saved resume ids are restored as they are: their transcripts are on the
+  // host, where nothing on this computer can check them.
   if (savedWindows.length === 0) {
     sessionWindows.markStartup(windowManager.createWindow());
   } else {
@@ -1424,57 +1292,35 @@ app.whenReady().then(() => {
   }
 
   /**
-   * Apply one shell-integration report to the main-process trackers.
-   *
-   * Split out of the v1 handler because two independent consumers now read the
-   * same two reports — ssh-detect and agent-identity, for the same reason:
-   * Windows has no tty foreground process group, so "what is this pane running"
-   * has to be told to us rather than asked of the OS. `cmd.args` is mutated in
-   * place for the shell-state case, which is why this stays a statement
+   * Apply one shell report to the agent-identity tracker: nothing can ask a
+   * terminal what it is running, so a shell has to say. `cmd.args` is mutated
+   * in place for the shell-state case, which is why this stays a statement
    * sequence rather than becoming a pure function.
    */
   function applySurfaceReport(cmd: { command: string; surfaceId?: string; args: string[] }): void {
     const surfaceId = cmd.surfaceId;
     if (!surfaceId) return;
 
-    // The preexec hook reporting the command the pane just ran. This is what
-    // makes a hand-typed `ssh host` — or `claude` — detectable the instant it
-    // is submitted, rather than one background process sweep later.
+    // The command the pane just ran: what makes a hand-typed `claude`
+    // detectable the instant it is submitted.
     if (cmd.command === 'report_command') {
-      const raw = cmd.args[0] ?? '';
-      sshDetector.reportCommand(surfaceId, raw);
-      // A pane may have just become remote, so make sure the probe is awake to
-      // back the report up (and to notice when that ssh exits).
-      sshDetector.start();
-
-      const { sequence, rest } = splitSequencedReport(raw);
+      const { sequence, rest } = splitSequencedReport(cmd.args[0] ?? '');
       agentIdentity.reportCommand(surfaceId, rest, sequenceFrom(sequence));
       broadcastAgentIdentity(surfaceId);
       return;
     }
 
-    if (cmd.command === 'report_pwd') {
-      sshDetector.reportCwd(surfaceId, cmd.args[0] ?? '');
-      // Second consumer of the same report: the explorer panel's tree root
-      // resolves from the cwd a shell declares, the same one ssh-detect reads.
-      // One report, two readers — not two mechanisms that can disagree about
-      // where a pane is.
-      reportExplorerCwd(surfaceId, cmd.args[0] ?? '');
-      return;
-    }
-
-    // Back at a prompt: whatever was running has exited, so both the ssh
-    // session and the agent the preexec hook reported are over.
+    // Back at a prompt: whatever was running has exited, so the agent the
+    // shell reported is over.
     if (cmd.command === 'report_shell_state') applyShellStateReport(surfaceId, cmd);
   }
 
-  /** `report_shell_state`: back at a prompt, so the ssh session and the agent are over. */
+  /** `report_shell_state`: back at a prompt, so the agent is over. */
   function applyShellStateReport(surfaceId: string, cmd: { args: string[] }): void {
     const sequenced = /^seq=\d+$/.test(cmd.args[0] ?? '');
     const state = cmd.args[sequenced ? 1 : 0] ?? '';
     const rawSequence = sequenced ? cmd.args[0] : undefined;
     if (state !== 'running') {
-      sshDetector.clearReported(surfaceId, rawSequence);
       const ran = agentIdentity.identify(surfaceId);
       // `sequenceFrom`, not `splitSequencedReport`: here the marker is the
       // WHOLE argument (`seq=7`), and splitSequencedReport deliberately reads
@@ -1489,7 +1335,7 @@ app.whenReady().then(() => {
       }
     }
     // The renderer's metadata protocol remains [state]; sequencing is a
-    // main-process implementation detail used only by these two detectors.
+    // main-process implementation detail used only by the identity tracker.
     if (sequenced) cmd.args = [state];
   }
 
@@ -1498,8 +1344,8 @@ app.whenReady().then(() => {
 
     // Forward metadata updates to all windows.
     //
-    // `report_command` is deliberately NOT forwarded: its consumers are the ssh
-    // detector and the agent-identity tracker, both in THIS process, and its
+    // `report_command` is deliberately NOT forwarded: its consumer is the
+    // agent-identity tracker, in THIS process, and its
     // payload is the full command line of everything the user types — which
     // routinely carries secrets (`curl -H 'Authorization: …'`, a psql URL with
     // a password). No renderer code reads it, so broadcasting it would push
@@ -1940,15 +1786,6 @@ app.whenReady().then(() => {
         handleSubagentReport(request.params, respond, respondError);
         break;
 
-      case 'diff.refresh': {
-        // CLI can trigger a full diff refresh
-        BrowserWindow.getAllWindows().forEach(w => {
-          if (!w.isDestroyed()) w.webContents.send(IPC_CHANNELS.DIFF_UPDATE, { file: request.params?.file || '' });
-        });
-        respond({ ok: true });
-        break;
-      }
-
       default:
         // Routed families before the not-found: `detect.*` owns its own module,
         // the same way `pane.report_agent` and friends do.
@@ -2067,7 +1904,6 @@ app.on('will-quit', () => {
   // Detach from every remote session; they keep running on their hosts.
   ptyManager.killAll();
   pipeServer.stop();
-  sshDetector.stop();
 });
 
 app.on('window-all-closed', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { identifyAgentCommand, AGENT_ALIASES } from '../../src/main/agent-argv';
+import { identifyAgentCommand, AGENT_ALIASES, splitCommandLine, normalizedExecutableName } from '../../src/main/agent-argv';
 
 describe('identifyAgentCommand — direct invocations', () => {
   it('names the agent for a bare command', () => {
@@ -187,5 +187,51 @@ describe('identifyAgentCommand — PowerShell prefix flags', () => {
 
   it('unwraps cmd /k as well as /c', () => {
     expect(identifyAgentCommand('cmd /k claude')).toBe('claude');
+  });
+});
+
+describe('normalizedExecutableName', () => {
+  it('reduces a Windows path to a bare name', () => {
+    expect(normalizedExecutableName('C:\\Windows\\System32\\OpenSSH\\ssh.exe')).toBe('ssh');
+  });
+
+  it('reduces a POSIX path to a bare name', () => {
+    expect(normalizedExecutableName('/usr/bin/ssh')).toBe('ssh');
+  });
+
+  it('is empty for blank input rather than throwing', () => {
+    expect(normalizedExecutableName('   ')).toBe('');
+  });
+});
+
+describe('splitCommandLine', () => {
+  it('splits on whitespace', () => {
+    expect(splitCommandLine('ssh -p 22 me@host')).toEqual(['ssh', '-p', '22', 'me@host']);
+  });
+
+  it('keeps a double-quoted run together', () => {
+    expect(splitCommandLine('ssh -i "C:\\my keys\\id" me@host'))
+      .toEqual(['ssh', '-i', 'C:\\my keys\\id', 'me@host']);
+  });
+
+  it('unescapes a doubled quote inside a quoted run', () => {
+    expect(splitCommandLine('a "b""c" d')).toEqual(['a', 'b"c', 'd']);
+  });
+
+  it('preserves an empty quoted argument', () => {
+    expect(splitCommandLine('ssh "" host')).toEqual(['ssh', '', 'host']);
+  });
+
+  it('does not treat single quotes as grouping', () => {
+    // On Windows these reach the process verbatim, so they stay in the token.
+    expect(splitCommandLine("ssh 'me@host'")).toEqual(['ssh', "'me@host'"]);
+  });
+
+  it('collapses runs of whitespace without emitting empty arguments', () => {
+    expect(splitCommandLine('  ssh   me@host  ')).toEqual(['ssh', 'me@host']);
+  });
+
+  it('is empty for an empty string', () => {
+    expect(splitCommandLine('')).toEqual([]);
   });
 });

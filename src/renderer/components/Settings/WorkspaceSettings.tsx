@@ -303,7 +303,7 @@ export default function WorkspaceSettings() {
       <p className="settings-hint">
         {t(
           'settings.workspacePanel.restoreClaudeSessionsHint',
-          'When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. Panes whose conversation Claude no longer has are skipped, and a Claude you exited cleanly is not resumed.',
+          'When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. A Claude you exited cleanly is not resumed.',
         )}
       </p>
 
@@ -317,7 +317,7 @@ export default function WorkspaceSettings() {
         />
       </div>
       <p className="settings-hint">
-        {t('settings.workspacePanel.restoreCodexSessionsHint', 'Reopens the exact Codex conversation in each restored tab. Enable this, then launch codex in a new remotea terminal. Requires Node.js and the native Windows Codex CLI in PowerShell or Command Prompt. Sessions you exit normally are not reopened.')}
+        {t('settings.workspacePanel.restoreCodexSessionsHint', 'Reopens the exact Codex conversation in each restored tab. It runs `codex resume` there. The agent hooks installed on the terminal\'s host record which conversation a tab has. Sessions you exit normally are not reopened.')}
       </p>
 
       <div className="settings-row">
@@ -356,7 +356,7 @@ export default function WorkspaceSettings() {
         />
       </div>
       <p className="settings-hint">
-        {t('settings.workspacePanel.restoreQwenSessionsHint', "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. Tabs whose session Qwen no longer has are skipped, and a Qwen you exited cleanly is not resumed.")}
+        {t('settings.workspacePanel.restoreQwenSessionsHint', "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. A Qwen you exited cleanly is not resumed.")}
       </p>
 
       <div className="settings-row">
@@ -369,7 +369,7 @@ export default function WorkspaceSettings() {
         />
       </div>
       <p className="settings-hint">
-        {t('settings.workspacePanel.restoreOmpSessionsHint', "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened. If a session file was deleted since, the pane skips resume safely without creating a new session.")}
+        {t('settings.workspacePanel.restoreOmpSessionsHint', "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened.")}
       </p>
 
       <div className="settings-row">

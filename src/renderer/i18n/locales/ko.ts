@@ -139,7 +139,6 @@ export const ko: Translation = {
   // SplitPane — 기본 탭 이름 (surface-label.ts)
   'surfaceLabel.terminal': '터미널',
   'surfaceLabel.markdown': '마크다운',
-  'surfaceLabel.diff': '변경 사항',
   'surfaceLabel.code': '코드',
   'surfaceLabel.tab': '탭',
   // SplitPane — 끌어서 분할할 때의 미리 보기
@@ -341,7 +340,6 @@ export const ko: Translation = {
   'settings.sidebarPanel.showGitBranch': 'git 브랜치 표시',
   'settings.sidebarPanel.showWorkingDir': '작업 디렉터리 표시',
   'settings.sidebarPanel.showPR': 'PR 상태 표시',
-  'settings.sidebarPanel.showPorts': '포트 표시',
   'settings.sidebarPanel.showNotificationMessage': '알림 메시지 표시',
   'settings.sidebarPanel.hideAllDetails': '모든 상세 정보 숨기기',
   'settings.sidebarPanel.appearanceSection': '모양',
@@ -390,7 +388,7 @@ export const ko: Translation = {
   'settings.workspacePanel.placement.end': '맨 끝',
   'settings.workspacePanel.autoReorder': '알림이 오면 자동으로 정렬',
   'settings.workspacePanel.restoreClaudeSessions': '복원 시 Claude Code 세션 재개',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea가 세션을 복원할 때 Claude Code가 실행 중이던 각 터미널을 원래 디렉터리에서 `claude --resume`으로 다시 실행합니다. 기본값은 꺼짐입니다. 해당 창들이 한꺼번에 에이전트를 시작하기 때문입니다. Claude에 대화가 남아 있지 않은 창은 건너뛰며, 정상적으로 종료한 Claude는 재개되지 않습니다.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea가 세션을 복원할 때 Claude Code가 실행 중이던 각 터미널을 원래 디렉터리에서 `claude --resume`으로 다시 실행합니다. 기본값은 꺼짐입니다. 해당 창들이 한꺼번에 에이전트를 시작하기 때문입니다. 정상적으로 종료한 Claude는 재개되지 않습니다.',
   'settings.workspacePanel.closeToTray': '닫을 때 트레이로 숨기기',
   'settings.workspacePanel.closeToTrayHint':
     '창의 × 버튼이나 Alt+F4를 누르면 remotea를 종료하는 대신 마지막 remotea 창을 시스템 트레이로 숨겨, 터미널 세션과 에이전트가 계속 실행됩니다. 트레이 아이콘을 클릭하면 다시 나타나고, 메뉴의 "remotea 종료"를 누르면 실제로 종료됩니다. 위의 확인보다 우선합니다.',
@@ -412,15 +410,6 @@ export const ko: Translation = {
   'cheatSheet.category.view': '보기',
   'cheatSheet.category.other': '기타',
   // 변경 사항 창
-  'diffPane.failedToLoad': '변경된 파일을 불러오지 못했습니다',
-  'diffPane.loadingChanges': '변경 사항 불러오는 중...',
-  'diffPane.changed': '변경됨',
-  'diffPane.refresh': '새로 고침',
-  'diffPane.noChanges': '변경 사항이 없습니다',
-  'diffPane.selectFile': '변경 내용을 볼 파일을 선택하세요',
-  'diffPane.waitingForChanges': '변경 사항 대기 중...',
-  'diffPane.hint': '에이전트가 파일을 편집하면 여기에 변경 사항이 표시됩니다',
-  'diffPane.noDiffAvailable': '{file}에 대한 변경 내용이 없습니다',
   // 터미널 — 복사 모드, 찾기 바, 벨 알림
   'terminal.bell': '터미널 벨',
   'terminal.uploadFailed': '{host}(으)로 업로드하지 못했습니다: {reason}',

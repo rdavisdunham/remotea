@@ -1,8 +1,7 @@
 // ─── File explorer: directory enumeration and its jail ───────────────────────
 // This module is the ENTIRE security surface of the explorer panel. `relPath`
-// arrives from the renderer and is treated as attacker-controlled; `root`
-// arrives from explorer-roots.ts, which has already resolved it through
-// fs.realpath.native, and IS trusted.
+// arrives from the client and is treated as attacker-controlled; `root` is
+// the caller's, already resolved through fs.realpath.native, and IS trusted.
 //
 // MARKDOWN reads are deliberately NOT governed here. markdown.readFile accepts
 // any absolute path and is gated only on its extension whitelist, by existing
@@ -49,61 +48,6 @@ export const MAX_ENTRIES = EXPLORER_MAX_ENTRIES;
 export const FILTERED_NAMES = new Set(['.git', 'node_modules', 'dist', 'build']);
 
 const RESERVED_STEM = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
-
-/**
- * Extensions `explorer:open-in-app` refuses to hand to the shell.
- *
- * Unlike BINARY_EXT in code-file.ts, this one IS a security boundary rather
- * than a UX filter. "Open in the default app" is `shell.openPath`, and for
- * these the default app is the thing itself, or an interpreter: opening them
- * is RUNNING them. The jail bounds WHICH file a compromised renderer can name,
- * not what happens once Windows opens it, so the jail alone would turn a
- * right-click into arbitrary code execution with whatever a repo checked in.
- *
- * Reveal is deliberately NOT gated on this — showItemInFolder only selects the
- * item in Explorer and executes nothing.
- *
- * A DENY-list and not an allow-list, deliberately. "Open in the default app" is
- * most useful for exactly the files remotea cannot render itself — a PDF, a
- * spreadsheet, an image — and that set is open-ended, so an allow-list would
- * re-create the over-restriction this action was just fixed for.
- *
- * The second group is the one that is easy to miss: source files whose
- * extension is commonly REGISTERED to an interpreter. A .py opens in an editor
- * on one machine and runs on the next, depending only on what the Python
- * installer did to HKCR — and a guard whose outcome depends on the victim's
- * file associations is not a guard. They are refused, and the cost is small:
- * single-click already views them in the pane, and reveal still works.
- */
-export const EXEC_EXT: ReadonlySet<string> = new Set([
-  // Programs, installers, shortcuts and Windows script hosts.
-  '.exe', '.com', '.scr', '.msi', '.msp', '.cpl', '.dll',
-  '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh',
-  '.hta', '.reg', '.lnk', '.pif', '.url', '.scf', '.jar', '.msc',
-  '.msix', '.appx', '.appinstaller', '.msu',
-  // Scripts whose association is an interpreter on a developer's machine.
-  '.py', '.pyw', '.pyz', '.pyzw', '.rb', '.pl', '.php', '.lua', '.tcl', '.ahk', '.au3',
-  '.sh', '.bash', '.zsh', '.fish',
-  // The third group, and the one an extension-by-extension reading of the
-  // second will never reach: files that are not programs and name no
-  // interpreter, but whose DEFAULT VERB hands them to a Windows component that
-  // then executes what they contain or point at. `.chm` opens in hh.exe;
-  // `.appref-ms` and `.application` are ClickOnce and fetch their payload from
-  // a URL inside the file; `.diagcab` runs through msdt (the `ms-msdt:`
-  // PROTOCOL was disabled in 2022, this file type was not); `.xll` is a DLL
-  // Excel loads; `.wsc`/`.sct` are script components; `.library-ms`,
-  // `.searchConnector-ms` and `.website` can name a WebDAV or UNC target and
-  // leak credentials to it without executing anything locally at all.
-  '.chm', '.appref-ms', '.application', '.diagcab', '.xll', '.iqy',
-  '.wsc', '.sct', '.ws', '.settingcontent-ms',
-  '.library-ms', '.searchconnector-ms', '.website', '.inf',
-]);
-
-/** True when the shell must not be asked to open this name. */
-export function isExecutablePath(name: string): boolean {
-  if (!name) return false;
-  return EXEC_EXT.has(path.extname(name).toLowerCase());
-}
 
 function fail(message: string, code: ExplorerListError['code']): ExplorerListError {
   return { error: message, code };
@@ -263,9 +207,9 @@ export async function resolveInRoot(
 /**
  * List one directory under `root`.
  *
- * Pure w.r.t. remotea state: resolving WHICH root belongs to a surface is the IPC
- * handler's job (explorer-roots.ts), which is what keeps this testable without
- * faking surface state.
+ * Pure w.r.t. remotea state: resolving WHICH root belongs to a surface is the
+ * caller's job, which is what keeps this testable without faking surface
+ * state.
  */
 export async function listDir(
   root: string,

@@ -22,7 +22,7 @@ remotea started as a fork of [wmux](https://github.com/amirlehmam/wmux) (MIT, by
 | `src/renderer/remote-sessions/` | Applies server-driven placement to the store and syncs workspace metadata back. |
 | `docs/remotea/architecture.md` | What each main, renderer and preload file does, the design decisions the code depends on, and the pipe methods. Read it before changing a part you don't know. |
 | `docs/remotea/plan.md` | The session server's design and phasing plan. |
-| `docs/remotea/help.md` | What users can do, and where local and host features differ. |
+| `docs/remotea/help.md` | What users can do in the app and on a host. |
 | `src/renderer/remote/AGENTS.md`, `src/main/remote-console/AGENTS.md` | Rules for the phone Remote Console. Read them before changing anything there. |
 
 Naming: "remote" already means the phone **Remote Console** (`remote-console-*`) and ssh uploads (`remote-insert.ts`). The remote-host feature uses **remote host** and **remote session**. `CONTEXT.md` has the rest of the glossary.

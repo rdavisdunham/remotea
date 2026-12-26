@@ -15,7 +15,6 @@ import { diag as remoteDiag } from './remote-hosts/diag';
 import { parseRemoteShellSpec, remoteShellSpec } from '../shared/remote-shell-spec';
 import type { HostSaveRequest, HostTestRequest } from '../shared/remote-hosts-types';
 import { isTeaCommand } from '../shared/tea';
-import { SshDetector } from './ssh-detect';
 import { agentIdentity } from './agent-identity';
 import { setDetection, forgetDetection, activeManifests } from './detection-store';
 import {
@@ -40,10 +39,6 @@ import { WindowManager, supportsBackdropMaterial, supportsTransparency, toWindow
 import { refreshShellIconCache, takeIconChangeNotice } from './icon-cache';
 import { defaultOldStateProbe, oldStateNeedsMove } from './old-state-notice';
 import { saveNamedSession, loadNamedSession, listNamedSessions, deleteNamedSession, loadSession } from './session-persistence';
-import { listDir, resolveInRoot } from './explorer-fs';
-import { readCodeFile, writeCodeFile } from './code-file';
-import { resolveTerminalFileLink } from './terminal-file-link';
-import { getExplorerRoot, forgetExplorerRoot, reportExplorerCwd } from './explorer-roots';
 import { parseOsc7Cwd } from '../shared/osc7';
 import * as os from 'os';
 import { sessionWindows, toRestorePayload, restoreAnswerFor } from './session-windows';
@@ -56,10 +51,6 @@ import { logDiagnostic } from './crash-diagnostics';
 import { getRemoteConsole } from './remote-console';
 import type { RemoteConsoleRuntime } from './remote-console/contract';
 import type { RemoteModesResult, RemoteSnapshotResult } from '../shared/remote-console-config';
-import { getChangedFiles, getFileDiff, getChangedFilesWithBaseline } from './diff-provider';
-import { createWorktree, removeWorktree, probeRepo, inspectWorktree } from './git-worktree';
-import { handleGitView, isSafeRev } from './git-view';
-import type { GitViewRequest } from '../shared/git-view';
 import {
   readMarkdownFile,
   statMarkdownFile,
@@ -205,8 +196,6 @@ function ownSurface(surfaceId: SurfaceId, webContents: Electron.WebContents): vo
 function forgetSurface(surfaceId: SurfaceId): void {
   surfaceOwners.delete(surfaceId);
   insertionQueue.cancel(surfaceId);
-  sshDetector.forget(surfaceId);
-  forgetExplorerRoot(surfaceId);
   agentIdentity.forget(surfaceId);
   forgetDetection(surfaceId);
 }
@@ -218,32 +207,10 @@ function ownsLiveSurface(surfaceId: unknown, webContents: Electron.WebContents):
 }
 
 /**
- * Tracks which panes are sitting inside an ssh session, so a pasted image or a
- * dropped file can be scp'd to the host the pane is actually on instead of
- * having a local Windows path typed into a remote shell that cannot open it.
- *
- * Exported the same way ptyManager is, so index.ts can feed it the
- * shell-integration reports directly. No terminal runs on this computer, so
- * it has no process to look up and no surface to sweep.
- */
-export const sshDetector = new SshDetector(
-  {
-    getPid: () => undefined,
-    liveSurfaceIds: () => [],
-  },
-  undefined,
-  // The sweep's other half. One ~550ms PowerShell spawn now answers both "is
-  // this pane in ssh?" and "what agent is this pane running?" — the process
-  // table already carried every row's name and was throwing all but ssh.exe away.
-  (found, liveSurfaceIds) => agentIdentity.applyProbe(found, liveSurfaceIds),
-);
-
-/**
  * Which agent, if any, each surface is running.
  *
- * Fed from the same two report paths as sshDetector, and for the same reason:
- * Windows has no tty foreground process group, so the authoritative answer has
- * to come from what remotea launched or what the shell hook says was submitted.
+ * The answer comes from what remotea launched (the pane's launch spec) or
+ * from what a shell reports was submitted.
  *
  * Re-exported rather than constructed here — see the note on the singleton in
  * agent-identity.ts for why it cannot live in this module.
@@ -737,14 +704,13 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
   /**
    * What should a paste or a drop type into this surface?
    *
-   * Main owns every input to that question — the clipboard, the detector, the
-   * filesystem, scp, the config — so it answers the whole thing rather than
-   * handing the renderer several round trips worth of raw material.
+   * Main owns every input to that question — the clipboard, the filesystem,
+   * the host connection, the config — so it answers the whole thing rather
+   * than handing the renderer several round trips worth of raw material.
    *
-   * The session is looked up here rather than accepted from the renderer: a
-   * destination arriving over IPC is renderer-supplied data, and this path
-   * spawns a process with it. Re-detecting means the only reachable hosts are
-   * ones main already determined the pane is connected to.
+   * The host is looked up here rather than accepted from the renderer: a
+   * destination arriving over IPC is renderer-supplied data. The files of a
+   * pane go to the host that owns it and nowhere else.
    */
   const resolveFor = async (
     surfaceId: SurfaceId,
@@ -753,35 +719,12 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     invert = false,
     signal?: AbortSignal,
   ): Promise<InsertionResult> => {
-    // Only arm the ssh probe when there is something uploadable. It spawns a
-    // PowerShell enumeration of every process on the machine (~550ms) and then
-    // re-runs on a timer, and `start()` resets its idle counter — so waking it
-    // from a plain text paste would keep that sweep alive for as long as the
-    // user keeps pasting, to answer a question text can never ask.
-    if (source.kind !== 'files') return resolveInsertion(source, null, false, signal);
+    if (source.kind !== 'files') return resolveInsertion(source, signal);
     const mayUpload = !invert && uploadEnabled(loadUserConfig().remote, mode);
-    if (!mayUpload) return resolveInsertion(source, null, false, signal);
-    // remotea: a remote pane's program runs on its host, where this machine's
-    // paths mean nothing: the files go there, and their paths there are typed.
-    if (ptyManager.isRemote(surfaceId)) return remoteHosts.insertionForFiles(surfaceId, source.localPaths, signal);
-    // Only arm the probe for a pane something already says is remote. `start()`
-    // resets the idle counter, so waking it for a local pane would keep a
-    // ~550ms process sweep running every 3s for as long as the user keeps
-    // pasting files — and `refresh()` cannot answer anything but null there.
-    const remoteHint = sshDetector.remoteHint(surfaceId);
-    if (!remoteHint) return resolveInsertion(source, null, true, signal);
-    sshDetector.start();
-    const session = await sshDetector.refresh(surfaceId);
-    if (!session) {
-      return {
-        text: null,
-        failure: {
-          destination: remoteHint,
-          detail: 'remotea could not safely verify the active SSH destination',
-        },
-      };
-    }
-    return resolveInsertion(source, session, true, signal);
+    // A pane's program runs on its host, where this machine's paths mean
+    // nothing: the files go there, and their paths there are typed.
+    if (mayUpload && ptyManager.isRemote(surfaceId)) return remoteHosts.insertionForFiles(surfaceId, source.localPaths, signal);
+    return resolveInsertion(source, signal);
   };
 
   ipcMain.handle(
@@ -953,36 +896,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     return deleteNamedSession(name);
   });
 
-  // Legacy calls without a source remain explicitly desktop-local. A supplied
-  // source must be a known local terminal; remote or unknown ownership is refused.
-  const remoteDesktopAction = (source: unknown): boolean => typeof source === 'string' && (ptyManager.isRemote(source as SurfaceId) || !ptyManager.has(source as SurfaceId));
-
-  // Diff viewer handlers
-  // Fallback: prefer process.cwd() (often the project dir) over USERPROFILE (never a git repo)
-  // `baseRef` is a worktree workspace's base commit (#366). It lands in git's
-  // argv, so anything that is not one safe revision is dropped, not passed.
-  const diffBaseRef = (baseRef: unknown): string | undefined =>
-    isSafeRev(baseRef) ? baseRef : undefined;
-  ipcMain.handle(IPC_CHANNELS.DIFF_GET_FILES, async (_event, cwd: string, baseRef?: unknown, sourceSurfaceId?: unknown) => {
-    if (remoteDesktopAction(sourceSurfaceId)) throw new Error('Full Git/diff review is not routed to remote hosts.');
-    const resolvedCwd = cwd || process.cwd();
-    const ref = diffBaseRef(baseRef);
-    const files = await getChangedFiles(resolvedCwd, ref);
-    return { files };
-  });
-
-  ipcMain.handle(IPC_CHANNELS.DIFF_GET_DIFF, async (_event, cwd: string, file: string, baseRef?: unknown, sourceSurfaceId?: unknown) => {
-    if (remoteDesktopAction(sourceSurfaceId)) throw new Error('Full Git/diff review is not routed to remote hosts.');
-    const resolvedCwd = cwd || process.cwd();
-    const ref = diffBaseRef(baseRef);
-    const diff = await getFileDiff(resolvedCwd, file, ref);
-    return { diff };
-  });
-
-  // Project Git view (#362). Read-only; every argument is validated in
-  // git-view.ts, which never throws across IPC.
-  ipcMain.handle(IPC_CHANNELS.GIT_VIEW, (_event, request: GitViewRequest, sourceSurfaceId?: unknown) => remoteDesktopAction(sourceSurfaceId) ? { ok: false, code: 'invalid', error: 'Full Git review is not routed to remote hosts.' } : handleGitView(request));
-
   // Markdown viewer (issue #54): manual "open markdown file" entry point.
   // Shows a native file picker filtered to the allowed extensions, then reads
   // the file applying the SAME guards as the markdown.load_file pipe handler
@@ -1034,68 +947,20 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
   });
 
   // ─── File explorer and code viewer ─────────────────────────────────────────
-  // Every one of these takes a surfaceId and a RELATIVE path; main owns the
-  // root. A renderer-supplied root would not be a jail at all — a compromised
-  // renderer would simply pass 'C:\'.
+  // Every one of these takes a surfaceId and a RELATIVE path; the host owns
+  // the root (remote-server/src/remote-fs.ts jails it to the session's
+  // directory). A renderer-supplied root would not be a jail at all.
   //
-  // The gate below is written once and shared by all five handlers rather than
-  // pasted into each: it is the security boundary, and five copies of a
-  // boundary is five chances for one of them to drift.
-  const explorerRootFor = (
-    surfaceId: unknown,
-    sender: Electron.WebContents,
-  ): { realRoot: string } | ExplorerListError => {
-    // The ownership gate every other surface-addressed handler in this file
-    // uses: a window may only ask about a live surface it owns. `no_root` is
-    // the reply on purpose — it is the honest, already-translated "nothing to
-    // show for this pane", and it leaks nothing about whether the surface
-    // exists in another window.
-    if (!ownsLiveSurface(surfaceId, sender)) {
-      return { error: 'No working directory reported for this pane', code: 'no_root' };
-    }
-    const root = getExplorerRoot(surfaceId);
-    if (!root) return { error: 'No working directory reported for this pane', code: 'no_root' };
-    // A pane inside ssh reports a cwd on the OTHER machine. Acting on it
-    // locally would touch whatever coincidentally exists at that path on
-    // Windows. detect() and not refresh(): refresh() runs a Win32_Process
-    // sweep, and this runs on the pane-switch path.
-    //
-    // detect() returns null (i.e. "local") in two states where the pane is
-    // actually remote or ambiguous: the nested-ssh disagreement between a
-    // managed and a reported destination, and probe-only evidence with no
-    // authoritative source. Neither is exploitable today ONLY because no
-    // remote shell runs remotea's report_pwd integration, so no remote cwd ever
-    // reaches explorer-roots' map in the first place — that is a property of
-    // today's report_pwd sources, not of this gate. If a future cwd source
-    // ever feeds a remote path in here, this check would need to widen past
-    // detect()'s null to catch that too. OSC 7 (#378) is such a source, and is
-    // why EXPLORER_REPORT_OSC7 refuses any host but this machine and any path
-    // but a local drive or a WSL root before it reaches the map.
-    if (sshDetector.detect(surfaceId)) {
-      return { error: 'This pane is inside an SSH session', code: 'remote' };
-    }
-    // realRoot, never cwd: cwd is what the shell reported and is display-only.
-    // realRoot is the realpath'd value the jail is defined in terms of.
-    return { realRoot: root.realRoot };
-  };
-
-  /** Gate + jail in one step: the absolute path, or the error to hand back. */
-  const resolveExplorerPath = async (
-    surfaceId: unknown,
-    relPath: unknown,
-    sender: Electron.WebContents,
-    leaf: 'dir' | 'file' | 'any',
-  ): Promise<{ abs: string } | ExplorerListError> => {
-    const root = explorerRootFor(surfaceId, sender);
-    if ('error' in root) return root;
-    return resolveInRoot(root.realRoot, typeof relPath === 'string' ? relPath : '', leaf);
-  };
+  // No file on this computer is reachable through them: a surface no host
+  // owns gets `no_root`, the same answer a window gets for a surface it does
+  // not own.
+  const NO_ROOT: ExplorerListError = { error: 'No working directory reported for this pane', code: 'no_root' };
 
   /**
    * remotea: a remote pane's folder is on its host, so the explorer's
    * operations run there (remote-server/src/remote-fs.ts — the same jail and
    * readers, rooted at the session's directory as the server sees it).
-   * Undefined for a local pane; the caller falls through to the local path.
+   * Undefined for a surface no host owns; the caller answers `no_root`.
    */
   const remoteFs = (
     surfaceId: unknown,
@@ -1103,7 +968,7 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     req: Parameters<typeof remoteHosts.fs>[1],
   ): Promise<unknown> | undefined => {
     if (typeof surfaceId !== 'string' || !ptyManager.isRemote(surfaceId as SurfaceId)) return undefined;
-    if (!ownsLiveSurface(surfaceId, sender)) return Promise.resolve({ error: 'No working directory reported for this pane', code: 'no_root' });
+    if (!ownsLiveSurface(surfaceId, sender)) return Promise.resolve(NO_ROOT);
     return remoteHosts.fs(surfaceId, req);
   };
   const relOf = (relPath: unknown) => (typeof relPath === 'string' ? relPath : '');
@@ -1112,35 +977,24 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     IPC_CHANNELS.EXPLORER_LIST_DIR,
     async (event, surfaceId: unknown, relPath: unknown, opts?: { showHidden?: boolean }) => {
       const remote = remoteFs(surfaceId, event.sender, { op: 'list', path: relOf(relPath), showHidden: !!opts?.showHidden });
-      if (remote) return remote;
-      const root = explorerRootFor(surfaceId, event.sender);
-      if ('error' in root) return root;
-      return listDir(root.realRoot, typeof relPath === 'string' ? relPath : '', {
-        showHidden: !!opts?.showHidden,
-      });
+      return remote ?? NO_ROOT;
     },
   );
 
-  // OSC 7 (#378): a shell announcing its directory through its own output —
-  // the only cwd a `wsl` typed into a PowerShell pane can report. Anything the
-  // terminal prints can forge it, so parseOsc7Cwd admits only this machine's
-  // drives and the WSL roots (a UNC path to another host would make Windows
-  // try SMB auth on realpath). Never inside ssh: that output is the remote's.
+  // OSC 7 (#378): a shell announcing its directory through its own output.
+  // Anything the terminal prints can forge it, so parseOsc7Cwd admits only
+  // this machine's drives and the WSL roots. The answer is the path the
+  // renderer may show as the pane's directory, or null.
   ipcMain.handle(
     IPC_CHANNELS.EXPLORER_REPORT_OSC7,
     (event, surfaceId: unknown, data: unknown): string | null => {
       if (!ownsLiveSurface(surfaceId, event.sender) || typeof data !== 'string') return null;
-      if (sshDetector.detect(surfaceId)) return null;
-      const cwd = parseOsc7Cwd(data, os.hostname());
-      if (!cwd) return null;
-      reportExplorerCwd(surfaceId, cwd);
-      return cwd;
+      return parseOsc7Cwd(data, os.hostname());
     },
   );
 
-  // Code viewer. This handler is where the code viewer's security boundary
-  // actually lives — code-file.ts's deny-list is a UX filter, and resolveInRoot
-  // is what keeps a renderer-supplied path inside the pane's folder.
+  // Code viewer. The host's jail (remote-fs.ts) is what keeps a
+  // renderer-supplied path inside the pane's folder.
   //
   // A successful read MINTS A WRITE GRANT. #210 shipped this handler without
   // that line and argued against adding it; see file-grants.ts for the argument
@@ -1153,28 +1007,24 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
       const remote = remoteFs(surfaceId, event.sender, { op: 'readCode', path: relOf(relPath) });
       if (remote) {
         const read = await remote;
-        // Same consent as a local read: opened through the jailed tree, in this window.
+        // The consent: opened through the jailed tree, in this window.
         if (read && typeof read === 'object' && !('error' in read)) grantRemoteFile(event.sender.id, surfaceId as string, relOf(relPath));
         return read;
       }
-      const resolved = await resolveExplorerPath(surfaceId, relPath, event.sender, 'file');
-      if ('error' in resolved) return resolved;
-      const read = readCodeFile(resolved.abs);
-      if (!('error' in read)) grantFilePath(event.sender.id, read.filePath);
-      return read;
+      return NO_ROOT;
     },
   );
 
   // Write it back. Three gates, and all three are load-bearing:
   //
-  //   1. resolveInRoot  — inside the pane's folder, no symlinked segment
+  //   1. the host's jail — inside the pane's folder, no symlinked segment
   //   2. the grant set  — and opened into a live pane in THIS window
   //   3. expectedMtimeMs — and unchanged on disk since it was read
   //
   // (2) is what the jail alone does not give: without it a compromised renderer
   // gets arbitrary write access across the user's whole project, which is
   // precisely what #210 refused. (3) is what makes the feature usable at all
-  // next to a working agent — see writeCodeFile.
+  // next to a working agent — see writeCodeFile (code-file.ts), which the host runs.
   ipcMain.handle(
     IPC_CHANNELS.CODE_WRITE_FILE,
     async (event, surfaceId: unknown, relPath: unknown, content: unknown, expectedMtimeMs?: unknown) => {
@@ -1187,16 +1037,7 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
           expectedMtimeMs: Number.isFinite(expectedMtimeMs) ? Number(expectedMtimeMs) : undefined,
         });
       }
-      const resolved = await resolveExplorerPath(surfaceId, relPath, event.sender, 'file');
-      if ('error' in resolved) return resolved;
-      if (!isFilePathGranted(event.sender.id, resolved.abs)) {
-        return { error: 'This file was not opened in a pane in this window', code: 'not_granted' };
-      }
-      return writeCodeFile(
-        resolved.abs,
-        typeof content === 'string' ? content : '',
-        Number.isFinite(expectedMtimeMs) ? Number(expectedMtimeMs) : undefined,
-      );
+      return NO_ROOT;
     },
   );
 
@@ -1225,115 +1066,15 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
         }
         return read;
       }
-      const resolved = await resolveExplorerPath(surfaceId, relPath, event.sender, 'file');
-      if ('error' in resolved) return resolved;
-      const read = readMarkdownFile(resolved.abs);
-      if (!('error' in read)) grantFilePath(event.sender.id, read.filePath);
-      return read;
+      return NO_ROOT;
     },
   );
 
-  // The tree's +N/-N column. Reuses the explorer's root gate rather than
-  // `diff:get-files`, which takes an absolute cwd straight from the renderer —
-  // that channel predates the jail and carries the pattern #210 exists to
-  // reject. Same provider underneath either way, so the DiffPane and the tree
-  // cannot disagree about what changed.
+  // The tree's +N/-N column, counted on the pane's host.
   ipcMain.handle(
     IPC_CHANNELS.EXPLORER_DIFF_STATS,
     async (event, surfaceId: unknown) => {
-      const remote = remoteFs(surfaceId, event.sender, { op: 'diffStats' });
-      if (remote) return remote;
-      const root = explorerRootFor(surfaceId, event.sender);
-      if ('error' in root) return root;
-      try {
-        const { files, baseline } = await getChangedFilesWithBaseline(root.realRoot);
-        return { root: root.realRoot, files, baseline };
-      } catch (err: any) {
-        // A git spawn can fail for reasons that are not the user's problem (no
-        // git on PATH, a repo mid-rebase). The tree simply shows no numbers
-        // rather than an error banner over a working file list.
-        console.error('[explorer] diff stats failed:', err?.message ?? err);
-        return { error: 'Failed to read changes', code: 'read_failed' };
-      }
-    },
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.TERMINAL_RESOLVE_FILE_LINK,
-    async (event, surfaceId: unknown, text: unknown) => {
-      // explorerRootFor answers `no_root` BEFORE it asks about ssh, and a
-      // managed `remotea ssh` pane never reports a cwd — so a pane with no root
-      // is checked for ownership and ssh here, or its remote output would be
-      // probed as local absolute paths.
-      if (!ownsLiveSurface(surfaceId, event.sender)) {
-        return { error: 'No working directory reported for this pane', code: 'no_root' };
-      }
-      if (sshDetector.detect(surfaceId as SurfaceId)) {
-        return { error: 'This pane is inside an SSH session', code: 'remote' };
-      }
-      const root = explorerRootFor(surfaceId, event.sender);
-      if ('error' in root && root.code !== 'no_root') return root;
-      return resolveTerminalFileLink('error' in root ? null : root.realRoot, text);
-    },
-  );
-
-  // Git worktree workspaces (#366). Removal takes a PATH and a mode, nothing
-  // else: main reads the repository and branch from its own registry, so the
-  // renderer cannot name a branch to delete or a directory to remove.
-  ipcMain.handle(
-    IPC_CHANNELS.GIT_WORKTREE_CREATE,
-    async (_event, repoDir: unknown, branch: unknown, base: unknown, sourceSurfaceId?: unknown) => {
-      if (remoteDesktopAction(sourceSurfaceId)) return { ok: false, code: 'unsupported_location', error: 'Desktop worktree management is not routed to remote hosts.' };
-      if (
-        typeof repoDir !== 'string' ||
-        typeof branch !== 'string' ||
-        (base !== undefined && typeof base !== 'string')
-      ) {
-        return { ok: false, code: 'invalid_argument', error: 'Invalid argument types' };
-      }
-      try {
-        return await createWorktree({ repoRoot: repoDir, branch, base });
-      } catch (err) {
-        return { ok: false, code: 'git_failed', error: (err as Error).message };
-      }
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.GIT_WORKTREE_INSPECT, async (_event, worktreePath: unknown) => {
-    try {
-      return await inspectWorktree(worktreePath);
-    } catch (err) {
-      return { outcome: 'error', message: (err as Error).message };
-    }
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.GIT_WORKTREE_REMOVE,
-    async (_event, worktreePath: unknown, mode: unknown) => {
-      if (mode !== 'keep' && mode !== 'discard') {
-        return { outcome: 'error', message: 'invalid mode' };
-      }
-      try {
-        const result = await removeWorktree(worktreePath, { mode });
-        // Outcome only — never the path (#174).
-        if (result.outcome !== 'removed') console.warn(`[worktree] ${mode} close: ${result.outcome}`);
-        return result;
-      } catch (err) {
-        return { outcome: 'error', message: (err as Error).message };
-      }
-    },
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.GIT_WORKTREE_PROBE,
-    async (_event, dir: unknown, sourceSurfaceId?: unknown) => {
-      if (remoteDesktopAction(sourceSurfaceId)) return null;
-      if (typeof dir !== 'string') return null;
-      try {
-        return await probeRepo(dir);
-      } catch {
-        return null;
-      }
+      return remoteFs(surfaceId, event.sender, { op: 'diffStats' }) ?? NO_ROOT;
     },
   );
 

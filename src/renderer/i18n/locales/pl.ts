@@ -134,7 +134,6 @@ export const pl: Translation = {
   // SplitPane — domyślne nazwy kart (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Karta',
   // SplitPane — nakładka podglądu podziału
@@ -333,7 +332,6 @@ export const pl: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Pokazuj gałąź git',
   'settings.sidebarPanel.showWorkingDir': 'Pokazuj katalog roboczy',
   'settings.sidebarPanel.showPR': 'Pokazuj status PR',
-  'settings.sidebarPanel.showPorts': 'Pokazuj porty',
   'settings.sidebarPanel.showNotificationMessage': 'Pokazuj treść powiadomienia',
   'settings.sidebarPanel.hideAllDetails': 'Ukryj wszystkie szczegóły',
   'settings.sidebarPanel.appearanceSection': 'Wygląd',
@@ -382,7 +380,7 @@ export const pl: Translation = {
   'settings.workspacePanel.placement.end': 'Na końcu',
   'settings.workspacePanel.autoReorder': 'Automatyczne sortowanie przy powiadomieniu',
   'settings.workspacePanel.restoreClaudeSessions': 'Wznów sesje Claude Code przy przywracaniu',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Gdy remotea przywraca sesję, ponownie uruchamia każdy terminal, w którym działał Claude Code, poleceniem `claude --resume` w pierwotnym katalogu. Domyślnie wyłączone: każdy taki panel od razu uruchamia agenta. Panele, których rozmowy Claude już nie ma, są pomijane, a Claude zamknięty poprawnie nie jest wznawiany.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Gdy remotea przywraca sesję, ponownie uruchamia każdy terminal, w którym działał Claude Code, poleceniem `claude --resume` w pierwotnym katalogu. Domyślnie wyłączone: każdy taki panel od razu uruchamia agenta. Claude zamknięty poprawnie nie jest wznawiany.',
   'settings.workspacePanel.closeToTray': 'Zamykaj do zasobnika',
   'settings.workspacePanel.closeToTrayHint':
     'Przycisk × okna lub Alt+F4 ukrywa ostatnie okno remotea w zasobniku systemowym zamiast zamykać program, więc sesje terminala i agenci dalej działają. Kliknij ikonę w zasobniku, aby je przywrócić; „Zakończ remotea” w jej menu naprawdę zamyka program. Ma pierwszeństwo przed potwierdzeniem powyżej.',
@@ -404,15 +402,6 @@ export const pl: Translation = {
   'cheatSheet.category.view': 'Widok',
   'cheatSheet.category.other': 'Inne',
   // Panel Diff
-  'diffPane.failedToLoad': 'Nie udało się załadować zmienionych plików',
-  'diffPane.loadingChanges': 'Ładowanie zmian...',
-  'diffPane.changed': 'Zmieniono',
-  'diffPane.refresh': 'Odśwież',
-  'diffPane.noChanges': 'Nie wykryto zmian',
-  'diffPane.selectFile': 'Wybierz plik, aby zobaczyć zmiany',
-  'diffPane.waitingForChanges': 'Oczekiwanie na zmiany...',
-  'diffPane.hint': 'Diffy pojawią się tutaj, gdy agent edytuje pliki',
-  'diffPane.noDiffAvailable': 'Brak diffa dla {file}',
   // Terminal — tryb kopiowania, pasek wyszukiwania, dzwonek
   'terminal.bell': 'Dzwonek terminala',
   'terminal.uploadFailed': 'Przesyłanie na {host} nie powiodło się: {reason}',

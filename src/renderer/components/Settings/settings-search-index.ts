@@ -313,7 +313,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "remote.host.shellSpec",
-      "label": "In launch profiles and workspace files, this host is"
+      "label": "In launch profiles, this host is"
     },
     {
       "key": "remote.host.or",
@@ -414,10 +414,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "settings.sidebarPanel.showPR",
       "label": "Show PR status"
-    },
-    {
-      "key": "settings.sidebarPanel.showPorts",
-      "label": "Show ports"
     },
     {
       "key": "settings.sidebarPanel.showNotificationMessage",
@@ -587,15 +583,15 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.restoreClaudeSessionsHint",
-      "label": "When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. Panes whose conversation Claude no longer has are skipped, and a Claude you exited cleanly is not resumed."
+      "label": "When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. A Claude you exited cleanly is not resumed."
     },
     {
       "key": "settings.workspacePanel.restoreCodexSessions",
-      "label": "Resume local Codex conversations when restoring"
+      "label": "Resume Codex conversations when restoring"
     },
     {
       "key": "settings.workspacePanel.restoreCodexSessionsHint",
-      "label": "Reopens the exact Codex conversation in each restored tab. Enable this, then launch codex in a new remotea terminal. Requires Node.js and the native Windows Codex CLI in PowerShell or Command Prompt. Sessions you exit normally are not reopened."
+      "label": "Reopens the exact Codex conversation in each restored tab. It runs `codex resume` there. The agent hooks installed on the terminal's host record which conversation a tab has. Sessions you exit normally are not reopened."
     },
     {
       "key": "settings.workspacePanel.restoreOpencodeSessions",
@@ -619,7 +615,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.restoreQwenSessionsHint",
-      "label": "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. Tabs whose session Qwen no longer has are skipped, and a Qwen you exited cleanly is not resumed."
+      "label": "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. A Qwen you exited cleanly is not resumed."
     },
     {
       "key": "settings.workspacePanel.restoreOmpSessions",
@@ -627,7 +623,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.restoreOmpSessionsHint",
-      "label": "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened. If a session file was deleted since, the pane skips resume safely without creating a new session."
+      "label": "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened."
     },
     {
       "key": "settings.workspacePanel.detectAgentScreens",
@@ -1987,7 +1983,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.cli.body",
-      "label": "The desktop package exposes remotea and injects working remotea compatibility shims. On a host, remotea administers the server; remotea may reach only a status bridge. Run remotea identify and remotea capabilities before using a command family. A successful ping does not establish browser or workspace control. Desktop --remote addresses a desktop CLI bridge, not a session-server WebSocket."
+      "label": "The desktop package ships the remotea CLI and puts no remotea command on PATH. On a host, remotea administers the server; remotea may reach only a status bridge. Run remotea identify and remotea capabilities before using a command family. A successful ping does not establish browser or workspace control. Desktop --remote addresses a desktop CLI bridge, not a session-server WebSocket."
     },
     {
       "key": "help.task.customize.title",
@@ -2004,7 +2000,6 @@ export const PREFERENCE_FIELDS = {
     "showGitBranch",
     "showWorkingDir",
     "showPR",
-    "showPorts",
     "showNotificationMessage",
     "hideAllDetails",
     "activeTabIndicator",

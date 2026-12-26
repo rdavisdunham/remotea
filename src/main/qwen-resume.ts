@@ -7,13 +7,8 @@
 // records it, tagged `provider: 'qwen'` because qwen-context.ts registers every
 // Qwen hook with `--provider qwen`. Restore types `qwen --resume <id>`.
 //
-// Same shape as claude-resume.ts on purpose, pruning included: Qwen answers a
-// resume of a session it no longer has with "No saved session found" and exit
-// 1, which is a worse first impression than the plain shell it replaced.
+// Same shape as claude-resume.ts on purpose.
 
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
 import { SurfaceId } from '../shared/types';
 import { mapSurfaces } from './claude-resume';
 
@@ -46,67 +41,4 @@ export function stampQwenSessionIds<T>(tree: T, lookup: (id: SurfaceId) => strin
     delete rest.qwenSessionId;
     return rest;
   });
-}
-
-/**
- * Where Qwen keeps its transcripts: `$QWEN_RUNTIME_DIR`, else `$QWEN_HOME`,
- * else ~/.qwen. Read from remotea's own environment, absolute values only — the
- * same rule qwen-context.ts applies to `QWEN_HOME`.
- */
-export function getQwenRuntimeDir(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string {
-  for (const key of ['QWEN_RUNTIME_DIR', 'QWEN_HOME'] as const) {
-    const value = env[key]?.trim();
-    if (value && path.isAbsolute(value)) return path.normalize(value);
-  }
-  return path.join(home, '.qwen');
-}
-
-/**
- * Every session id Qwen still has a transcript for:
- * `<runtimeDir>/projects/<sanitizedCwd>/chats/<id>.jsonl`.
- *
- * Like Claude's, existence anywhere is enough — the project directory name is
- * Qwen's private encoding of the cwd, and matching a pane against it would
- * silently lose a session whose folder moved. Null means "cannot tell" (Qwen
- * never ran here, or the directory is unreadable) and the caller keeps
- * everything.
- */
-export function listKnownQwenSessionIds(runtimeDir = getQwenRuntimeDir()): Set<string> | null {
-  const root = path.join(runtimeDir, 'projects');
-  let projects: fs.Dirent[];
-  try {
-    projects = fs.readdirSync(root, { withFileTypes: true });
-  } catch {
-    return null;
-  }
-  const ids = new Set<string>();
-  for (const project of projects) {
-    if (!project.isDirectory()) continue;
-    let entries: string[];
-    try {
-      entries = fs.readdirSync(path.join(root, project.name, 'chats'));
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (entry.endsWith('.jsonl')) ids.add(entry.slice(0, -'.jsonl'.length).toLowerCase());
-    }
-  }
-  return ids;
-}
-
-/** Drop stamped ids whose transcript is gone, before any of them reaches a shell. */
-export function pruneDeadQwenSessions<T>(tree: T, known: Set<string> | null): { tree: T; dropped: number } {
-  if (!known) return { tree, dropped: 0 };
-  let dropped = 0;
-  const next = mapSurfaces(tree, surface => {
-    const id = surface.qwenSessionId;
-    if (typeof id !== 'string') return surface;
-    if (isValidQwenSessionId(id) && known.has(id.toLowerCase())) return surface;
-    dropped++;
-    const rest = { ...surface };
-    delete rest.qwenSessionId;
-    return rest;
-  });
-  return { tree: next, dropped };
 }

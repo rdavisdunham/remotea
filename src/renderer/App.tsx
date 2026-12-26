@@ -39,7 +39,6 @@ import ConfirmCloseDialog from './components/ConfirmCloseDialog';
 import RemoteCloseDialog from './components/RemoteCloseDialog';
 import RecoveryDialog from './components/RecoveryDialog';
 import RemoteHooksPrompt from './components/RemoteHooksPrompt';
-import ConfirmWorktreeCloseDialog from './components/ConfirmWorktreeCloseDialog';
 import SaveLayoutDialog from './components/SaveLayoutDialog';
 import ConfirmCloseSurfaceDialog from './components/ConfirmCloseSurfaceDialog';
 import { inactivePaneDimAlpha } from '../shared/inactive-pane-dim';
@@ -75,7 +74,7 @@ import { installRemoteRendererHandler } from './utils/remote-snapshot';
 import { formatRemoteNotice } from './utils/remote-notice';
 import { SESSION_SAVE_NOW_EVENT } from './utils/session-save-now';
 import { followOutputFor, togglePinnedPromptFor, togglePromptOutlineFor } from './store/prompt-actions';
-import { FOCUS_SURFACE_EVENT } from './components/Git/open-git';
+import { FOCUS_SURFACE_EVENT } from './utils/focus-surface';
 import { liveShortcutText, shortcutTooltip } from './shortcuts';
 import { DEFAULT_SHORTCUTS } from './store/settings-slice';
 import { useT } from './i18n';
@@ -867,7 +866,7 @@ export default function App() {
     return () => { stop(); unsub?.(); };
   }, []);
 
-  // Listen for real-time metadata updates from shell integration (pipe server → IPC → here)
+  // Listen for real-time metadata updates (main → IPC → here)
   useEffect(() => {
     if (!window.remotea?.metadata?.onUpdate) return;
     const deps: MetaDeps = { updateWorkspaceMetadata, addNotification, runningStartTimes, t };
@@ -947,7 +946,7 @@ export default function App() {
       // Stop = agent finished its turn. These have no `tool`, so handle first.
       // remotea: `replay` is a remote session's latest state, restated when this
       // app attached to it. It updates what the pane shows, but it already
-      // happened: no second notification, prompt-log entry or diff tab.
+      // happened: no second notification or prompt-log entry.
       const replay = event?.replay === true;
       if (event?.event === 'Notification' || event?.event === 'Stop') {
         if (!replay) handleAgentLifecycleEvent(event, addNotification, t);
@@ -1118,7 +1117,6 @@ export default function App() {
             explorerShowHidden: ws.explorerShowHidden,
             remoteGroups: ws.remoteGroups,
             eridaniTask: ws.eridaniTask,
-            worktree: ws.worktree,
           })),
         }],
       };
@@ -1293,9 +1291,6 @@ export default function App() {
         explorerShowHidden: ws.explorerShowHidden,
         remoteGroups: ws.remoteGroups,
         eridaniTask: ws.eridaniTask,
-        // The worktree binding survives a named save like every other field
-        // (#366): dropping it turned a live checkout into an anonymous folder.
-        worktree: ws.worktree,
       })),
       sidebarWidth: sidebarWidthRef.current,
       terminalPrefs: { ...state.terminalPrefs },
@@ -1399,9 +1394,9 @@ export default function App() {
     if (paneId) setFocusedPaneId(paneId);
   }, []);
 
-  // "Go to worktree terminal" from the Git view (#362): it can switch the
-  // workspace and tab through the store, but the focused PANE is this
-  // component's state, so it asks through the same document-event relay.
+  // A sidebar row, the palette or the pipe asks to focus a tab: the store can
+  // switch the workspace and tab, but the focused PANE is this component's
+  // state, so they ask through a document event.
   useEffect(() => {
     const onFocus = (e: Event) => {
       const { workspaceId, surfaceId } = (e as CustomEvent<{ workspaceId: WorkspaceId; surfaceId: SurfaceId }>).detail ?? {};
@@ -1795,7 +1790,6 @@ export default function App() {
       <RemoteCloseDialog />
       <RecoveryDialog />
       <RemoteHooksPrompt />
-      <ConfirmWorktreeCloseDialog />
       <ConfirmCloseSurfaceDialog />
       <SaveLayoutDialog />
 

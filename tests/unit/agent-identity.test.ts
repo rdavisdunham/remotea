@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { AgentIdentityTracker } from '../../src/main/agent-identity';
-import { parseProcessTable, attributeAgentProcesses } from '../../src/main/ssh-detect';
 
 let tracker: AgentIdentityTracker;
 const surf = 'surf-1';
@@ -92,75 +91,10 @@ describe('sequence discipline', () => {
   });
 });
 
-describe('layer 3 — probe', () => {
-  it('claims a surface no authoritative layer spoke for', () => {
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf], NOW);
-    expect(tracker.identify(surf)).toEqual({ kind: 'aider', source: 'probe', at: NOW });
-  });
-
-  it('never outranks an authoritative layer', () => {
-    tracker.setSurfaceShell(surf, 'claude');
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf]);
-    expect(tracker.identify(surf)?.source).toBe('shell-spec');
-
-    tracker.setSurfaceShell(surf, 'pwsh');
-    tracker.reportCommand(surf, 'codex');
-    expect(tracker.identify(surf)?.source).toBe('command');
-  });
-
-  /**
-   * Asymmetric debounce: a sweep that SAW a process proves it existed, while a
-   * sweep that missed one proves little — it is 3s wide and ~550ms slow, so an
-   * agent restarting reads as absence. Dropping on the first miss made the label
-   * flicker on a healthy pane.
-   */
-  it('adopts on the first hit but survives one miss', () => {
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf]);
-    tracker.applyProbe(new Map(), [surf]);
-    expect(tracker.identify(surf)?.kind).toBe('aider');
-  });
-
-  it('drops after two consecutive misses', () => {
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf]);
-    tracker.applyProbe(new Map(), [surf]);
-    tracker.applyProbe(new Map(), [surf]);
-    expect(tracker.identify(surf)).toBeNull();
-  });
-
-  it('a hit resets the miss counter', () => {
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf]);
-    tracker.applyProbe(new Map(), [surf]);
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf]);
-    tracker.applyProbe(new Map(), [surf]);
-    expect(tracker.identify(surf)?.kind).toBe('aider');
-  });
-
-  it('keeps the original timestamp while the same agent is seen again', () => {
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf], NOW);
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf], NOW + 10_000);
-    expect(tracker.identify(surf)?.at).toBe(NOW);
-  });
-
-  it('restarts the clock when the probe sees a DIFFERENT agent', () => {
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf], NOW);
-    tracker.applyProbe(new Map([[surf, 'codex']]), [surf], NOW + 10_000);
-    expect(tracker.identify(surf)).toEqual({ kind: 'codex', source: 'probe', at: NOW + 10_000 });
-  });
-
-  /** A surface not in the sweep's scope must not age — it was never looked at. */
-  it('does not age a surface absent from the live list', () => {
-    tracker.applyProbe(new Map([[surf, 'aider']]), [surf]);
-    tracker.applyProbe(new Map(), [other]);
-    tracker.applyProbe(new Map(), [other]);
-    expect(tracker.identify(surf)?.kind).toBe('aider');
-  });
-});
-
 describe('list and forget', () => {
   it('lists one entry per attributed surface, at its winning source', () => {
     tracker.setSurfaceShell(surf, 'claude', NOW);
     tracker.reportCommand(other, 'codex', undefined, NOW);
-    tracker.applyProbe(new Map([[other, 'aider']]), [other]);
 
     expect(tracker.list().sort((a, b) => a.surfaceId.localeCompare(b.surfaceId))).toEqual([
       { surfaceId: surf, kind: 'claude', source: 'shell-spec', at: NOW },
@@ -183,83 +117,5 @@ describe('list and forget', () => {
     // The guard is gone too, so a recycled surface id starts clean.
     tracker.reportCommand(surf, 'codex', 1);
     expect(tracker.identify(surf)?.kind).toBe('codex');
-  });
-});
-
-// ── Process-table attribution (the probe's raw material) ────────────────────
-
-describe('parseProcessTable — agent rows', () => {
-  // pid|ppid|Name|ExecutablePath|CommandLine — the five columns listSshProcesses asks for.
-  const row = (pid: number, ppid: number, name: string, cmd = name) =>
-    [pid, ppid, name, `C:\\bin\\${name}`, cmd].join('|');
-
-  it('collects agent processes alongside ssh ones, in one pass', () => {
-    const out = parseProcessTable([
-      row(100, 4, 'pwsh.exe'),
-      row(200, 100, 'claude.exe'),
-      row(300, 100, 'ssh.exe', 'ssh user@host'),
-    ].join('\n'));
-
-    expect(out.agentProcesses).toEqual([{ pid: 200, kind: 'claude' }]);
-    expect(out.sshProcesses.map((p) => p.pid)).toEqual([300]);
-    expect(out.parents.get(200)).toBe(100);
-  });
-
-  /**
-   * Classified off the process NAME, never the command line: `cmd.exe /c claude`
-   * and the claude.exe it spawns are two separate rows, and only one of them IS
-   * the agent. Unwrapping here would attribute the pane to a wrapper that has
-   * already handed off.
-   */
-  it('does not treat a wrapper as the agent it launched', () => {
-    const out = parseProcessTable(row(100, 4, 'cmd.exe', 'cmd /c claude'));
-    expect(out.agentProcesses).toEqual([]);
-  });
-
-  it('ignores ordinary processes', () => {
-    const out = parseProcessTable([row(10, 4, 'explorer.exe'), row(11, 4, 'git.exe')].join('\n'));
-    expect(out.agentProcesses).toEqual([]);
-  });
-});
-
-describe('attributeAgentProcesses', () => {
-  const source = (roots: Record<string, number>) => ({
-    getPid: (id: string) => roots[id],
-    liveSurfaceIds: () => Object.keys(roots),
-  });
-
-  it('attributes an agent to the surface whose PTY subtree holds it', () => {
-    const parents = new Map([[500, 100], [100, 4]]);
-    const found = attributeAgentProcesses([{ pid: 500, kind: 'claude' }], parents, source({ [surf]: 100 }));
-    expect(found.get(surf)).toBe('claude');
-  });
-
-  it('attributes a pane whose PTY root IS the agent', () => {
-    const found = attributeAgentProcesses(
-      [{ pid: 100, kind: 'codex' }], new Map([[100, 4]]), source({ [surf]: 100 }),
-    );
-    expect(found.get(surf)).toBe('codex');
-  });
-
-  /** `pwsh -> claude`: the deeper process is what the pane is running. */
-  it('deepest wins when a subtree holds more than one agent', () => {
-    const parents = new Map([[300, 200], [200, 100], [100, 4]]);
-    const found = attributeAgentProcesses(
-      [{ pid: 200, kind: 'claude' }, { pid: 300, kind: 'codex' }],
-      parents, source({ [surf]: 100 }),
-    );
-    expect(found.get(surf)).toBe('codex');
-  });
-
-  it('claims nothing for an agent under no tracked PTY', () => {
-    const found = attributeAgentProcesses(
-      [{ pid: 900, kind: 'claude' }], new Map([[900, 4]]), source({ [surf]: 100 }),
-    );
-    expect(found.size).toBe(0);
-  });
-
-  it('returns empty when there are no agents or no live surfaces', () => {
-    expect(attributeAgentProcesses([], new Map(), source({ [surf]: 100 })).size).toBe(0);
-    expect(attributeAgentProcesses([{ pid: 1, kind: 'claude' }], new Map(), source({})).size).toBe(0);
   });
 });

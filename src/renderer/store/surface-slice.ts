@@ -387,12 +387,8 @@ function agentSessionOf(
 
 /**
  * Bookkeeping every close path owes a surface it is about to drop.
- *
- * A diff tab is a view of the working tree, not something the user wrote, so
- * Ctrl+Shift+T does not bring one back.
  */
 function pushClosedSurface(workspaceId: WorkspaceId, surface: SurfaceRef, get: () => SliceState): void {
-  if (surface.type === 'diff') return;
   // A preview tab is disposable by definition — Ctrl+Shift+T should bring
   // back the tab the user meant to keep, not the last thing they glanced at.
   if (surface.ephemeral) return;
@@ -445,12 +441,9 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
     const leaf = findLeaf(ws.splitTree, paneId);
     if (!leaf) return null;
 
-    const activeSource = leaf.surfaces[leaf.activeSurfaceIndex];
-    const launchSource = activeSource?.type === 'terminal' ? activeSource : leaf.surfaces.find((surface) => surface.type === 'terminal');
     const newSurface: SurfaceRef = {
       id: surfaceId,
       type,
-      ...((type === 'git' || type === 'diff') && !options?.shell ? { shell: launchSource?.shell || launchSource?.resolvedShell || ws.shell } : {}),
       ...(options?.colorScheme ? { colorScheme: options.colorScheme } : {}),
       ...(options?.customTitle ? { customTitle: options.customTitle } : {}),
       ...(options?.defaultTitle ? { defaultTitle: options.defaultTitle } : {}),

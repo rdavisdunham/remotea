@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { decodeLaunch, encodeLaunch, launchWarnings, executionCapability, resolveLaunchDirectory, isFormerlyLocalLaunch, isWindowsPath, defaultHostSpec } from '../../src/shared/execution-location';
+import { decodeLaunch, encodeLaunch, launchWarnings, resolveLaunchDirectory, isFormerlyLocalLaunch, isWindowsPath, defaultHostSpec } from '../../src/shared/execution-location';
 
 describe('compatible launch locations', () => {
   it('round trips saved local shells and host commands without rewriting them', () => {
@@ -22,14 +22,6 @@ describe('compatible launch locations', () => {
   it('distinguishes host paths from desktop paths without rewriting either', () => {
     expect(launchWarnings('remote:desk', 'C:\\repo', { desk: { name: 'Desk' } })).toEqual([expect.stringContaining('host paths')]);
     for (const cwd of ['/repo', '~', '~/repo', '']) expect(launchWarnings('remote:desk', cwd, { desk: { name: 'Desk' } })).toEqual([]);
-  });
-  it('does not infer full Git or agent execution from remote file support', () => {
-    const host = { kind: 'remote', hostId: 'desk' } as const;
-    expect(executionCapability(host, 'files').state).toBe('available');
-    expect(executionCapability(host, 'diffStats').state).toBe('available');
-    for (const op of ['gitReview', 'worktrees', 'osOpen'] as const) expect(executionCapability(host, op).state).toBe('unavailable');
-    expect(executionCapability(host, 'agentLaunch').state).toBe('unknown');
-    expect(executionCapability({ kind: 'local' }, 'eridani').state).toBe('unavailable');
   });
 });
 

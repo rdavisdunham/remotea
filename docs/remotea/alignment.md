@@ -11,7 +11,7 @@ This alignment implements the product, language, settings and location work from
 | Concept | Meaning and owner |
 |---|---|
 | Workspace / pane / tab | Desktop organization; a workspace can contain different execution locations |
-| This computer | Existing desktop PTY, local AgentManager, local files/Git/worktrees and OS integration |
+| This computer | The desktop app, its windows, settings and OS integration. It starts no shell and runs no agent here |
 | Remote host | A configured session server; transport health is independent of its terminal processes |
 | Session | A process/session record at an execution location; an unreachable host makes current liveness unknown |
 | Agent activity | Declared or detected working/idle/needs-you state; a presentation hint, not accepted task completion |
@@ -28,7 +28,7 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 - Product destinations are centralized. Remotea's support links are primary and upstream MIT attribution remains.
 - Settings retain their old IDs and values, gain grouped search and section-specific ownership/apply-time explanations. The full field inventory includes file-only and main-owned settings.
 - Location selection is independent of shell text in the UI. Existing serialized forms are decoded, explicit local system-shell choices survive inherited remote defaults, and profile directories use the selected execution location's separator.
-- Terminals and files identify location. Remote file read/write and change statistics remain supported. Desktop-only full Git/diff review, manual worktrees and OS-open actions explain their unavailable remote route instead of interpreting host paths locally.
+- Terminals and files identify location. Remote file read/write and change statistics remain supported. The Git view, the Diff view and worktree workspaces were removed (2026-12-26); a saved layout that names such a tab loads without it.
 - Profile/layout previews report missing hosts and incompatible paths without rewriting commands. A failed host-list read is not proof that a host was deleted.
 - Connections and activity provides independent process/run/verification health, hidden-session recovery, pending actions and Eridani links outside Settings. Pending “Forget” is not rollback; an uncertain change may already have reached the host.
 - Palette actions reuse the actual shortcut handlers independent of rebound keys. App and terminal theme entries apply real preferences. Keyboard selection cannot execute a row outside the visible result list.
@@ -40,10 +40,10 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 | PtyManager and native shell discovery | Removed. The app starts no shell on this computer; the router refuses a launch that names no remote host |
 | Local AgentManager | Removed with the local PTY manager; no local Eridani executor is assembled |
 | TerminalRouter and host protocol | Existing `remote:<host> [command]` retained; missing/malformed hosts never fall back to local launch or termination |
-| CLI and shell integration | The `remotea` command and shims, `REMOTEA_*` variables and named-pipe identities use remotea names; the move command carried old installs over once, with no aliases. The preload bridge is `window.remotea`; other code-only names stay until the code-only renames |
+| CLI and shell integration | The shell integration scripts, the PATH shims and the Codex launch wrapper were removed (2026-12-26): no shell starts on this computer. The `remotea` command, `REMOTEA_*` variables and named-pipe identities use remotea names; the move command carried old installs over once, with no aliases. The preload bridge is `window.remotea`; other code-only names stay until the code-only renames |
 | Settings and TOML | Settings keys are `remotea-*`, the config folder is `~/.remotea` and the project file is `.remotea.json`; the move command carries the old `wmux-*` keys and `~/.wmux` over once, with no mass reset |
 | Profiles, layouts, manifests | Existing records load; location UI interprets compatible shell fields and preserves commands |
-| Local files/Git/worktrees | Retained; supplied source-aware IPC requests reject remote/unknown ownership; legacy cwd-only calls retain desktop-local semantics |
+| Local files/Git/worktrees | Removed (2026-12-26): the explorer, code and diff-statistics handlers serve remote panes only, and the Git view, Diff view, worktree workspaces and Ctrl+click on a printed path are gone. A markdown file on this computer can still be opened in a markdown tab |
 | Remote files | Source-bound file routing, optimistic save protection and change statistics retained |
 | Prompt history, resume and detection | Retained; help describes what is saved, restarted or inferred |
 | Browser pane and automation | Removed (2026-12-26). The app embeds no web page: no browser pane, no side panel, no `--type browser`. Links from terminals, markdown and `remotea open` go to the system browser. The automation went first: the agent-browser engine, the CDP proxy, the `remotea browser` verbs, the `browser.*` pipe methods and the `chrome-devtools` MCP entry. Sessions, layouts, profiles and manifests that still name a browser tab load without it |
@@ -56,7 +56,7 @@ There is no new credential sharing: desktop-to-host tokens, host-to-Eridani link
 
 The effective settings inspector does not invent per-field provenance that the existing load API does not retain. It shows the section's current renderer values and documents TOML precedence. Generic settings are not automatically broadcast to already-open desktop windows. Main-owned stores are described separately instead of exposed as renderer snapshots.
 
-A connected host does not establish Eridani readiness. Full remote Git/worktree parity, selective settings import/export, local background execution and Mac platform support remain separate features.
+A connected host does not establish Eridani readiness. A Git or diff review view, selective settings import/export, local background execution and Mac platform support remain separate features.
 
 ## Morning acceptance checklist
 

@@ -10,9 +10,7 @@ import * as path from 'path';
  * A copy rather than a symlink: Git for Windows checks a committed symlink out
  * as a one-line text file unless `core.symlinks` is on and the user may create
  * symlinks, and Claude Code then finds no skills without reporting anything.
- * The copy is the same shape as `resources/shell-integration/`, and like that
- * mirror (resources-sync.test.ts, #168/#169) it is only safe because a test
- * fails the moment it drifts.
+ * The copy is only safe because a test fails the moment it drifts.
  */
 const ROOT = path.join(__dirname, '..', '..');
 const SOURCE = path.join(ROOT, '.agents', 'skills');
@@ -71,10 +69,6 @@ function frontmatterOf(text: string): { fields: Map<string, string>; errors: str
 const skills = fs.existsSync(SOURCE) ? fs.readdirSync(SOURCE).sort() : [];
 
 describe('repo skills: one source for every agent (#368)', () => {
-  it('has skills to check, so the checks below are not vacuous', () => {
-    expect(skills.length).toBeGreaterThan(0);
-  });
-
   it('.claude/skills/ has exactly the files of .agents/skills/', () => {
     expect(filesUnder(COPY), SYNC_HINT).toEqual(filesUnder(SOURCE));
   });

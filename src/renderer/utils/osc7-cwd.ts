@@ -1,9 +1,7 @@
 // A pane's OSC 7 cwd report (#378), renderer half. The payload goes to main
-// RAW — main owns the allow-list (see src/shared/osc7.ts) and the explorer
-// root map — and only the path main accepted lands in the store, as the same
-// `currentCwd` a pipe `report_pwd` writes. Main updates its root BEFORE it
-// answers, so by the time the explorer sees the new `currentCwd` and refetches,
-// the jail it lists against has already moved.
+// RAW — main owns the allow-list (see src/shared/osc7.ts) — and only the path
+// main accepted lands in the store, as the same `currentCwd` a `report_pwd`
+// writes.
 
 import { useStore } from '../store';
 import { findLeaf, findSurfaceOwner } from '../store/split-utils';

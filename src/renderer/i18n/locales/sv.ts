@@ -123,7 +123,6 @@ export const sv: Translation = {
   // SplitPane — standardnamn för flikar (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Flik',
   // SplitPane — förhandsgranskning vid dra-och-dela
@@ -322,7 +321,6 @@ export const sv: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Visa git-gren',
   'settings.sidebarPanel.showWorkingDir': 'Visa arbetskatalog',
   'settings.sidebarPanel.showPR': 'Visa PR-status',
-  'settings.sidebarPanel.showPorts': 'Visa portar',
   'settings.sidebarPanel.showNotificationMessage': 'Visa aviseringsmeddelande',
   'settings.sidebarPanel.hideAllDetails': 'Dölj alla detaljer',
   'settings.sidebarPanel.appearanceSection': 'Utseende',
@@ -371,7 +369,7 @@ export const sv: Translation = {
   'settings.workspacePanel.placement.end': 'Sist',
   'settings.workspacePanel.autoReorder': 'Sortera om automatiskt vid avisering',
   'settings.workspacePanel.restoreClaudeSessions': 'Återuppta Claude Code-sessioner vid återställning',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'När remotea återställer en session startas varje terminal som körde Claude Code om med `claude --resume`, i katalogen den stod i. Av som standard: alla sådana paneler startar en agent på en gång. Paneler vars konversation Claude inte längre har hoppas över, och en Claude du avslutat korrekt återupptas inte.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'När remotea återställer en session startas varje terminal som körde Claude Code om med `claude --resume`, i katalogen den stod i. Av som standard: alla sådana paneler startar en agent på en gång. En Claude du avslutat korrekt återupptas inte.',
   'settings.workspacePanel.closeToTray': 'Stäng till systemfältet',
   'settings.workspacePanel.closeToTrayHint':
     'Fönstrets ×-knapp eller Alt+F4 döljer det sista remotea-fönstret i systemfältet i stället för att avsluta, så terminalsessioner och agenter fortsätter att köra. Klicka på ikonen för att få tillbaka det; "Avsluta remotea" i dess meny avslutar på riktigt. Går före bekräftelsen ovan.',
@@ -393,15 +391,6 @@ export const sv: Translation = {
   'cheatSheet.category.view': 'Visning',
   'cheatSheet.category.other': 'Övrigt',
   // Diff-panel
-  'diffPane.failedToLoad': 'Kunde inte läsa in ändrade filer',
-  'diffPane.loadingChanges': 'Läser in ändringar...',
-  'diffPane.changed': 'Ändrad',
-  'diffPane.refresh': 'Uppdatera',
-  'diffPane.noChanges': 'Inga ändringar hittades',
-  'diffPane.selectFile': 'Välj en fil för att se ändringar',
-  'diffPane.waitingForChanges': 'Väntar på ändringar...',
-  'diffPane.hint': 'Diffar visas här när en agent redigerar filer',
-  'diffPane.noDiffAvailable': 'Ingen diff tillgänglig för {file}',
   // Terminal — kopieringsläge, sökfält, klockaviseringar
   'terminal.bell': 'Terminalklocka',
   'terminal.uploadFailed': 'Uppladdningen till {host} misslyckades: {reason}',

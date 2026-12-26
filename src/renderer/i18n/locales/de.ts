@@ -123,7 +123,6 @@ export const de: Translation = {
   // SplitPane — Standard-Tab-Bezeichnungen (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Tab',
   // SplitPane — Vorschau-Overlay beim Ziehen zum Teilen
@@ -322,7 +321,6 @@ export const de: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Git-Branch anzeigen',
   'settings.sidebarPanel.showWorkingDir': 'Arbeitsverzeichnis anzeigen',
   'settings.sidebarPanel.showPR': 'PR-Status anzeigen',
-  'settings.sidebarPanel.showPorts': 'Ports anzeigen',
   'settings.sidebarPanel.showNotificationMessage': 'Benachrichtigungstext anzeigen',
   'settings.sidebarPanel.hideAllDetails': 'Alle Details ausblenden',
   'settings.sidebarPanel.appearanceSection': 'Erscheinungsbild',
@@ -371,7 +369,7 @@ export const de: Translation = {
   'settings.workspacePanel.placement.end': 'Am Ende',
   'settings.workspacePanel.autoReorder': 'Bei Benachrichtigung automatisch neu anordnen',
   'settings.workspacePanel.restoreClaudeSessions': 'Claude-Code-Sitzungen beim Wiederherstellen fortsetzen',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Wenn remotea eine Sitzung wiederherstellt, wird jedes Terminal, in dem Claude Code lief, mit `claude --resume` im ursprünglichen Verzeichnis neu gestartet. Standardmäßig aus: jedes dieser Panes startet sofort einen Agenten. Panes, deren Konversation Claude nicht mehr hat, werden übersprungen, und ein sauber beendeter Claude wird nicht fortgesetzt.',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Wenn remotea eine Sitzung wiederherstellt, wird jedes Terminal, in dem Claude Code lief, mit `claude --resume` im ursprünglichen Verzeichnis neu gestartet. Standardmäßig aus: jedes dieser Panes startet sofort einen Agenten. Ein sauber beendeter Claude wird nicht fortgesetzt.',
   'settings.workspacePanel.closeToTray': 'In den Infobereich schließen',
   'settings.workspacePanel.closeToTrayHint':
     'Die ×-Schaltfläche des Fensters oder Alt+F4 blendet das letzte remotea-Fenster in den Infobereich aus, statt remotea zu beenden – Terminalsitzungen und Agents laufen weiter. Ein Klick auf das Symbol holt es zurück; „remotea beenden“ in seinem Menü beendet wirklich. Hat Vorrang vor der Bestätigung oben.',
@@ -393,15 +391,6 @@ export const de: Translation = {
   'cheatSheet.category.view': 'Ansicht',
   'cheatSheet.category.other': 'Sonstiges',
   // Diff-Panel
-  'diffPane.failedToLoad': 'Geänderte Dateien konnten nicht geladen werden',
-  'diffPane.loadingChanges': 'Änderungen werden geladen...',
-  'diffPane.changed': 'Geändert',
-  'diffPane.refresh': 'Aktualisieren',
-  'diffPane.noChanges': 'Keine Änderungen erkannt',
-  'diffPane.selectFile': 'Datei auswählen, um Änderungen anzuzeigen',
-  'diffPane.waitingForChanges': 'Warte auf Änderungen...',
-  'diffPane.hint': 'Diffs erscheinen hier, wenn ein Agent Dateien bearbeitet',
-  'diffPane.noDiffAvailable': 'Kein Diff verfügbar für {file}',
   // Terminal — Kopiermodus, Suchleiste, Klingelbenachrichtigung
   'terminal.bell': 'Terminal-Klingel',
   'terminal.uploadFailed': 'Upload auf {host} fehlgeschlagen: {reason}',

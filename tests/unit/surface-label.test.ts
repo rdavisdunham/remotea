@@ -64,7 +64,7 @@ describe('surface labels', () => {
 
   it('uses stable labels for non-terminal surface types', () => {
     expect(getSurfaceLabel(surface('surf-markdown', { type: 'markdown' }))).toBe('Markdown');
-    expect(getSurfaceLabel(surface('surf-diff', { type: 'diff' }))).toBe('Diff');
+    expect(getSurfaceLabel(surface('surf-prompts', { type: 'prompts' }))).toBe('Prompts');
   });
 
   it('shows the markdown file name when the surface was opened from a file', () => {

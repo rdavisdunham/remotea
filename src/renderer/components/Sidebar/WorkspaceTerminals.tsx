@@ -9,7 +9,7 @@ import { useRemoteRegistry } from '../../remote-sessions/registry-cache';
 import { chatIsUnread } from '../../../shared/chat-attention';
 import { surfaceAgentState } from '../../store/agent-rollup';
 import type { ClaudeSessionView, HookActivityEntry } from '../../store/claude-session-view';
-import { requestFocusSurface } from '../Git/open-git';
+import { requestFocusSurface } from '../../utils/focus-surface';
 import { getSurfaceLabel } from '../SplitPane/surface-label';
 import { useOscTitleLookup } from '../SplitPane/use-osc-title';
 import { toolChannel } from './trace-signals';
