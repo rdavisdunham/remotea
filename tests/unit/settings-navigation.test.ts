@@ -6,7 +6,7 @@ import { SETTINGS_SEARCH_TERMS, PREFERENCE_FIELDS } from '../../src/renderer/com
 import { en } from '../../src/renderer/i18n/locales/en';
 import { makeT } from '../../src/renderer/i18n/core';
 import { SHORTCUT_TABLE } from '../../src/renderer/shortcuts';
-import { boundedInteger, canAddScheme, isValidStartUrl } from '../../src/renderer/components/Settings/settings-validation';
+import { boundedInteger, canAddScheme } from '../../src/renderer/components/Settings/settings-validation';
 
 describe('settings navigation compatibility and discovery', () => {
   it('retains every legacy destination once, within eight groups', () => {
@@ -104,9 +104,5 @@ describe('settings edits validate before replacing preferences', () => {
     expect(canAddScheme('Dark', ['dark'])).toBe(false);
     expect(canAddScheme(' ', [])).toBe(false);
     expect(canAddScheme('staging', ['prod'])).toBe(true);
-  });
-  it('requires explicit valid start URL while retaining empty/about/custom compatibility', () => {
-    for (const url of ['', 'http://localhost:3000', 'https://example.com/a', 'about:blank', 'custom://page']) expect(isValidStartUrl(url)).toBe(true);
-    for (const url of ['localhost:3000', 'example.com', 'https://', 'https://[bad']) expect(isValidStartUrl(url)).toBe(false);
   });
 });

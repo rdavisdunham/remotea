@@ -16,6 +16,7 @@ import { GlassfaceInput, firstCodexProcess, foregroundAgent, promptIdentity, typ
 import {
   PROTO,
   agentResumeCommand,
+  conversationProvider,
   type AgentHandle,
   type ClientMsg,
   type DiagEvent,
@@ -670,7 +671,7 @@ export class Hub {
     // A hook's session id is the agent's own word for which conversation this
     // is — better than the /proc probe's inference, and it arrives at once.
     if (method === 'hook.event' && typeof params.sessionId === 'string' && params.event !== 'SessionEnd') {
-      const provider = params.provider === 'codex' ? 'codex' : params.provider === 'agy' ? 'agy' : params.provider ? null : 'claude';
+      const provider = conversationProvider(params.provider);
       if (provider) this.noteAgent(id, { provider, sessionId: params.sessionId, seenAt: this.now() });
     }
     if (method === 'hook.event' && typeof params.permissionMode === 'string' && /^[A-Za-z]{1,32}$/.test(params.permissionMode)) {

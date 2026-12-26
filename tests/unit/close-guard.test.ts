@@ -94,16 +94,12 @@ describe('closeDialogCopy', () => {
     expect(copy.confirmLabel).toBe('Quit remotea');
   });
 
-  it('does not threaten a cost that is not there', () => {
-    const copy = closeDialogCopy({ lastWindow: true });
-    expect(copy.detail).not.toMatch(/terminated/);
-  });
-
   // Closing only detaches terminals on a remote host.
   it('says terminals on remote hosts keep running when the last window closes', () => {
     const copy = closeDialogCopy({ lastWindow: true });
     expect(copy.detail).toContain('Terminals on remote hosts keep running');
     expect(copy.detail).toContain('reconnects to them');
+    expect(copy.detail).not.toMatch(/terminated/);
   });
 
   it('says the same for a secondary window, and that nothing in it is terminated', () => {

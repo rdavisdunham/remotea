@@ -43,7 +43,3 @@ export function saveSetting(key: string, value: unknown): boolean {
     return false;
   }
 }
-
-export function getSettingsPath(): string {
-  return SETTINGS_FILE;
-}

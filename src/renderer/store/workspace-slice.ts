@@ -6,7 +6,7 @@ import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
 import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, dropUnrestorableSurfaces, mergeStartupCommands } from './split-utils';
 import { closeRemoteGroups, forgetSurfaceLocally, hideRemoteSessionHere, killDroppedSurfaces, killSurfacePty, killTreeTerminalPtys } from './pty-teardown';
 import { allSurfaceIds, forEachSurface, isRemoteWorkspace, remoteHostOf, remoteSurfacesOf, type RemoteCloseRequest } from './remote-close';
-import { addsTerminalWithoutHost, surfaceIdsOf } from './launch-guard';
+import { addsTerminalWithoutHost, defaultShellOf, surfaceIdsOf } from './launch-guard';
 import { latestRemoteViews } from '../remote-sessions/registry-cache';
 import { remoteTargetsAllExited } from '../remote-sessions/close-summary';
 // The one module that owns every tab-label rule. It is pure (no React), so the
@@ -30,11 +30,6 @@ type SettingsReach = {
   savedLayouts?: SavedLayout[];
   setSavedLayouts?: (layouts: SavedLayout[]) => void;
 };
-
-/** The default shell decides whether a tab with no shell of its own is remote. */
-function defaultShellOf(get: () => unknown): string | undefined {
-  return (get() as { workspacePrefs?: { defaultShell?: string } }).workspacePrefs?.defaultShell;
-}
 
 /**
  * One notice for a restore that left tabs out: an entry in the notification

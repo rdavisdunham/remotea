@@ -8,9 +8,7 @@
  *
  * Pure, and deliberately free of every Electron and Node API so it can be
  * exercised straight from vitest. It is also the single place where "is this an
- * agent?" is decided, so the three sources that feed it (the shell-integration
- * preexec report, the pane's own shell spec, the process probe) cannot drift
- * into three different answers about the same string.
+ * agent?" is decided.
  *
  * The refusals matter as much as the matches. An interpreter handed an inline
  * program can mention anything: `python -c "…" /tmp/codex` has an argument that
@@ -117,9 +115,6 @@ const MAX_UNWRAP_DEPTH = 8;
 
 /**
  * A token → the lowercase, path-free, extension-free name to look up.
- *
- * Reuses normalizedExecutableName so the ssh detector and this module agree on
- * what "the executable part of a token" means.
  */
 function executableKey(token: string): string {
   return normalizedExecutableName(token).replace(STRIPPED_EXTENSIONS, '');

@@ -229,7 +229,7 @@ const EMPTY: DetectionResult = {
  * Read one screen.
  *
  * `expectedAgent` narrows to a single manifest when identity is already known
- * from a command line or the process probe. That is not an optimisation: it
+ * from a command line. That is not an optimisation: it
  * stops a Claude pane that happens to be DISPLAYING a Codex transcript from
  * being read with Codex's rules, which is a real failure mode for an agent that
  * quotes terminal output back at you.

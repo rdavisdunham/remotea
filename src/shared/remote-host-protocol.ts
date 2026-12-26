@@ -95,6 +95,15 @@ export function agentResumeCommand(agent: Pick<AgentHandle, 'provider' | 'sessio
   }
 }
 
+/**
+ * The provider a hook event's conversation id belongs to: Codex and
+ * Antigravity name themselves, Claude's hooks send no provider, and any other
+ * named provider has no conversation the server tracks (null).
+ */
+export function conversationProvider(provider: unknown): 'claude' | 'codex' | 'agy' | null {
+  return provider === 'codex' ? 'codex' : provider === 'agy' ? 'agy' : provider ? null : 'claude';
+}
+
 export interface GroupRecord {
   id: GroupId;
   name: string;

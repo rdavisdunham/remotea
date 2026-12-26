@@ -14,7 +14,7 @@ export type SettingsSection = typeof SETTINGS_GROUPS[number]['sections'][number]
 
 /**
  * The section Settings opens on for a requested ID. An ID this build does not
- * have (a section that was removed, such as `Browser` or `Agents`) opens the default
+ * have opens the default
  * section instead of an empty window.
  */
 export function resolveSettingsSection(id: string | undefined): SettingsSection {

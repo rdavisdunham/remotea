@@ -8,7 +8,12 @@
  */
 import type { SplitNode } from '../../shared/types';
 import { parseRemoteShellSpec } from '../../shared/remote-shell-spec';
-import { forEachSurface } from './remote-close';
+import { allSurfaceIds, forEachSurface } from './remote-close';
+
+/** The default shell decides whether a tab with no shell of its own is remote. */
+export function defaultShellOf(get: () => unknown): string | undefined {
+  return (get() as { workspacePrefs?: { defaultShell?: string } }).workspacePrefs?.defaultShell;
+}
 
 /**
  * Whether `tree` holds a terminal tab that names no host and is not already
@@ -34,7 +39,7 @@ export function addsTerminalWithoutHost(
 /** Every tab id in these layouts. */
 export function surfaceIdsOf(trees: readonly SplitNode[]): Set<string> {
   const ids = new Set<string>();
-  for (const tree of trees) forEachSurface(tree, (s) => ids.add(s.id));
+  for (const tree of trees) for (const id of allSurfaceIds(tree)) ids.add(id);
   return ids;
 }
 

@@ -34,9 +34,7 @@ import { isRemoteShellSpec, parseRemoteShellSpec } from '../../shared/remote-she
  */
 export const SURFACE_CLOSED_EVENT = 'remotea:surface-closed';
 
-/** Kill the PTY backing a single terminal surface. Idempotent — the main-process
- *  `PtyManager.kill` no-ops on an unknown/already-dead id, so double-calls (e.g.
- *  a legacy UI kill + the store kill) are harmless. */
+/** Kill the PTY backing a single terminal surface. */
 export function killSurfacePty(surface: Pick<SurfaceRef, 'id' | 'type'> & { shell?: string }): void {
   announceSurfaceClosed(surface.id);
   if (surface.type !== 'terminal') return;

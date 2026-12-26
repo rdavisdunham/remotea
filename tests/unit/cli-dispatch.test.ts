@@ -36,34 +36,20 @@ describe('the desktop verb list', () => {
     expect([...DESKTOP_VERBS].sort()).toEqual(Object.keys(COMMAND_SPECS).sort());
   });
 
-  it('has no browser verb: no agent drives a browser through the app', () => {
-    expect(DESKTOP_VERBS).not.toContain('browser');
-    expect(Object.keys(COMMAND_SPECS)).not.toContain('browser');
-  });
-
-  it('answers `remotea browser open` with the unknown-command error', () => {
-    // The CLI that ships. FORWARDED_ENV stops it looking for a host remotea.
-    const cli = path.join(__dirname, '..', '..', 'resources', 'cli', 'remotea.js');
-    const run = spawnSync(process.execPath, [cli, 'browser', 'open', 'https://example.com'], {
-      encoding: 'utf-8',
-      env: { ...process.env, [FORWARDED_ENV]: '1' },
-    });
-    expect(run.status).toBe(1);
-    expect(run.stderr).toContain('Unknown command: browser');
-  });
-
-  it('has no ssh, agent or workspace verb: nothing starts a process on this computer', () => {
-    for (const verb of ['ssh', 'agent', 'workspace']) {
+  it('has no browser, ssh, agent or workspace verb: no agent drives a browser through the app, and nothing starts a process on this computer', () => {
+    for (const verb of ['browser', 'ssh', 'agent', 'workspace']) {
       expect(DESKTOP_VERBS).not.toContain(verb);
       expect(Object.keys(COMMAND_SPECS)).not.toContain(verb);
     }
   });
 
   it.each([
+    ['browser', ['browser', 'open', 'https://example.com']],
     ['ssh', ['ssh', 'me@example.com']],
     ['agent', ['agent', 'spawn', '--cmd', 'claude']],
     ['workspace', ['workspace', 'open']],
   ])('answers `remotea %s` with the unknown-command error', (verb, args) => {
+    // The CLI that ships. FORWARDED_ENV stops it looking for a host remotea.
     const cli = path.join(__dirname, '..', '..', 'resources', 'cli', 'remotea.js');
     const run = spawnSync(process.execPath, [cli, ...args], {
       encoding: 'utf-8',

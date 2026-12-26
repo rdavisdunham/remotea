@@ -43,7 +43,7 @@
  */
 import path from 'path';
 import { readEridaniFile, writeEridaniFile } from './config';
-import { BRANCH_RE } from '../../src/shared/eridani-link-protocol';
+import { BRANCH_RE, HARNESSES } from '../../src/shared/eridani-link-protocol';
 import { keyFileSettingOk } from './eridani-mcp';
 
 export interface LaunchSpec {
@@ -177,7 +177,7 @@ export function targetError(t: unknown): string | null {
   const launch = o.launch;
   if (!launch || typeof launch !== 'object') return 'launch: { claude?: {}, codex?: {}, agy?: {} }';
   for (const [h, spec] of Object.entries(launch as Record<string, unknown>)) {
-    if (h !== 'claude' && h !== 'codex' && h !== 'agy') return `launch.${h}: only claude, codex and agy`;
+    if (!(HARNESSES as readonly string[]).includes(h)) return `launch.${h}: only claude, codex and agy`;
     if (!spec || typeof spec !== 'object') return `launch.${h}: an object`;
     const sp = spec as LaunchSpec;
     if (sp.bin !== undefined && !(typeof sp.bin === 'string' && BIN_RE.test(sp.bin))) return `launch.${h}.bin: a program name or absolute path`;

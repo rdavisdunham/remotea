@@ -8,7 +8,7 @@
 // would otherwise make anyone's command look like ours.
 const HOOK_MARKER = 'remotea-hook.js';
 
-/** Tools tracked via PostToolUse hooks for the sidebar/diff view. */
+/** Tools tracked via PostToolUse hooks for the sidebar. */
 // PowerShell is Claude Code's other shell tool; like Bash it can run in the
 // background, and its PostToolUse is where that is reported (issue #276).
 const TRACKED_TOOLS = ['Bash', 'PowerShell', 'Read', 'Write', 'Edit', 'Grep', 'Glob', 'Agent', 'WebSearch', 'WebFetch', 'Skill'];

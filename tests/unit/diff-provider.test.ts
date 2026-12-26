@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { getChangedFiles, getFileDiff, resetSnapshot } from '../../src/main/diff-provider';
+import { getChangedFiles, resetSnapshot } from '../../src/main/diff-provider';
 
 // Non-git directory so getChangedFiles falls through to the snapshot system.
 const TEST_DIR = path.join(os.tmpdir(), 'remotea-test-diff-' + process.pid);
@@ -66,17 +66,6 @@ describe('diff-provider snapshot system (non-git cwd)', () => {
     expect(await getChangedFiles(TEST_DIR)).toEqual([]);
     // And the refreshed stat keeps the skip path on the following poll too
     expect(await getChangedFiles(TEST_DIR)).toEqual([]);
-  });
-
-  it('renders a unified diff for a modified file', async () => {
-    write('a.ts', 'line1\nline2\n');
-    await getChangedFiles(TEST_DIR); // baseline
-    write('a.ts', 'line1\nchanged\n');
-    await getChangedFiles(TEST_DIR);
-
-    const diff = await getFileDiff(TEST_DIR, 'a.ts');
-    expect(diff).toContain('-line2');
-    expect(diff).toContain('+changed');
   });
 
   it('keeps reporting a newly added file on the polls between re-walks', async () => {

@@ -212,7 +212,7 @@ function setResolvedShellForSurface(surfaceId: string | undefined, resolvedShell
 /**
  * remotea: a remote terminal created through the DEFAULT shell keeps its
  * `remote:<host>` spec on the surface itself, so changing the default later
- * never respawns a live remote session as a local shell on the next mount.
+ * never respawns a live remote session on the next mount.
  */
 function pinShellForSurface(surfaceId: string | undefined, shell: string): void {
   if (!surfaceId || !shell) return;
@@ -1062,8 +1062,8 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
       try {
         // A change of COLUMNS reflows, and xterm and ConPTY anchor a reflow at
         // opposite ends of the viewport — the prompt strands a row per line
-        // that wrapped or unwrapped (moving the window between monitors). Rows
-        // alone already agree under windowsPty. See utils/conpty-anchor.ts.
+        // that wrapped or unwrapped (moving the window between monitors).
+        // See utils/conpty-anchor.ts.
         const term = xtermRef.current;
         const next = fitAddonRef.current.proposeDimensions();
         const reflows = !!term && !!next && next.cols !== term.cols;
@@ -1209,8 +1209,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     // starts every terminal at 80x24, so a remount that replays a snapshot
     // (below) used to lay ~200 lines of scrollback into a 24-row buffer and only
     // reach the rAF fit() further down afterwards — a single ~20-row growth on
-    // an already-full buffer, which is the largest possible dose of the ConPTY
-    // row-growth mismatch windowsPty above exists to prevent. Safe to run
+    // an already-full buffer. Safe to run
     // synchronously here: proposeDimensions only needs the element laid out,
     // which it is once open() has attached to it. The rAF fit() stays as the
     // safety net for a pane that is not measurable yet (a hidden tab).
@@ -1256,8 +1255,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
         // visibility effect are all racing the parse to re-fit it. The
         // hold is what keeps them out of it; see utils/replay-hold.ts for the
         // measurement. Growing to the pane's real size then happens once, in the
-        // write callback, applied to BOTH sides in step — which with windowsPty
-        // set moves the cursor the same way on each.
+        // write callback, applied to BOTH sides in step.
         replayHold.hold();
         terminal.resize(snapshot.cols, snapshot.rows);
         // The replayed ?1049h is the old screen coming back, not a program
@@ -1266,8 +1264,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
         terminal.write(snapshot.text, () => {
           endSnapshotReplay(surfaceId);
           // Parsed at last. Release, and grow to the pane's real size — applied
-          // to xterm and the PTY together, which is the single in-step growth
-          // `windowsPty` makes correct on both sides. Not only when a sync was
+          // to xterm and the PTY together. Not only when a sync was
           // refused while held: the hold starts after the async PTY lookup, by
           // which time the pane has usually been fitted already, and the resize
           // above undid that.
@@ -2286,8 +2283,7 @@ export function useTerminal({ surfaceId, shell, cwd, visible = true, focused = t
     return () => document.removeEventListener('remotea:reset-terminal', handler);
   }, [surfaceId]);
 
-  // `[remotea] …` notices from a workspace manifest (#284): a pane held back by
-  // `after`/`waitFor`, or one whose wait gave up. Written to xterm, never the
+  // Written to xterm, never the
   // PTY. A notice can beat the pane's first mount (the workspace was created a
   // frame ago), so it is parked per surface and drained once xterm exists.
   useEffect(() => {

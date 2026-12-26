@@ -112,7 +112,7 @@ describe('agy hook script', () => {
   });
 
   /** Run the script the way agy does, against a stand-in for remotea's pipe. */
-  async function runHook(event: string, payload: object, env: NodeJS.ProcessEnv) {
+  async function runHook(event: string, payload: object, env: NodeJS.ProcessEnv, reply = true) {
     const frames: any[] = [];
     const pipe = process.platform === 'win32'
       ? `\\\\.\\pipe\\remotea-agy-test-${process.pid}-${Date.now()}`
@@ -120,6 +120,7 @@ describe('agy hook script', () => {
     const server = net.createServer((socket) => {
       socket.on('data', (chunk) => {
         frames.push(JSON.parse(chunk.toString().trim()));
+        if (!reply) { socket.end(); return; }
         socket.write(JSON.stringify({ id: 1, result: { accepted: true } }) + '\n');
       });
     });
@@ -158,6 +159,16 @@ describe('agy hook script', () => {
       { REMOTEA: '1', REMOTEA_SURFACE_ID: 'surf-agy' });
     expect(stdout).toBe('{}');
     expect(frames.map((f) => [f.method, f.params.event, f.params.provider, f.params.sessionId])).toEqual([['hook.event', 'Stop', 'agy', ID]]);
+  });
+
+  it('answers {} at once when the pipe closes without a reply, not after the 1.5 s deadline', async () => {
+    const started = Date.now();
+    const { code, stdout, frames } = await runHook('Stop', { conversationId: ID, rootConversationId: ID, continuationActive: false },
+      { REMOTEA: '1', REMOTEA_SURFACE_ID: 'surf-agy' }, false);
+    expect(code).toBe(0);
+    expect(stdout).toBe('{}');
+    expect(frames.map((f) => f.params.event)).toEqual(['Stop']);
+    expect(Date.now() - started).toBeLessThan(1400);
   });
 
   it('answers {} and sends nothing for a later model call of the same turn', async () => {

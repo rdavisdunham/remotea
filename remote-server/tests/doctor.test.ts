@@ -206,9 +206,9 @@ describe('doctor: evaluate', () => {
   it('hooks: Antigravity\'s plugin is reported missing, stale or current', () => {
     const row = { agent: 'agy' as const, file: `${HOME}/.gemini/config/plugins/remotea/remotea-agy-hook.cjs`, present: true, expected: 1, helperPath: null };
     const agy = (over: Record<string, unknown>) => byId(evaluate(facts({ agentHooks: [{ ...row, entries: 1, ...over }] })), 'hooks.agy');
-    expect(agy({ entries: 0, version: { installed: null, bundled: '4' } })).toMatchObject({ level: 'warn', summary: expect.stringContaining('Antigravity has no remotea hooks'), fix: 'remotea hooks install' });
-    expect(agy({ version: { installed: '3', bundled: '4' } })).toMatchObject({ level: 'warn', summary: 'Antigravity plugin 3 is stale (this build ships 4)', fix: 'remotea hooks install' });
-    expect(agy({ version: { installed: '4', bundled: '4' } })).toMatchObject({ level: 'ok', summary: 'Antigravity: 1 remotea hook plugin, current' });
+    expect(agy({ entries: 0, version: { installed: null, bundled: '5' } })).toMatchObject({ level: 'warn', summary: expect.stringContaining('Antigravity has no remotea hooks'), fix: 'remotea hooks install' });
+    expect(agy({ version: { installed: '4', bundled: '5' } })).toMatchObject({ level: 'warn', summary: 'Antigravity plugin 4 is stale (this build ships 5)', fix: 'remotea hooks install' });
+    expect(agy({ version: { installed: '5', bundled: '5' } })).toMatchObject({ level: 'ok', summary: 'Antigravity: 1 remotea hook plugin, current' });
     expect(agy({ present: false, entries: 0 })).toMatchObject({ level: 'ok', summary: 'Antigravity not installed here' });
   });
 

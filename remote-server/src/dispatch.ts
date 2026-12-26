@@ -93,8 +93,10 @@ import type {
 } from '../../src/shared/eridani-link-protocol';
 import { MODE_UNSUPPORTED, RESUME_SESSION_ID_RE, TARGET_BUSY, TARGET_NOT_READY, WORKTREE_BUSY } from '../../src/shared/eridani-link-protocol';
 import type { Harness, SpawnMode } from '../../src/shared/eridani-link-protocol';
-import { AGY_CONVERSATION_ID_RE } from '../../src/shared/remote-host-protocol';
+import { AGY_CONVERSATION_ID_RE, conversationProvider } from '../../src/shared/remote-host-protocol';
+import { agyHome } from '../../src/main/agy-context';
 import type { CreateSpec, EridaniBinding, PrepareFacts, RemoteSurfaceId, ServerMsg, SessionRecord } from '../../src/shared/remote-host-protocol';
+import { AGY_MODE_FLAGS } from './launch-caps';
 import type { ManagedHarness } from './launcher-conformance';
 import type { Hub, HubConn, HubEridaniHooks } from './hub';
 import type { Registry } from './registry';
@@ -230,11 +232,11 @@ export function launchCommand(harness: Harness, model: string, spec: LaunchSpec,
   if (mode && !ro) throw new Error(`${harness} has no read-only launch`);
   switch (harness) {
     case 'claude':
-      return [bin, ...mcp, ...(ro?.lists ?? []), '--model', q(model), ...(ro?.tail ?? ['--permission-mode', 'auto']), ...extra, ...(withPrompt ? [PROMPT_WORD] : [])].join(' ');
+      return [bin, ...mcp, ...(ro?.lists ?? []), '--model', q(model), ...(ro?.tail ?? ['--permission-mode', 'auto']), ...extra, ...promptWords(harness, withPrompt)].join(' ');
     case 'codex':
-      return [bin, ...mcp, '--disable', 'daemon_auto_start', '-m', q(model), ...(ro?.tail ?? []), ...extra, ...(withPrompt ? [PROMPT_WORD] : [])].join(' ');
+      return [bin, ...mcp, '--disable', 'daemon_auto_start', '-m', q(model), ...(ro?.tail ?? []), ...extra, ...promptWords(harness, withPrompt)].join(' ');
     case 'agy':
-      return [bin, '--model', q(model), '--mode', 'auto', ...extra, ...promptWords(harness, withPrompt)].join(' ');
+      return [bin, '--model', q(model), ...AGY_MODE_FLAGS, ...extra, ...promptWords(harness, withPrompt)].join(' ');
   }
 }
 
@@ -261,13 +263,13 @@ export function resumeLine(b: EridaniBinding, spec: LaunchSpec | undefined, sess
       return [bin, 'resume', ...mcp, '--disable', 'daemon_auto_start', '-m', q(b.model), ...(b.effort ? ['-c', q(`model_reasoning_effort=${JSON.stringify(b.effort)}`)] : []), ...(ro?.tail ?? []), q(sessionId)].join(' ');
     case 'agy':
       if (!AGY_CONVERSATION_ID_RE.test(sessionId)) return null;
-      return [bin, '--conversation', q(sessionId), '--model', q(b.model), ...(b.effort ? ['--effort', q(b.effort)] : []), '--mode', 'auto', ...(spec?.args ?? []).map(q)].join(' ');
+      return [bin, '--conversation', q(sessionId), '--model', q(b.model), ...(b.effort ? ['--effort', q(b.effort)] : []), ...AGY_MODE_FLAGS, ...(spec?.args ?? []).map(q)].join(' ');
   }
 }
 
 /** Where agy keeps its conversations, one `<id>.db` each. */
 export function defaultAgyConversationsDir(): string {
-  return path.join(os.homedir(), '.gemini', 'antigravity-cli', 'conversations');
+  return path.join(agyHome(), 'conversations');
 }
 
 /** Whether agy still has conversation `id`, which is what `agy --conversation <id>` needs. Unlike Claude's, it is not tied to a working directory. */
@@ -749,7 +751,7 @@ export class Dispatch {
     const rec = this.deps.registry.session(id);
     if (!launched || !rec?.eridani || launched.incarnation !== (rec.incarnation ?? 0)) return;
     if (params.event === 'SessionEnd' || typeof params.sessionId !== 'string' || !params.sessionId) return;
-    const provider = params.provider === 'codex' ? 'codex' : params.provider === 'agy' ? 'agy' : params.provider ? null : 'claude';
+    const provider = conversationProvider(params.provider);
     if (provider === rec.eridani.harness && !launched.agentSeen) {
       launched.agentSeen = true;
       this.saveLaunched();

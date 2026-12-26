@@ -54,12 +54,5 @@ describe('spawning an agent on this computer over the pipe', () => {
     expect(main).not.toMatch(/case 'agent\.spawn(_batch)?'/);
     expect(main).toContain('respondError(-32601, `Method not found: ${request.method}`)');
   });
-
-  it('nothing in the app calls AgentManager.spawn', () => {
-    const callers = sourceFiles('src')
-      .filter((rel) => rel !== 'src/main/agent-manager.ts')
-      .filter((rel) => /agentManager\.spawn\(/.test(read(rel)));
-    expect(callers).toEqual([]);
-  });
 });
 

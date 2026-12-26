@@ -1,11 +1,4 @@
 // Path- and shell-namespace helpers shared by main and renderer.
-//
-// A remotea workspace can hold panes living in two different filesystems at once:
-// Win32 (pwsh/cmd) and POSIX (wsl, and devcontainer shells reached through it).
-// Both report their directory over the same `report_pwd`, so anything that
-// stores or consumes a workspace-level cwd has to know which namespace a path
-// belongs to. Keeping the predicate here rather than in pty-manager.ts lets the
-// renderer apply the same rule the PTY layer does, instead of re-deriving it.
 
 import { remoteDirectoryIssue } from './execution-location';
 import { parseRemoteShellSpec } from './remote-shell-spec';

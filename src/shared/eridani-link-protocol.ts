@@ -921,7 +921,8 @@ export interface ContextResponseBody {
  * session only: it has no managed sessions, no read-only launch and no
  * per-run MCP, and its turns are not captured.
  */
-export type Harness = 'claude' | 'codex' | 'agy';
+export const HARNESSES = ['claude', 'codex', 'agy'] as const;
+export type Harness = typeof HARNESSES[number];
 
 export interface SpawnCommand extends OpFields, AutomationHoldFields {
   plan_revision?: number;
@@ -1560,7 +1561,7 @@ export function commandShapeError(m: Record<string, unknown>): string | null {
     case 'spawn': {
       if (!isStr(m.run_id, 128) || !RUN_ID_RE.test(m.run_id)) return 'bad run_id';
       if (!isInt(m.generation) || !isInt(m.attempt, 1)) return 'bad generation/attempt';
-      if (m.harness !== 'claude' && m.harness !== 'codex' && m.harness !== 'agy') return 'unsupported harness';
+      if (!(HARNESSES as readonly unknown[]).includes(m.harness)) return 'unsupported harness';
       if (m.harness === 'agy' && m.execution === 'managed') return 'agy has no managed sessions';
       if (!isStr(m.model, 80) || !MODEL_RE.test(m.model)) return 'bad model';
       const t = m.target;

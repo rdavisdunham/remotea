@@ -2,7 +2,7 @@ import { StateCreator } from 'zustand';
 import { v4 as uuid } from 'uuid';
 import { WorkspaceId, PaneId, SurfaceId, SurfaceRef, SurfaceType, WorkspaceInfo } from '../../shared/types';
 import { activeTerminalShell, findLeaf, removeLeaf, splitNode, getAllPaneIds } from './split-utils';
-import { addsTerminalWithoutHost } from './launch-guard';
+import { addsTerminalWithoutHost, defaultShellOf } from './launch-guard';
 import { forgetSurfaceLocally, killSurfacePty } from './pty-teardown';
 import { forceResumeOnSpawn } from '../hooks/claude-resume-command';
 import { WorkspaceSlice } from './workspace-slice';
@@ -962,7 +962,7 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
     if (addsTerminalWithoutHost(
       { type: 'leaf', paneId: '' as PaneId, surfaces: moved, activeSurfaceIndex: 0 },
       into ? state.workspaces.find((w) => w.id === into.workspaceId)?.shell : create.shell,
-      (state as unknown as { workspacePrefs?: { defaultShell?: string } }).workspacePrefs?.defaultShell,
+      defaultShellOf(() => state),
       () => new Set(),
     )) return null;
     const wasActive = state.activeWorkspaceId;

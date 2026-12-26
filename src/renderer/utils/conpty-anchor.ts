@@ -47,8 +47,7 @@ import type { IBuffer, IMarker, Terminal } from '@xterm/xterm';
  * through reflow onto the line that now holds that content. After it, move
  * xterm's viewport so that line is on top again, exactly as ConPTY did, unless
  * that would put the cursor below the bottom row (then both sides scroll it into
- * view). Growing and shrinking ROWS already agree under `windowsPty`, and for
- * them this computes a zero shift.
+ * view).
  *
  * It has to reach into xterm's buffer service: there is no public API that pulls
  * scrollback back into the viewport or clears a wrap flag, and writing escape

@@ -1,4 +1,4 @@
-// remotea-plugin-version: 4
+// remotea-plugin-version: 5
 // remotea plugin for the Antigravity CLI (agy) — tells remotea which conversation
 // each pane holds and when a turn starts and ends, so the pane reads working or
 // idle and a restored tab can reopen the conversation with `agy --conversation`.
@@ -128,6 +128,8 @@ function report(what, cwd) {
   // The reply is the signal to leave; its content changes nothing here.
   client.on('data', () => { clearTimeout(deadline); client.destroy(); finish(); });
   client.on('error', () => { clearTimeout(deadline); finish(); });
+  // A connection closed with no reply will never send one.
+  client.on('close', () => { clearTimeout(deadline); finish(); });
 }
 
 if (require.main === module) {

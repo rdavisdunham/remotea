@@ -27,7 +27,9 @@ import os from 'os';
 import path from 'path';
 import {
   ERIDANI_LIMITS,
+  HARNESSES,
   type CapabilityMatrix,
+  type Harness,
   type HarnessCaps,
   type HarnessName,
   type HelloLaunch,
@@ -39,8 +41,8 @@ import { answerableKinds, type AdapterHooks } from './harness-adapters';
 import { buildEnv, loginShell, shellArgs } from './pty-spawn';
 import { verifyEnv } from './verify-runner';
 
-export type SpawnHarness = 'claude' | 'codex' | 'agy';
-export const SPAWN_HARNESSES: readonly SpawnHarness[] = ['claude', 'codex', 'agy'];
+export type SpawnHarness = Harness;
+export const SPAWN_HARNESSES: readonly SpawnHarness[] = HARNESSES;
 /**
  * Harnesses hello describes without Eridani being able to start them: probed
  * by their bare name only (no target can launch them), so `installed` and
@@ -181,6 +183,9 @@ const NOT_PROBED: LauncherProbe = { ok: false, version: null, error: 'not probed
 /** No question hook is known to be wired: nothing is answerable. */
 export const NO_ADAPTER_HOOKS: AdapterHooks = Object.freeze({ claudeAsk: false, codexApproval: false });
 
+/** The flags every agy launch and resume line carries: edits and safe commands without asking. */
+export const AGY_MODE_FLAGS: readonly string[] = Object.freeze(['--mode', 'auto']);
+
 /**
  * Antigravity (agy 1.6.4 checked): its plugin reports each turn's start and
  * end (observe) and the conversation id, which `agy --conversation` reopens
@@ -191,7 +196,7 @@ export const NO_ADAPTER_HOOKS: AdapterHooks = Object.freeze({ claudeAsk: false, 
  */
 const AGY_SUPPORTED: Omit<HarnessCaps, 'version'> = Object.freeze({
   observe: true, capture: false, question: false, question_kinds: [], context: false, resume: true, loop: false,
-  permission: 'capture', launch_flags: ['--mode', 'auto'],
+  permission: 'capture', launch_flags: [...AGY_MODE_FLAGS],
 });
 
 /**
