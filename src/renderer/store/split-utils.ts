@@ -1,5 +1,5 @@
 import { v4 as uuid } from 'uuid';
-import { SplitNode, PaneId, SurfaceId, SurfaceType, SurfaceRef, WorkspaceId, WorkspaceLayout } from '../../shared/types';
+import { SplitNode, PaneId, SurfaceId, SurfaceType, SurfaceRef, WorkspaceId, WorkspaceLayout, SURFACE_TYPES } from '../../shared/types';
 
 // ─── Leaf factory ────────────────────────────────────────────────────────────
 
@@ -121,10 +121,15 @@ export function buildDefaultSplitTree(): SplitNode {
 // the tab comes back permanently blank. So: collect every old id with the new
 // id it will get, THEN rewrite, so a reference can be resolved no matter which
 // pane of the tree its target lives in.
+//
+// A layout saved by an older build can hold tabs of a kind this build no longer
+// has. They are left out first, so a workspace made from the layout never gets
+// a tab nothing can draw; a layout that held nothing else becomes one terminal.
 export function instantiateLayout(template: SplitNode): SplitNode {
+  const usable = dropUnrenderableSurfaces(template).tree ?? createLeaf();
   const idMap = new Map<SurfaceId, SurfaceId>();
-  collectMintedIds(template, idMap);
-  return applyMintedIds(template, idMap);
+  collectMintedIds(usable, idMap);
+  return applyMintedIds(usable, idMap);
 }
 
 function collectMintedIds(template: SplitNode, idMap: Map<SurfaceId, SurfaceId>): void {
@@ -432,6 +437,49 @@ export function dropEphemeralSurfaces(tree: SplitNode): SplitNode {
     ...tree,
     children: [dropEphemeralSurfaces(tree.children[0]), dropEphemeralSurfaces(tree.children[1])],
   };
+}
+
+/** What `dropSurfaces` left: the tree (null when no tab survived) and how many tabs it removed. */
+export interface DroppedSurfaces {
+  tree: SplitNode | null;
+  dropped: number;
+}
+
+/**
+ * Load pass: remove every tab `shouldDrop` matches. A pane left with no tab is
+ * removed and its sibling takes the space; a tree left with no pane comes back
+ * as null, for the caller to decide what an empty workspace means.
+ *
+ * Unlike dropEphemeralSurfaces this never keeps a last tab to hold a pane open:
+ * the tabs it removes are ones the app cannot show at all.
+ *
+ * A tree nothing was removed from is returned as the same object.
+ */
+export function dropSurfaces(tree: SplitNode, shouldDrop: (surface: SurfaceRef) => boolean): DroppedSurfaces {
+  if (tree.type === 'leaf') {
+    const surfaces = tree.surfaces.filter((s) => !shouldDrop(s));
+    const dropped = tree.surfaces.length - surfaces.length;
+    if (dropped === 0) return { tree, dropped };
+    if (surfaces.length === 0) return { tree: null, dropped };
+    // The tab that was active stays active; if it was removed, the one that
+    // moved into its place is.
+    const keptBeforeActive = tree.surfaces.slice(0, tree.activeSurfaceIndex).filter((s) => !shouldDrop(s)).length;
+    const activeSurfaceIndex = Math.max(0, Math.min(keptBeforeActive, surfaces.length - 1));
+    return { tree: { ...tree, surfaces, activeSurfaceIndex }, dropped };
+  }
+  const first = dropSurfaces(tree.children[0], shouldDrop);
+  const second = dropSurfaces(tree.children[1], shouldDrop);
+  const dropped = first.dropped + second.dropped;
+  if (dropped === 0) return { tree, dropped };
+  if (!first.tree || !second.tree) return { tree: first.tree ?? second.tree, dropped };
+  return { tree: { ...tree, children: [first.tree, second.tree] }, dropped };
+}
+
+const KNOWN_SURFACE_TYPES: ReadonlySet<string> = new Set(SURFACE_TYPES);
+
+/** `dropSurfaces` for tabs whose kind is not one the app has (`SURFACE_TYPES`). */
+export function dropUnrenderableSurfaces(tree: SplitNode): DroppedSurfaces {
+  return dropSurfaces(tree, (s) => !KNOWN_SURFACE_TYPES.has(s.type));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { activeTerminalShell, createLeaf, splitNode, removeLeaf, findLeaf, updateRatio, getAllPaneIds, buildGridLayout, replaceSoleTerminalSurface, freezeSurfaceCwds, instantiateLayout, buildDefaultSplitTree, patchLeafPrimarySurface, mergeStartupCommands, dropEphemeralSurfaces } from '../../src/renderer/store/split-utils';
+import { activeTerminalShell, createLeaf, splitNode, removeLeaf, findLeaf, updateRatio, getAllPaneIds, buildGridLayout, replaceSoleTerminalSurface, freezeSurfaceCwds, instantiateLayout, buildDefaultSplitTree, patchLeafPrimarySurface, mergeStartupCommands, dropEphemeralSurfaces, dropSurfaces, dropUnrenderableSurfaces } from '../../src/renderer/store/split-utils';
 
 describe('activeTerminalShell', () => {
   it.each([
@@ -581,5 +581,106 @@ describe('dropEphemeralSurfaces', () => {
     } as any);
     expect(out.children[0].surfaces).toHaveLength(1);
     expect(out.children[1].surfaces).toHaveLength(1);
+  });
+});
+
+describe('dropSurfaces', () => {
+  const leaf = (paneId: string, surfaces: any[], activeSurfaceIndex = 0): any => ({
+    type: 'leaf', paneId, surfaces, activeSurfaceIndex,
+  });
+  const isLegacy = (s: { type: string }) => s.type === 'legacy-kind';
+
+  it('removes the matching tab from a leaf and makes the surviving terminal active', () => {
+    const out = dropSurfaces(leaf('pane-1', [
+      { id: 'surf-old', type: 'legacy-kind' },
+      { id: 'surf-term', type: 'terminal' },
+    ], 0), isLegacy);
+    const tree: any = out.tree;
+    expect(tree.surfaces).toEqual([{ id: 'surf-term', type: 'terminal' }]);
+    expect(tree.activeSurfaceIndex).toBe(0);
+    expect(out.dropped).toBe(1);
+  });
+
+  it('keeps the same tab active when a tab before it is removed', () => {
+    const out = dropSurfaces(leaf('pane-1', [
+      { id: 'surf-a', type: 'terminal' },
+      { id: 'surf-old', type: 'legacy-kind' },
+      { id: 'surf-b', type: 'terminal' },
+    ], 2), isLegacy);
+    const tree: any = out.tree;
+    expect(tree.surfaces[tree.activeSurfaceIndex].id).toBe('surf-b');
+  });
+
+  it('collapses a leaf left with no tabs so its sibling fills the space', () => {
+    const sibling = leaf('pane-keep', [{ id: 'surf-term', type: 'terminal' }]);
+    const out = dropSurfaces({
+      type: 'branch', direction: 'horizontal', ratio: 0.5,
+      children: [leaf('pane-gone', [{ id: 'surf-old', type: 'legacy-kind' }]), sibling],
+    } as any, isLegacy);
+    expect(out.tree).toEqual(sibling);
+    expect(out.dropped).toBe(1);
+  });
+
+  it('returns no tree when every tab is removed, counting each one', () => {
+    const out = dropSurfaces({
+      type: 'branch', direction: 'vertical', ratio: 0.5,
+      children: [
+        leaf('pane-a', [{ id: 'surf-1', type: 'legacy-kind' }, { id: 'surf-2', type: 'legacy-kind' }]),
+        leaf('pane-b', [{ id: 'surf-3', type: 'legacy-kind' }]),
+      ],
+    } as any, isLegacy);
+    expect(out.tree).toBeNull();
+    expect(out.dropped).toBe(3);
+  });
+
+  it('hands back the same tree when nothing matches', () => {
+    const tree = {
+      type: 'branch', direction: 'horizontal', ratio: 0.3,
+      children: [leaf('pane-a', [{ id: 'surf-1', type: 'terminal' }]), leaf('pane-b', [{ id: 'surf-2', type: 'markdown' }])],
+    } as any;
+    const out = dropSurfaces(tree, isLegacy);
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+});
+
+describe('dropUnrenderableSurfaces', () => {
+  it('removes a tab whose kind the app does not know and keeps every kind it does', () => {
+    const out = dropUnrenderableSurfaces({
+      type: 'leaf', paneId: 'pane-1', activeSurfaceIndex: 0,
+      surfaces: [
+        { id: 'surf-old', type: 'legacy-kind' },
+        { id: 'surf-term', type: 'terminal' },
+        { id: 'surf-md', type: 'markdown' },
+        { id: 'surf-diff', type: 'diff' },
+        { id: 'surf-code', type: 'code' },
+        { id: 'surf-prompts', type: 'prompts' },
+        { id: 'surf-git', type: 'git' },
+      ],
+    } as any);
+    expect((out.tree as any).surfaces.map((s: any) => s.id)).toEqual([
+      'surf-term', 'surf-md', 'surf-diff', 'surf-code', 'surf-prompts', 'surf-git',
+    ]);
+    expect(out.dropped).toBe(1);
+  });
+});
+
+describe('instantiateLayout with a tab of a kind the app no longer has', () => {
+  it('instantiates the layout without that tab', () => {
+    const result: any = instantiateLayout({
+      type: 'branch', direction: 'horizontal', ratio: 0.5,
+      children: [
+        {
+          type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0,
+          surfaces: [{ id: 'surf-old', type: 'legacy-kind' }, { id: 'surf-term', type: 'terminal', shell: 'remote:k7' }],
+        },
+        { type: 'leaf', paneId: 'pane-b', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-old-2', type: 'legacy-kind' }] },
+      ],
+    } as any);
+    expect(result.type).toBe('leaf');
+    expect(result.surfaces).toHaveLength(1);
+    expect(result.surfaces[0].type).toBe('terminal');
+    expect(result.surfaces[0].shell).toBe('remote:k7');
+    expect(result.activeSurfaceIndex).toBe(0);
   });
 });

@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { useStore } from '../../store';
 import { useT } from '../../i18n';
 import type { TranslationKey } from '../../i18n';
-import { QuickLaunchProfile, SurfaceType } from '../../../shared/types';
+import { QuickLaunchProfile, QUICK_LAUNCH_SURFACE_TYPES, SurfaceType } from '../../../shared/types';
 
-const TYPES: SurfaceType[] = ['terminal', 'browser', 'markdown'];
+const TYPES = QUICK_LAUNCH_SURFACE_TYPES;
 
 function blankProfile(t: (key: TranslationKey, fallback?: string) => string): QuickLaunchProfile {
   return { id: crypto.randomUUID(), name: t('settings.quickLaunch.newProfileName', 'New profile'), type: 'terminal' };

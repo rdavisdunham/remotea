@@ -2,7 +2,7 @@ import { StateCreator } from 'zustand';
 import { v4 as uuid } from 'uuid';
 import { WorkspaceId, WorkspaceInfo, SplitNode, SavedLayout, PaneId, SurfaceId } from '../../shared/types';
 import { isPosixPath } from '../../shared/paths';
-import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, mergeStartupCommands } from './split-utils';
+import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, dropUnrenderableSurfaces, mergeStartupCommands } from './split-utils';
 import { closeRemoteGroups, forgetSurfaceLocally, hideRemoteSessionHere, killDroppedSurfaces, killSurfacePty, killTreeTerminalPtys } from './pty-teardown';
 import { allSurfaceIds, forEachSurface, isRemoteWorkspace, remoteHostOf, remoteSurfacesOf, type RemoteCloseRequest } from './remote-close';
 import { latestRemoteViews } from '../remote-sessions/registry-cache';
@@ -32,6 +32,29 @@ type SettingsReach = {
 /** The default shell decides whether a tab with no shell of its own is remote. */
 function defaultShellOf(get: () => unknown): string | undefined {
   return (get() as { workspacePrefs?: { defaultShell?: string } }).workspacePrefs?.defaultShell;
+}
+
+/**
+ * One notice for a restore that left tabs out: an entry in the notification
+ * list (it needs a workspace to belong to) and a desktop toast, which also
+ * covers a restore that left no workspace at all.
+ */
+function announceDroppedSurfaces(get: () => unknown, count: number, workspaceId: WorkspaceId | null, t: T): void {
+  const title = t('notification.tabsNotRestored.title', 'Saved tabs not restored');
+  const text = t('notification.tabsNotRestored.text', 'Tabs left out: {n}. remotea no longer has that kind of tab.')
+    .replace('{n}', String(count));
+  const addNotification = (get() as {
+    addNotification?: (n: { surfaceId: SurfaceId; workspaceId: WorkspaceId; title: string; text: string }) => unknown;
+  }).addNotification;
+  if (workspaceId) addNotification?.({ surfaceId: '' as SurfaceId, workspaceId, title, text });
+  try {
+    const fire = (globalThis as {
+      window?: { remotea?: { notification?: { fire?: (data: { surfaceId: string; text: string; title: string }) => void } } };
+    }).window?.remotea?.notification?.fire;
+    fire?.({ surfaceId: '', text, title });
+  } catch {
+    /* no preload (unit tests): the notification list entry is the notice */
+  }
 }
 
 /** Surface-slice actions the remote close dialog carries out for a tab-level close. */
@@ -506,7 +529,26 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
     }));
   },
 
-  replaceAllWorkspaces(workspaceConfigs: Array<Partial<WorkspaceInfo>>, activeIndex?: number, t = identityT): void {
+  replaceAllWorkspaces(savedConfigs: Array<Partial<WorkspaceInfo>>, savedActiveIndex?: number, t = identityT): void {
+    // Saved state can hold tabs of a kind this build no longer has. Every
+    // restore comes through here, so this is where they are left out: a
+    // workspace with no tab left is not restored, and the active index follows
+    // the workspace it named.
+    let droppedSurfaces = 0;
+    let activeIndex = savedActiveIndex;
+    const workspaceConfigs: Array<Partial<WorkspaceInfo>> = [];
+    savedConfigs.forEach((config, savedIndex) => {
+      let kept = config;
+      if (config.splitTree) {
+        const pass = dropUnrenderableSurfaces(config.splitTree);
+        droppedSurfaces += pass.dropped;
+        if (!pass.tree) return;
+        if (pass.tree !== config.splitTree) kept = { ...config, splitTree: pass.tree };
+      }
+      if (savedIndex === savedActiveIndex) activeIndex = workspaceConfigs.length;
+      workspaceConfigs.push(kept);
+    });
+
     const newWorkspaces: WorkspaceInfo[] = workspaceConfigs.map((config, i) => ({
       id: `ws-${uuid()}` as WorkspaceId,
       title: config.title ?? t('workspace.defaultTitle', 'Workspace {n}').replace('{n}', String(i + 1)),
@@ -549,10 +591,10 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
     // live terminal through the keep-alive host (#346).
     killDroppedSurfaces(get().workspaces.map((w) => w.splitTree), newWorkspaces.map((w) => w.splitTree));
 
-    set({
-      workspaces: newWorkspaces,
-      activeWorkspaceId: newWorkspaces.length > 0 ? newWorkspaces[clampedIndex].id : null,
-    });
+    const activeWorkspaceId = newWorkspaces.length > 0 ? newWorkspaces[clampedIndex].id : null;
+    set({ workspaces: newWorkspaces, activeWorkspaceId });
+
+    if (droppedSurfaces > 0) announceDroppedSurfaces(get, droppedSurfaces, activeWorkspaceId, t);
   },
 
   requestLayoutSave(suggestedName: string, workspaceId?: WorkspaceId): boolean {

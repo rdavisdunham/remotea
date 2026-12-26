@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { ThemeConfig, QuickLaunchProfile, SurfaceType } from '../shared/types';
+import { ThemeConfig, QuickLaunchProfile, SurfaceType, QUICK_LAUNCH_SURFACE_TYPES } from '../shared/types';
 import { parseThemeFileContent, loadBundledThemes } from './theme-loader';
 
 // ---------------------------------------------------------------------------
@@ -260,14 +260,17 @@ export function parseWindowsTerminalConfig(): ThemeConfig | null {
 // Quick-launch profiles (issue #32)
 // ---------------------------------------------------------------------------
 
-const VALID_SURFACE_TYPES: SurfaceType[] = ['terminal', 'browser', 'markdown'];
-
-/** Coerce one raw config entry into a validated QuickLaunchProfile, or null. */
+/**
+ * Coerce one raw config entry into a validated QuickLaunchProfile, or null.
+ * An entry that names no kind is a terminal; one that names a kind the app
+ * does not have is dropped.
+ */
 function sanitizeProfile(raw: any, index: number, source: 'global' | 'project'): QuickLaunchProfile | null {
   if (!raw || typeof raw !== 'object') return null;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name) return null;
-  const type: SurfaceType = VALID_SURFACE_TYPES.includes(raw.type) ? raw.type : 'terminal';
+  const type: SurfaceType = raw.type === undefined ? 'terminal' : raw.type;
+  if (!QUICK_LAUNCH_SURFACE_TYPES.includes(type)) return null;
   const startupCommands = Array.isArray(raw.startupCommands)
     ? raw.startupCommands.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0)
     : undefined;

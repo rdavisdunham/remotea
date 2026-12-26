@@ -18,6 +18,8 @@
 // answer the SAME url differently (one launching a scheme the other blocked).
 // One source of truth, unit-testable with no Electron, keeps them in lockstep.
 
+import { isInternalAppUrl } from './security-policy';
+
 /**
  * A url the app should hand to the OS browser via `shell.openExternal`. Only
  * http/https: a `javascript:`/`data:`/`file:` url reaching openExternal would be
@@ -25,33 +27,6 @@
  */
 export function isExternalWebUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
-}
-
-/**
- * A url the MAIN app window is allowed to navigate to in place — its own UI.
- * Dev loads localhost (Vite, port 5199); a packaged build loads file://. Anything
- * else is remote content the app window must never become.
- */
-export function isInternalAppUrl(url: string): boolean {
-  // Parsed, never prefix-matched: `http://localhost:5199@evil.com/` starts with
-  // `http://localhost:` and is a request to evil.com with a userinfo of
-  // `localhost:5199`. The main window has the preload and renders network
-  // content (release notes, #211), so that prefix match was a way to make the
-  // app window BECOME a remote page.
-  let u: URL;
-  try {
-    u = new URL(url);
-  } catch {
-    return false;
-  }
-  if (u.protocol === 'file:') return true;
-  return (
-    u.protocol === 'http:' &&
-    (u.hostname === 'localhost' || u.hostname === '127.0.0.1') &&
-    u.port !== '' &&
-    !u.username &&
-    !u.password
-  );
 }
 
 /**

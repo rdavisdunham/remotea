@@ -1,5 +1,5 @@
 import { StateCreator } from 'zustand';
-import { QuickLaunchProfile, SavedLayout } from '../../shared/types';
+import { QuickLaunchProfile, QUICK_LAUNCH_SURFACE_TYPES, SavedLayout } from '../../shared/types';
 import { DEFAULT_INACTIVE_PANE_DIM_PCT } from '../../shared/inactive-pane-dim';
 import { INDEX_MODIFIER_CHOICES, IndexModifiers, reconcileIndexModifiers } from '../utils/index-shortcuts';
 import { bindingsEqual } from '../utils/shortcut-binding';
@@ -92,6 +92,15 @@ function loadPersistedArray<T>(key: string): T[] {
     }
   } catch { /* fall through */ }
   return [];
+}
+
+/**
+ * The stored quick-launch profiles, without any whose kind the app does not
+ * have: such a profile has nothing it can open.
+ */
+export function loadQuickLaunchProfiles(): QuickLaunchProfile[] {
+  return loadPersistedArray<QuickLaunchProfile>(STORAGE_KEYS.quickLaunchProfiles)
+    .filter((p) => QUICK_LAUNCH_SURFACE_TYPES.includes(p?.type));
 }
 
 // Scalar-valued settings (the UI language, issue #56) need their own loader:
@@ -415,7 +424,13 @@ const SHORTCUT_PROMOTIONS: ReadonlyArray<ShortcutPromotion> = [
  * Ctrl+Shift+] back would be re-promoted on every launch.
  */
 export function loadShortcuts(): Record<ShortcutAction, ShortcutBinding> {
-  const stored = loadPersisted<Record<ShortcutAction, ShortcutBinding>>(STORAGE_KEYS.shortcuts);
+  // setShortcut persists the whole table, so an action the app has since
+  // dropped is still on disk. It is left out here: in the table it would claim
+  // its key and do nothing with it.
+  const stored = Object.fromEntries(
+    Object.entries(loadPersisted<Record<string, ShortcutBinding>>(STORAGE_KEYS.shortcuts))
+      .filter(([action]) => Object.hasOwn(DEFAULT_SHORTCUTS, action)),
+  ) as Partial<Record<ShortcutAction, ShortcutBinding>>;
   const merged: Record<ShortcutAction, ShortcutBinding> = { ...DEFAULT_SHORTCUTS, ...stored };
 
   const rev = loadPersisted<ShortcutDefaultsState>(STORAGE_KEYS.shortcutDefaults).shortcutDefaultRev ?? 0;
@@ -1479,7 +1494,7 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   keyboardPrefs:     loadKeyboardPrefs(),
   appearancePrefs:   loadAppearancePrefs(),
   promptPrefs:       loadPromptPrefs(),
-  quickLaunchProfiles: loadPersistedArray<QuickLaunchProfile>(STORAGE_KEYS.quickLaunchProfiles),
+  quickLaunchProfiles: loadQuickLaunchProfiles(),
   savedLayouts:      loadPersistedArray<SavedLayout>(STORAGE_KEYS.savedLayouts),
   language:          loadPersistedLanguage(),
   localeRevision:    getLocaleRevision(),

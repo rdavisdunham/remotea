@@ -137,3 +137,27 @@ describe('shortcut default promotion: refresh off bare F5 (rev 2)', () => {
     expect(shortcuts.refreshSurface).toEqual(mine);
   });
 });
+
+describe('a stored shortcut for an action the app no longer has', () => {
+  // setShortcut persists the whole table, so an action removed from the app is
+  // still on disk for anyone who ever rebound a key. Left in the loaded table it
+  // would claim its key and do nothing with it.
+  const stale = { openLegacyPanel: { key: 'l', ctrl: true, shift: true } };
+
+  it('is left out of the loaded table, and every current action keeps its stored binding', async () => {
+    const mine = { key: 'j', ctrl: true, alt: true };
+    const { shortcuts } = await loadWith({
+      [SHORTCUTS_KEY]: { ...DEFAULT_SHORTCUTS, nextSurface: mine, ...stale },
+      [REV_KEY]: { shortcutDefaultRev: SHORTCUT_DEFAULT_REV },
+    });
+    expect(Object.keys(shortcuts)).not.toContain('openLegacyPanel');
+    expect(Object.keys(shortcuts).sort()).toEqual(Object.keys(DEFAULT_SHORTCUTS).sort());
+    expect(shortcuts.nextSurface).toEqual(mine);
+  });
+
+  it('is left out of the table a due promotion writes back', async () => {
+    const { shortcuts, writes } = await loadWith({ [SHORTCUTS_KEY]: legacyTable(stale) });
+    expect(Object.keys(shortcuts)).not.toContain('openLegacyPanel');
+    expect(Object.keys(writes[SHORTCUTS_KEY] as object)).not.toContain('openLegacyPanel');
+  });
+});

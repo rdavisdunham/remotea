@@ -11,6 +11,7 @@ import {
   decidePermission,
   isSafeExternalUrl,
   mainWindowWebPreferences,
+  isInternalAppUrl,
 } from '../../src/main/security-policy';
 import { hardenWebviewPreferences } from '../../src/main/webview-prefs';
 import { HOST_INFO_ARG_PREFIX, decodeHostInfoArg, encodeHostInfoArg } from '../../src/shared/host-info';
@@ -69,6 +70,25 @@ describe('host info for the sandboxed preload', () => {
     expect(decodeHostInfoArg(['x'])).toEqual({ homeDir: '', osRelease: '' });
     expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}%E0%A4%A`])).toEqual({ homeDir: '', osRelease: '' });
     expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}${encodeURIComponent('{"homeDir":5}')}`])).toEqual({ homeDir: '', osRelease: '' });
+  });
+});
+
+describe('internal app url classification', () => {
+  it('accepts localhost, 127.0.0.1 and file:// only', () => {
+    const INTERNAL = ['http://localhost:5199/', 'http://127.0.0.1:5199/x', 'file:///app/index.html'];
+    for (const u of INTERNAL) expect(isInternalAppUrl(u)).toBe(true);
+    expect(isInternalAppUrl('http://example.com')).toBe(false);
+    expect(isInternalAppUrl('http://localhost.evil.com/')).toBe(false); // no port sep → not us
+    expect(isInternalAppUrl('https://localhost:5199/')).toBe(false); // dev server is http
+    // userinfo spoof: an internal url with a host smuggled in after it, e.g.
+    // `…//localhost:5199@evil.com/` — it keeps the internal PREFIX, but the host
+    // is evil.com and `localhost:5199` is only a username:password.
+    for (const u of INTERNAL.filter(x => !x.startsWith('file:'))) {
+      const spoof = u.replace(/(:\d+)\//, '$1@evil.com/');
+      expect(spoof).toContain('@evil.com/');
+      expect(isInternalAppUrl(spoof)).toBe(false);
+    }
+    expect(isInternalAppUrl('not a url')).toBe(false);
   });
 });
 

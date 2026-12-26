@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   isExternalWebUrl,
-  isInternalAppUrl,
   windowOpenPolicy,
   willNavigatePolicy,
   webviewWindowOpenPolicy,
   needsAppWindowNavigationLock,
   popupWindowTitle,
 } from '../../src/main/webview-navigation';
+import { isInternalAppUrl } from '../../src/main/security-policy';
 
 // The webview/navigation hardening in index.ts routes external URLs to the OS
 // browser from TWO handlers — setWindowOpenHandler (new-window requests) and
@@ -34,24 +34,6 @@ describe('external web url classification', () => {
   it('accepts only http/https, case-insensitively', () => {
     for (const u of HTTP) expect(isExternalWebUrl(u)).toBe(true);
     for (const u of NON_HTTP) expect(isExternalWebUrl(u)).toBe(false);
-  });
-});
-
-describe('internal app url classification', () => {
-  it('accepts localhost, 127.0.0.1 and file:// only', () => {
-    for (const u of INTERNAL) expect(isInternalAppUrl(u)).toBe(true);
-    expect(isInternalAppUrl('http://example.com')).toBe(false);
-    expect(isInternalAppUrl('http://localhost.evil.com/')).toBe(false); // no port sep → not us
-    expect(isInternalAppUrl('https://localhost:5199/')).toBe(false); // dev server is http
-    // userinfo spoof: an internal url with a host smuggled in after it, e.g.
-    // `…//localhost:5199@evil.com/` — it keeps the internal PREFIX, but the host
-    // is evil.com and `localhost:5199` is only a username:password.
-    for (const u of INTERNAL.filter(x => !x.startsWith('file:'))) {
-      const spoof = u.replace(/(:\d+)\//, '$1@evil.com/');
-      expect(spoof).toContain('@evil.com/');
-      expect(isInternalAppUrl(spoof)).toBe(false);
-    }
-    expect(isInternalAppUrl('not a url')).toBe(false);
   });
 });
 

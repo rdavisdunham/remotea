@@ -20,7 +20,21 @@ export type SplitNode =
  * actually requires. Both drive the same per-surface prompt log, so neither is a
  * second implementation of anything.
  */
-export type SurfaceType = 'terminal' | 'browser' | 'markdown' | 'diff' | 'code' | 'prompts' | 'git';
+/**
+ * Every kind of tab the app can show. `SurfaceType` is derived from this list,
+ * so the two cannot drift: taking a kind out of the list both removes it from
+ * the type and makes saved state that still holds it load without those tabs
+ * (`dropUnrenderableSurfaces` in the renderer's split-utils).
+ */
+export const SURFACE_TYPES = ['terminal', 'browser', 'markdown', 'diff', 'code', 'prompts', 'git'] as const;
+export type SurfaceType = (typeof SURFACE_TYPES)[number];
+
+/**
+ * The kinds a quick-launch profile may open. A stored profile of any other
+ * kind is dropped at load, never turned into a terminal: that would run the
+ * profile's saved commands in a shell its author never asked for.
+ */
+export const QUICK_LAUNCH_SURFACE_TYPES: readonly SurfaceType[] = ['terminal', 'browser', 'markdown'];
 
 /**
  * Which engine backs a `browser` surface.

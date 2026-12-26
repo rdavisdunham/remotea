@@ -1,9 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import nodeFs from 'fs';
+import nodeOs from 'os';
+import nodePath from 'path';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { getDefaultTheme } from '../../src/main/theme-loader';
 import {
   parseGhosttyConfigString,
   parseWindowsTerminalSettingsJson,
   mapWindowsTerminalProfiles,
+  loadProjectProfiles,
 } from '../../src/main/config-loader';
 
 // ---------------------------------------------------------------------------
@@ -461,5 +465,39 @@ describe('mapWindowsTerminalProfiles', () => {
       { guid: 'd', name: 'Ubuntu', source: 'Windows.Terminal.Wsl' },
     ]);
     expect(result[0].shell).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// loadProjectProfiles
+// ---------------------------------------------------------------------------
+
+describe('loadProjectProfiles', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'remotea-profiles-'));
+  });
+
+  afterEach(() => {
+    nodeFs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const write = (profiles: unknown[]) =>
+    nodeFs.writeFileSync(nodePath.join(dir, '.remotea.json'), JSON.stringify({ profiles }), 'utf-8');
+
+  it('leaves out a profile of a kind the app does not have, and never makes it a terminal', () => {
+    write([
+      { name: 'Old panel', type: 'legacy-kind', startupCommands: ['rm -rf build'] },
+      { id: 'dev', name: 'Dev server', type: 'terminal', shell: 'remote:k7', cwd: '/srv/app', startupCommands: ['npm run dev'] },
+    ]);
+    expect(loadProjectProfiles(dir)).toEqual([
+      { id: 'dev', name: 'Dev server', type: 'terminal', source: 'project', shell: 'remote:k7', cwd: '/srv/app', startupCommands: ['npm run dev'] },
+    ]);
+  });
+
+  it('reads a profile that names no kind as a terminal', () => {
+    write([{ id: 'plain', name: 'Shell' }]);
+    expect(loadProjectProfiles(dir)).toEqual([{ id: 'plain', name: 'Shell', type: 'terminal', source: 'project' }]);
   });
 });

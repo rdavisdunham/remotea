@@ -298,6 +298,8 @@ export const en = {
     'If the taskbar or a pinned button still shows the old one, use Settings → General → Refresh taskbar icons.',
   'notification.oldState.title': 'Settings not moved yet',
   'notification.oldState.text': 'Run `npm run move` to bring over your settings from the old names.',
+  'notification.tabsNotRestored.title': 'Saved tabs not restored',
+  'notification.tabsNotRestored.text': 'Tabs left out: {n}. remotea no longer has that kind of tab.',
   'notification.gpuRestarted.title': 'remotea restarted its graphics process',
   'notification.gpuRestarted.text':
     'The window had stopped painting while you were using it. Terminals and agents were not affected.',
