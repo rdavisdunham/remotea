@@ -1,5 +1,4 @@
 import LaunchLocationEditor from './LaunchLocationEditor';
-import { useState } from 'react';
 import { useStore } from '../../store';
 import { useT } from '../../i18n';
 import type { TranslationKey } from '../../i18n';
@@ -15,7 +14,6 @@ export default function QuickLaunchSettings() {
   const t = useT();
   const profiles = useStore((s) => s.quickLaunchProfiles);
   const setProfiles = useStore((s) => s.setQuickLaunchProfiles);
-  const [importNote, setImportNote] = useState<string>('');
 
   const update = (id: string, patch: Partial<QuickLaunchProfile>) => {
     setProfiles(profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -23,40 +21,14 @@ export default function QuickLaunchSettings() {
   const remove = (id: string) => setProfiles(profiles.filter((p) => p.id !== id));
   const add = () => setProfiles([...profiles, blankProfile(t)]);
 
-  const importFromWT = async () => {
-    const imported: QuickLaunchProfile[] = (await window.remotea?.config?.importWindowsTerminalProfiles?.()) || [];
-    if (imported.length === 0) {
-      setImportNote(t('settings.quickLaunch.noWTProfiles', 'No Windows Terminal profiles found.'));
-      return;
-    }
-    // De-dupe by id against existing profiles.
-    const existing = new Set(profiles.map((p) => p.id));
-    const fresh = imported.filter((p) => !existing.has(p.id));
-    setProfiles([...profiles, ...fresh]);
-    setImportNote(
-      (fresh.length === 1
-        ? t('settings.quickLaunch.importedOne', 'Imported {count} profile from Windows Terminal.')
-        : t('settings.quickLaunch.importedMany', 'Imported {count} profiles from Windows Terminal.')
-      ).replace('{count}', String(fresh.length)),
-    );
-  };
-
   return (
     <div className="settings-section">
       <h3 className="settings-section-title">{t('settings.quickLaunch.title', 'Quick-launch profiles')}</h3>
       <p className="settings-hint">
         {t('settings.quickLaunch.hintPart1', 'One-click tab presets shown in the ')}<strong>+</strong>
-        {t('settings.quickLaunch.hintPart2', ' dropdown next to each pane. A terminal profile can pick a shell, auto-')}<code>cd</code>
-        {t('settings.quickLaunch.hintPart3', ' into a directory and run startup commands. Project-specific profiles can also live in a committed')}
-        <code> .remotea.json</code>{t('settings.quickLaunch.hintPart4', ' at a workspace root.')}
+        {t('settings.quickLaunch.hintPart2', ' dropdown next to each pane. A terminal profile can pick a host, auto-')}<code>cd</code>
+        {t('settings.quickLaunch.hintPart3', ' into a directory and run startup commands.')}
       </p>
-
-      <div className="settings-row">
-        <button className="settings-button" onClick={importFromWT}>{t('settings.quickLaunch.importFromWT', 'Import from Windows Terminal')}</button>
-        {importNote && <span className="settings-hint">{importNote}</span>}
-      </div>
-
-      <div className="settings-divider" />
 
       {profiles.length === 0 && (
         <p className="settings-hint">{t('settings.quickLaunch.noProfilesYet', 'No profiles yet. Add one below.')}</p>

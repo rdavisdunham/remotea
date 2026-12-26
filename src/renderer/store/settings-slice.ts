@@ -159,7 +159,6 @@ export type ShortcutAction =
   | 'newWindow'
   | 'closeWorkspace'
   | 'closeWindow'
-  | 'openFolder'
   | 'toggleSidebar'
   | 'nextWorkspace'
   | 'prevWorkspace'
@@ -194,9 +193,6 @@ export type ShortcutAction =
   | 'openSettings'
   | 'commandPalette'
   | 'openMarkdownPanel'
-  | 'openDiffPanel'
-  // ─── issue #362 ───────────────────────────────────────────────────────────
-  | 'openGitPanel'
   // ─── issue #64: high-value additions ──────────────────────────────────────
   | 'reopenClosedSurface'
   | 'findNext'
@@ -229,7 +225,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   newWindow:         { key: 'n', ctrl: true, shift: true },
   closeWorkspace:    { key: 'w', ctrl: true, shift: true },
   closeWindow:       { key: 'F4', alt: true },
-  openFolder:        { key: 'o', ctrl: true },
   toggleSidebar:     { key: 'b', ctrl: true },
   nextWorkspace:     { key: 'PageDown', ctrl: true },
   prevWorkspace:     { key: 'PageUp', ctrl: true },
@@ -265,11 +260,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   openSettings:      { key: ',', ctrl: true },
   commandPalette:    { key: 'p', ctrl: true, shift: true },
   openMarkdownPanel: { key: 'm', ctrl: true, shift: true },
-  openDiffPanel:     { key: 'g', ctrl: true, shift: true },
-  // The project Git view (#362). Ctrl+Alt+G was unbound; G beside the Diff
-  // panel's Ctrl+Shift+G because they answer neighbouring questions. Alt-
-  // modified, so isSafeToIntercept leaves bare Ctrl+G to the terminal.
-  openGitPanel:      { key: 'g', ctrl: true, alt: true },
   // ─── issue #64 ──────────────────────────────────────────────────────────────
   // Defaults collision-checked against the bindings above. All use Shift/Alt or
   // function keys, so isSafeToIntercept() forwards bare-Ctrl combos to the
@@ -534,13 +524,6 @@ export interface WorkspacePrefs {
   /** Show the welcome/tutorial screen on first launch (issue #22). */
   showWelcomeScreen: boolean;
   /**
-   * Auto-open a diff tab in the bottom pane when an in-pane agent (Claude Code)
-   * edits/writes files (issue #63). Some users find the tab popping up — and
-   * stealing tab focus — disruptive and want it off entirely (issue #66), so this
-   * is an opt-out. Defaults on to preserve the shipped behaviour.
-   */
-  autoOpenDiffTab: boolean;
-  /**
    * Whether a workspace shows the file explorer (live +N/-N per file, the files
    * an agent is touching). On, EVERY workspace shows it, whatever an earlier
    * toggle stored; off, each workspace's remembered state applies. On by
@@ -661,7 +644,6 @@ export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
   defaultShell: '',
   defaultCwd: '',
   showWelcomeScreen: true,
-  autoOpenDiffTab: true,
   explorerOpenByDefault: true,
   confirmWorkspaceClose: false,
   confirmAppClose: false,

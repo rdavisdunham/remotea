@@ -1,6 +1,6 @@
 # remotea
 
-remotea is a desktop terminal app for running coding agents, on this computer and on remote hosts. It splits terminals into workspaces, panes and tabs, and shows what each agent is doing. A session server (`remote-server/`, modeled on [herdr](https://github.com/herdrdev/herdr)) owns remote terminals so they outlive the app. TypeScript, Electron, React 19, Zustand, xterm.js, node-pty.
+remotea is a desktop terminal app for running coding agents on remote hosts. It splits terminals into workspaces, panes and tabs, and shows what each agent is doing. A session server (`remote-server/`, modeled on [herdr](https://github.com/herdrdev/herdr)) owns remote terminals so they outlive the app. TypeScript, Electron, React 19, Zustand, xterm.js, node-pty.
 
 ## remotea is a hard fork of wmux
 

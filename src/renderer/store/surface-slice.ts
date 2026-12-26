@@ -72,12 +72,6 @@ export interface SurfaceSlice {
       shell?: string;
       cwd?: string;
       startupCommands?: string[];
-      /**
-       * This open was triggered by an event, not by the user (the Edit/Write
-       * hook auto-opening a diff tab). Such an open must respect an earlier
-       * dismissal rather than retract it — see `isDiffTabDismissed`.
-       */
-      auto?: boolean;
       /** An explorer preview tab (see SurfaceRef.ephemeral). */
       ephemeral?: boolean;
     },
@@ -391,30 +385,14 @@ function agentSessionOf(
   return { field: stamped[0], id: surface[stamped[0]] as string };
 }
 
-// Workspaces where the user closed the auto-opened diff tab (issue #141).
-// Session-scoped, like the reopen stack: closing it used to last only until the
-// next Edit/Write hook fired, so the tab resurrected itself minutes later with
-// no user action — and on a large repo its polling was what made typing lag.
-// A tab the user dismissed stays dismissed until they ask for a diff again.
-const diffTabDismissed = new Set<WorkspaceId>();
-
-/** True if the user closed this workspace's diff tab and hasn't reopened one. */
-export function isDiffTabDismissed(workspaceId: WorkspaceId): boolean {
-  return diffTabDismissed.has(workspaceId);
-}
-
 /**
  * Bookkeeping every close path owes a surface it is about to drop.
  *
- * Diff surfaces are auto-generated from hook events (issue #63), so reopening a
- * stale one via Ctrl+Shift+T is noise — but the close still has to be recorded,
- * or the next Edit/Write hook puts the tab straight back (issue #141).
+ * A diff tab is a view of the working tree, not something the user wrote, so
+ * Ctrl+Shift+T does not bring one back.
  */
 function pushClosedSurface(workspaceId: WorkspaceId, surface: SurfaceRef, get: () => SliceState): void {
-  if (surface.type === 'diff') {
-    diffTabDismissed.add(workspaceId);
-    return;
-  }
+  if (surface.type === 'diff') return;
   // A preview tab is disposable by definition — Ctrl+Shift+T should bring
   // back the tab the user meant to keep, not the last thing they glanced at.
   if (surface.ephemeral) return;
@@ -466,12 +444,6 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
 
     const leaf = findLeaf(ws.splitTree, paneId);
     if (!leaf) return null;
-
-    // Asking for a diff tab retracts an earlier dismissal, so the auto-open
-    // behaviour resumes for this workspace (issue #141). `options.auto` marks
-    // the hook-driven open, which must not clear it — that is the loop the
-    // dismissal exists to break.
-    if (type === 'diff' && !options?.auto) diffTabDismissed.delete(workspaceId);
 
     const activeSource = leaf.surfaces[leaf.activeSurfaceIndex];
     const launchSource = activeSource?.type === 'terminal' ? activeSource : leaf.surfaces.find((surface) => surface.type === 'terminal');
@@ -638,10 +610,7 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       return;
     }
 
-    for (const surface of leaf.surfaces) {
-      if (surface.type === 'diff') diffTabDismissed.add(workspaceId);
-      killSurfacePty(surface);
-    }
+    for (const surface of leaf.surfaces) killSurfacePty(surface);
     clearPrIfOwner(get, workspaceId, leaf.surfaces.map((s) => s.id));
     updateSplitTree(workspaceId, newTree);
   },

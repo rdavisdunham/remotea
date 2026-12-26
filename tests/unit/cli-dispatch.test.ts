@@ -51,6 +51,27 @@ describe('the desktop verb list', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('Unknown command: browser');
   });
+
+  it('has no ssh, agent or workspace verb: nothing starts a process on this computer', () => {
+    for (const verb of ['ssh', 'agent', 'workspace']) {
+      expect(DESKTOP_VERBS).not.toContain(verb);
+      expect(Object.keys(COMMAND_SPECS)).not.toContain(verb);
+    }
+  });
+
+  it.each([
+    ['ssh', ['ssh', 'me@example.com']],
+    ['agent', ['agent', 'spawn', '--cmd', 'claude']],
+    ['workspace', ['workspace', 'open']],
+  ])('answers `remotea %s` with the unknown-command error', (verb, args) => {
+    const cli = path.join(__dirname, '..', '..', 'resources', 'cli', 'remotea.js');
+    const run = spawnSync(process.execPath, [cli, ...args], {
+      encoding: 'utf-8',
+      env: { ...process.env, [FORWARDED_ENV]: '1' },
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(`Unknown command: ${verb}`);
+  });
 });
 
 describe('the desktop endpoint\'s capabilities', () => {

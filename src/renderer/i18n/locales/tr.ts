@@ -32,11 +32,6 @@ export const tr: Translation = {
     'Kenar çubuğunu, sekme çubuğunu ve pencere çerçevesini kontrol eder. Terminal renkleri ayrıca ayarlanır.',
   // Ayarlar — Genel panel — Gezgin bağlam menüsü
   'settings.general.shellSection': 'Windows Explorer',
-  'settings.general.contextMenu': 'Klasör bağlam menüsüne "Open in remotea" ekle',
-  'settings.general.contextMenuLabel': 'Open in remotea',
-  'settings.general.contextMenuHint':
-    'Yolu yapıştırmak yerine bir klasöre — veya boş alanına — sağ tıklayıp onu çalışma alanı olarak açın. Windows 11\'de "Diğer seçenekleri göster" (Shift+F10) altında görünür; modern üst düzey menü imzalı bir MSIX paketi gerektirir. Yalnızca HKCU\'ya yazar, bu yüzden yönetici hakları gerekmez.',
-  'settings.general.contextMenuFailed': 'Bağlam menüsü girdisi güncellenemedi.',
   // Ayarlar — Genel panel — Özel arka plan (issue #89)
   'settings.general.customBgSection': 'Özel arka plan',
   'settings.general.customBgEnable': 'Özel arka planı etkinleştir',
@@ -109,8 +104,6 @@ export const tr: Translation = {
   'markdown.copyPathHint': 'Tam yolu kopyalamak için tıklayın',
   'markdown.copiedPath': 'Yol kopyalandı',
   'markdown.reload': 'Diskten yeniden yükle',
-  'markdown.reveal': 'Dosya Gezgini\'nde Göster',
-  'markdown.openInApp': 'Varsayılan uygulamada aç',
   'markdown.moreActions': 'Daha fazla eylem',
   'markdown.noFile': 'Bir dosyaya dayanmıyor',
   'markdown.empty': 'İçerik yok. İçerik eklemek için remotea markdown set kullanın veya buraya bir dosya bırakın.',
@@ -156,8 +149,6 @@ export const tr: Translation = {
   'surfaceTab.splitLayout': 'Bölme düzeni…',
   'surfaceTab.closePane': 'Paneli kapat ({binding})',
   'surfaceTab.duplicateTab': 'Sekmeyi çoğalt',
-  'surfaceTab.profileProject': 'Proje profili (.remotea.json)',
-  'surfaceTab.profileGlobal': 'Genel profil',
   'surfaceTab.splitRight': 'Sağa böl',
   'surfaceTab.splitDown': 'Aşağı böl',
   'surfaceTab.rename': 'Yeniden Adlandır',
@@ -244,7 +235,6 @@ export const tr: Translation = {
   'shortcutAction.newWindow': 'Yeni pencere',
   'shortcutAction.closeWorkspace': 'Çalışma alanını kapat',
   'shortcutAction.closeWindow': 'Pencereyi kapat',
-  'shortcutAction.openFolder': 'Klasör aç',
   'shortcutAction.toggleSidebar': 'Kenar çubuğunu aç/kapat',
   'shortcutAction.nextWorkspace': 'Sonraki çalışma alanı',
   'shortcutAction.prevWorkspace': 'Önceki çalışma alanı',
@@ -277,7 +267,6 @@ export const tr: Translation = {
   'shortcutAction.commandPalette': 'Komut paleti',
   'shortcutAction.openMarkdownPanel': 'Markdown panelini aç',
   'shortcutAction.toggleMarkdownSource': 'Markdown kaynak görünümünü aç/kapat',
-  'shortcutAction.openDiffPanel': 'Diff panelini aç',
   'shortcutAction.reopenClosedSurface': 'Kapatılan sekmeyi yeniden aç',
   'shortcutAction.findNext': 'Sonrakini bul',
   'shortcutAction.findPrevious': 'Öncekini bul',
@@ -300,9 +289,6 @@ export const tr: Translation = {
   'explorer.truncated': 'İlk {count} öğe gösteriliyor',
   'explorer.notViewable': 'remotea yalnızca metin dosyalarını açabilir',
   'explorer.copyPath': 'Yolu kopyala',
-  'explorer.viewChanges': 'Değişiklikleri görüntüle',
-  'explorer.reveal': "Dosya Gezgini'nde göster",
-  'explorer.openInApp': 'Varsayılan uygulamada aç',
   'explorer.error.no_root': 'Bu bölme henüz bir çalışma dizini bildirmedi',
   'explorer.error.remote': 'Bu bölme bir SSH oturumunda',
   'explorer.error.invalid_path': 'Bu yola izin verilmiyor',
@@ -334,15 +320,6 @@ export const tr: Translation = {
   // Ayarlar — Hızlı başlatma profilleri paneli
   'settings.quickLaunch.title': 'Hızlı başlatma profilleri',
   'settings.quickLaunch.hintPart1': 'Her panelin yanındaki ',
-  'settings.quickLaunch.hintPart2':
-    ' açılır listesinde gösterilen tek tıklamalık sekme ön ayarları. Bir terminal profili bir kabuk seçebilir, otomatik olarak ',
-  'settings.quickLaunch.hintPart3':
-    ' bir dizine geçip başlangıç komutları çalıştırabilir. Projeye özel profiller, bir çalışma alanı kökündeki',
-  'settings.quickLaunch.hintPart4': ' içinde de yaşayabilir.',
-  'settings.quickLaunch.importFromWT': 'Windows Terminal\'den içe aktar',
-  'settings.quickLaunch.noWTProfiles': 'Windows Terminal profili bulunamadı.',
-  'settings.quickLaunch.importedOne': 'Windows Terminal\'den {count} profil içe aktarıldı.',
-  'settings.quickLaunch.importedMany': 'Windows Terminal\'den {count} profil içe aktarıldı.',
   'settings.quickLaunch.noProfilesYet': 'Henüz profil yok. Aşağıya bir tane ekleyin.',
   'settings.quickLaunch.newProfileName': 'Yeni profil',
   'settings.quickLaunch.namePlaceholder': 'Ad',
@@ -413,10 +390,6 @@ export const tr: Translation = {
   'settings.workspacePanel.autoReorder': 'Bildirimde otomatik yeniden sırala',
   'settings.workspacePanel.restoreClaudeSessions': 'Geri yüklerken Claude Code oturumlarını sürdür',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea bir oturumu geri yüklediğinde, Claude Code çalıştıran her terminali bulunduğu dizinde `claude --resume` ile yeniden başlatır. Varsayılan olarak kapalıdır: bu bölmelerin hepsi aynı anda bir ajan başlatır. Claude’un konuşması artık elinde olmayan bölmeler atlanır ve düzgün kapattığınız bir Claude sürdürülmez.',
-  'settings.workspacePanel.autoOpenDiff': 'Aracı düzenlemelerinde diff sekmelerini otomatik aç',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'Bir aracı dosyaları düzenlediğinde veya yazdığında, remotea alt panelde bir diff sekmesi açar. Görünmesini önlemek için bunu kapatın.',
-  'settings.workspacePanel.shellSection': 'Kabuk',
   'settings.workspacePanel.defaultShell': 'Varsayılan kabuk',
   'settings.workspacePanel.shell.systemDefault': 'Sistem varsayılanı',
   'settings.workspacePanel.closeToTray': 'Sistem tepsisine kapat',
@@ -524,7 +497,6 @@ export const tr: Translation = {
   'notificationSound.custom': 'Özel dosya',
   'notificationSound.none': 'Yok',
   // SplitPane — yeni sekme menüsü profil rozeti (kaçırılan metin)
-  'surfaceTab.profileBadge': 'proje',
   // Kenar çubuğu — kilitli bir aracıya panel dışından yanıt verme (issue #128)
   'workspaceRow.answerSent': 'Gönderildi — bekleniyor…',
   'workspaceRow.answerTitle': 'Bu panele geçmeden yanıtla',

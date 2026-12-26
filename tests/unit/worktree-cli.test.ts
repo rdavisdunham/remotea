@@ -9,12 +9,11 @@ import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 describe('CLI worktree flags and parameter validation', () => {
-  it('COMMAND_SPECS new-workspace includes --worktree and --base in value flags', () => {
+  it('new-workspace has no --worktree or --base flag: the CLI opens no worktree workspace', () => {
     const spec = COMMAND_SPECS['new-workspace'];
-    expect(spec.value).toContain('--worktree');
-    expect(spec.value).toContain('--base');
-    expect(spec.usage).toContain('--worktree');
-    expect(spec.usage).toContain('--base');
+    expect(spec.value).not.toContain('--worktree');
+    expect(spec.value).not.toContain('--base');
+    expect(spec.usage).not.toMatch(/worktree|--base/);
   });
 
   describe('validateWorkspaceCreateParams', () => {

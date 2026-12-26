@@ -19,8 +19,6 @@ import { forgetProgressTurn } from './utils/progress-turn';
 import { type ShellState, forgetSurfaceShellState, previousSurfaceShellState, recordSurfaceShellState, treeSurfaceIds, workspaceShellState } from './utils/surface-shell-state';
 import { DEFAULT_DEV_PORTS, mergeDevPorts, matchDevPorts } from './dev-ports';
 import { aggregateProgress } from './store/progress-slice';
-import { isDiffTabDismissed } from './store/surface-slice';
-import { autoOpenDiffPane } from './utils/auto-open-diff';
 import Sidebar from './components/Sidebar/Sidebar';
 import { applyPrCommand } from './pr-metadata';
 import Titlebar from './components/Titlebar/Titlebar';
@@ -78,8 +76,7 @@ import { installRemoteRendererHandler } from './utils/remote-snapshot';
 import { formatRemoteNotice } from './utils/remote-notice';
 import { SESSION_SAVE_NOW_EVENT } from './utils/session-save-now';
 import { followOutputFor, togglePinnedPromptFor, togglePromptOutlineFor } from './store/prompt-actions';
-import { v4 as uuid } from 'uuid';
-import { FOCUS_SURFACE_EVENT, gitSurfacesIn, openGitView, toggleGitView } from './components/Git/open-git';
+import { FOCUS_SURFACE_EVENT } from './components/Git/open-git';
 import { liveShortcutText, shortcutTooltip } from './shortcuts';
 import { DEFAULT_SHORTCUTS } from './store/settings-slice';
 import { useT } from './i18n';
@@ -281,23 +278,6 @@ function markSessionIdleOnStop(
     const existing = prev[key] || { lastTool: '', toolCount: 0, lastSeen: 0 };
     return { ...prev, [key]: { ...existing, lastSeen: 0 } };
   });
-}
-
-/**
- * Auto-open a diff tab in the workspace's BOTTOM pane when an agent edits/writes
- * files. Opt-out via Settings → Workspace (issue #66): users who find the tab
- * popping up and stealing focus disruptive can turn it off entirely.
- */
-function maybeAutoOpenDiffTab(tool: string, ownerWs: WorkspaceInfo): void {
-  const state = useStore.getState();
-  // A diff tab the user closed stays closed (issue #141). Without this, every
-  // Edit/Write put it back minutes later with no user action — and on a large
-  // repo its polling is what made typing lag, so "close it" was not a fix.
-  const paneId = autoOpenDiffPane(tool, ownerWs, {
-    enabled: state.workspacePrefs.autoOpenDiffTab,
-    dismissed: isDiffTabDismissed(ownerWs.id),
-  });
-  if (paneId) state.addSurface(ownerWs.id, paneId, 'diff', { auto: true });
 }
 
 function handlePortsUpdate(cmd: any, updateWorkspaceMetadata: StoreAction): void {
@@ -1104,7 +1084,6 @@ export default function App() {
   }, []);
 
   // Listen for Claude Code hook events — tie to active workspace
-  // Also auto-create diff surface when Edit/Write tools fire
   useEffect(() => {
     if (!window.remotea?.hook?.onEvent) return;
     const unsub = window.remotea.hook.onEvent((event: any) => {
@@ -1157,14 +1136,6 @@ export default function App() {
         };
       });
       if (starting || replay) return;
-
-      // Diff tab opens in the workspace that OWNS the pane (issue #63). A
-      // surfaceId that doesn't resolve here belongs to another window —
-      // opening a diff tab in whatever workspace is focused would misfire.
-      const ownerWs = event.surfaceId
-        ? workspaceForSurface(event.surfaceId)
-        : state.workspaces.find(w => w.id === state.activeWorkspaceId);
-      if (ownerWs) maybeAutoOpenDiffTab(event.tool, ownerWs);
     });
     return unsub;
   }, []);
@@ -1309,13 +1280,6 @@ export default function App() {
 
   // Auto-focus first pane whenever the active workspace changes or gains its first pane
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
-  // The titlebar Git button's lit state: derived from the tree, so a Git tab
-  // closed with its own × turns the button off as well.
-  const gitViewOpen = !!activeWorkspace && gitSurfacesIn(activeWorkspace).length > 0;
-  const handleToggleGit = useCallback(() => {
-    if (!activeWorkspaceId) return;
-    toggleGitView(useStore.getState(), activeWorkspaceId, focusedPaneId, `pane-${uuid()}` as PaneId);
-  }, [activeWorkspaceId, focusedPaneId]);
   // During drag use live explorerWidth state; otherwise use the persisted value
   // from the workspace (falls back to explorerWidth for workspaces that have
   // never been resized).
@@ -1530,8 +1494,6 @@ export default function App() {
       followOutputFor(terminalSurfaceId);
     } else if (action === 'toggleExplorer') {
       handleToggleExplorer();
-    } else if (action === 'openGitPanel') {
-      if (activeWorkspaceId) openGitView(useStore.getState(), activeWorkspaceId, focusedPaneId);
     } else {
       if (action === 'openHostActivity') setHostActivityOpen(true);
       else if (Object.hasOwn(SHORTCUT_TABLE, action)) dispatchAppAction(action as ShortcutAction);
@@ -1771,8 +1733,6 @@ export default function App() {
         onToggleFocusMode={() => setFocusMode((on) => !on)}
         explorerOpen={explorerOpen}
         onToggleExplorer={() => handleToggleExplorer()}
-        gitOpen={gitViewOpen}
-        onToggleGit={handleToggleGit}
       />
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>

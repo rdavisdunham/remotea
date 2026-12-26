@@ -1,8 +1,7 @@
-import { useProjectProfiles } from '../../hooks/useProjectProfiles';
 import { useT } from '../../i18n';
 import { decodeLaunch, resolveLaunchDirectory } from '../../../shared/execution-location';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { PaneId, SplitNode, SurfaceId, WorkspaceId, QuickLaunchProfile, ShellInfo } from '../../../shared/types';
+import { PaneId, SplitNode, SurfaceId, WorkspaceId, QuickLaunchProfile } from '../../../shared/types';
 import { workspaceFallbackCwd } from '../../../shared/paths';
 import { listenAppActions } from '../../utils/app-action';
 import { activeTerminalShell, findLeaf, getAllPaneIds } from '../../store/split-utils';
@@ -13,7 +12,6 @@ import { worktreeDiffBase } from '../Diff/diff-base';
 import CodePane from '../Code/CodePane';
 import PromptsPane from '../Terminal/PromptsPane';
 import GitPane from '../Git/GitPane';
-import { gitRootFor } from '../Git/open-git';
 import NotificationRing from '../Terminal/NotificationRing';
 import SurfaceTabBar from './SurfaceTabBar';
 import { useStore } from '../../store';
@@ -84,10 +82,8 @@ export default function PaneWrapper({
   const reorderSurface = useStore((s) => s.reorderSurface);
   const shortcuts = useStore((s) => s.shortcuts);
   const workspace = useStore((s) => s.workspaces.find(w => w.id === workspaceId));
-  const globalProfiles = useStore((s) => s.quickLaunchProfiles);
+  const quickLaunchProfiles = useStore((s) => s.quickLaunchProfiles);
   const defaultShell = useStore((s) => s.workspacePrefs.defaultShell);
-  const projectProfiles = useProjectProfiles(workspace);
-  const [availableShells, setAvailableShells] = useState<ShellInfo[]>([]);
 
   const surfaceIds = useMemo(() => surfaces.map((s) => s.id), [surfaces]);
 
@@ -381,43 +377,16 @@ export default function PaneWrapper({
     }
   };
 
-  const handleNewSurfaceTyped = (type: 'terminal' | 'markdown' | 'prompts' | 'git') => {
+  const handleNewSurfaceTyped = (type: 'terminal' | 'markdown' | 'prompts') => {
     if (activeWorkspaceId) {
-      // A Git tab pins the folder it opens on (#362) — this pane's terminal.
-      const gitRoot = type === 'git' && workspace ? gitRootFor(workspace, paneId) : undefined;
-      const options = type === 'terminal'
-        ? { shell: activeTerminalShell(leaf) }
-        : gitRoot ? { cwd: gitRoot } : undefined;
-      addSurface(activeWorkspaceId, paneId, type, options);
+      addSurface(activeWorkspaceId, paneId, type, type === 'terminal' ? { shell: activeTerminalShell(leaf) } : undefined);
     }
   };
-
-  // Fetch available shells once on mount for the shell picker dropdown
-  useEffect(() => {
-    window.remotea?.system?.getShells?.()
-      .then((shells: ShellInfo[]) => setAvailableShells(Array.isArray(shells) ? shells : []))
-      .catch(() => {});
-  }, []);
-
-  const handleNewSurfaceShell = (shell: ShellInfo) => {
-    if (activeWorkspaceId) {
-      addSurface(activeWorkspaceId, paneId, 'terminal', { shell: shell.command });
-    }
-  };
-
-  const quickLaunchProfiles = useMemo(
-    () => [
-      ...globalProfiles.map((p) => ({ ...p, source: 'global' as const })),
-      ...projectProfiles.map((p) => ({ ...p, source: 'project' as const })),
-    ],
-    [globalProfiles, projectProfiles],
-  );
 
   const handleNewSurfaceProfile = (profile: QuickLaunchProfile) => {
     if (!activeWorkspaceId) return;
-    // Relative profile cwd (e.g. "./server" in a project .remotea.json) resolves
-    // against the workspace cwd; otherwise node-pty would resolve it against the
-    // app directory. Absolute paths (drive-letter, UNC, or POSIX root) pass through.
+    // A relative profile cwd (e.g. "./server") resolves against the workspace
+    // cwd. Absolute paths pass through.
     const resolveCwd = (cwd?: string) => resolveLaunchDirectory(cwd, workspace?.cwd, profile.shell || workspace?.shell || useStore.getState().workspacePrefs.defaultShell);
     addSurface(activeWorkspaceId, paneId, profile.type, {
       // The profile's name is the tab's DEFAULT, not a rename (#291): a program
@@ -664,8 +633,6 @@ export default function PaneWrapper({
         onCloseToRight={handleCloseSurfacesToRight}
         onNew={handleNewSurface}
         onNewTyped={handleNewSurfaceTyped}
-        shells={availableShells}
-        onNewShell={handleNewSurfaceShell}
         profiles={quickLaunchProfiles}
         onNewProfile={handleNewSurfaceProfile}
         onClosePane={handleClosePane}

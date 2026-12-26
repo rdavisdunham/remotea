@@ -7,7 +7,7 @@ import { useRemoteHosts } from '../../remote-sessions/status';
 import { latestRemoteViews, subscribeRemoteViews } from '../../remote-sessions/registry-cache';
 import { eridaniLinkForSurface, eridaniTabTitle, type EridaniTabLink } from '../../../shared/eridani-deep-link';
 import { createPortal } from 'react-dom';
-import { SurfaceRef, SurfaceId, PaneId, QuickLaunchProfile, ShellInfo } from '../../../shared/types';
+import { SurfaceRef, SurfaceId, PaneId, QuickLaunchProfile } from '../../../shared/types';
 import { useStore } from '../../store';
 import { useT } from '../../i18n';
 import { ShortcutAction, ShortcutBinding } from '../../store/settings-slice';
@@ -37,10 +37,7 @@ interface SurfaceTabBarProps {
   onNew: () => void;
   /** Open a copy of the active tab in this pane (`+` dropdown). */
   onDuplicate?: () => void;
-  onNewTyped?: (type: 'terminal' | 'markdown' | 'prompts' | 'git') => void;
-  /** Detected shells surfaced in the `+` caret dropdown (PR #43). */
-  shells?: ShellInfo[];
-  onNewShell?: (shell: ShellInfo) => void;
+  onNewTyped?: (type: 'terminal' | 'markdown' | 'prompts') => void;
   /** Quick-launch profiles surfaced in the `+` caret dropdown (issue #32). */
   profiles?: QuickLaunchProfile[];
   onNewProfile?: (profile: QuickLaunchProfile) => void;
@@ -88,8 +85,6 @@ export default function SurfaceTabBar({
   onNew,
   onDuplicate,
   onNewTyped,
-  shells,
-  onNewShell,
   profiles,
   onNewProfile,
   onClosePane,
@@ -327,7 +322,7 @@ export default function SurfaceTabBar({
     };
   }, [openMenu]);
 
-  const pickNew = useCallback((type: 'terminal' | 'markdown' | 'prompts' | 'git') => {
+  const pickNew = useCallback((type: 'terminal' | 'markdown' | 'prompts') => {
     setOpenMenu(null);
     if (onNewTyped) onNewTyped(type);
     else onNew();
@@ -337,11 +332,6 @@ export default function SurfaceTabBar({
     setOpenMenu(null);
     onDuplicate?.();
   }, [onDuplicate]);
-
-  const pickShell = useCallback((shell: ShellInfo) => {
-    setOpenMenu(null);
-    onNewShell?.(shell);
-  }, [onNewShell]);
 
   const pickProfile = useCallback((profile: QuickLaunchProfile) => {
     setOpenMenu(null);
@@ -564,7 +554,7 @@ export default function SurfaceTabBar({
       </div>
 
       <div className="surface-tab-bar__cluster">
-        {/* New (split-button): main click = default terminal, caret = type/shell/profile menu */}
+        {/* New (split-button): main click = default terminal, caret = type/profile menu */}
         <div className="surface-tab-bar__group">
           <button
             className="surface-tab-bar__ctl surface-tab-bar__ctl--new"
@@ -644,28 +634,14 @@ export default function SurfaceTabBar({
                   <div className="surface-tab-menu__sep" role="separator" />
                 </>
               )}
-              {shells && shells.length > 0 ? (
-                <>
-                  {shells.map((shell) => (
-                    <button key={shell.command} role="menuitem" onClick={() => pickShell(shell)}>
-                      <span className="surface-tab-menu__icon">{surfaceIcon('terminal', false)}</span> {shell.name}
-                    </button>
-                  ))}
-                  <div className="surface-tab-menu__sep" role="separator" />
-                </>
-              ) : (
-                <button role="menuitem" onClick={() => pickNew('terminal')}>
-                  <span className="surface-tab-menu__icon">{surfaceIcon('terminal', false)}</span> {t('surfaceLabel.terminal', 'Terminal')}
-                </button>
-              )}
+              <button role="menuitem" onClick={() => pickNew('terminal')}>
+                <span className="surface-tab-menu__icon">{surfaceIcon('terminal', false)}</span> {t('surfaceLabel.terminal', 'Terminal')}
+              </button>
               <button role="menuitem" onClick={() => pickNew('markdown')}>
                 <span className="surface-tab-menu__icon">{surfaceIcon('markdown', false)}</span> {t('surfaceLabel.markdown', 'Markdown')}
               </button>
               <button role="menuitem" onClick={() => pickNew('prompts')}>
                 <span className="surface-tab-menu__icon">{surfaceIcon('prompts', false)}</span> {t('surfaceLabel.prompts', 'Prompts')}
-              </button>
-              <button role="menuitem" onClick={() => pickNew('git')}>
-                <span className="surface-tab-menu__icon">{surfaceIcon('git', false)}</span> {t('surfaceLabel.git', 'Git')}
               </button>
               {profiles && profiles.length > 0 && (
                 <>
@@ -676,17 +652,11 @@ export default function SurfaceTabBar({
                       role="menuitem"
                       className="surface-tab-menu__profile"
                       onClick={() => pickProfile(profile)}
-                      title={profile.source === 'project'
-                        ? t('surfaceTab.profileProject', 'Project profile (.remotea.json)')
-                        : t('surfaceTab.profileGlobal', 'Global profile')}
                     >
                       <span className="surface-tab-menu__icon">
                         {profile.icon || surfaceIcon(profile.type, false)}
                       </span>
                       <span className="surface-tab-menu__profile-name">{profile.name}</span>
-                      {profile.source === 'project' && (
-                        <span className="surface-tab-menu__badge">{t('surfaceTab.profileBadge', 'project')}</span>
-                      )}
                     </button>
                   ))}
                 </>

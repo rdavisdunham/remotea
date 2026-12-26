@@ -38,8 +38,6 @@ export interface MoveRegistry {
   /** The command the old verb runs under `root`, or null when it is not registered. */
   oldCommand: (root: string) => string | null;
   removeOld: (root: string) => void;
-  /** Registers the new verb for every root. */
-  installNew: () => void;
 }
 
 export interface DesktopMoveDeps {
@@ -146,13 +144,12 @@ function registryStep(reg: MoveRegistry | null, readFile: (p: string) => string 
         left.push(`${root} (runs ${exe || 'nothing'})`);
       }
     }
-    if (removed.length) reg.installNew();
   } catch (err) {
     return { step, status: 'failed', detail: (err as Error).message };
   }
   if (!removed.length && !left.length) return { step, status: 'skipped', detail: `no shell\\${LEGACY_REGISTRY_VERB} entry` };
   const parts = [];
-  if (removed.length) parts.push(`moved shell\\${LEGACY_REGISTRY_VERB} to shell\\remotea for ${removed.join(', ')}`);
+  if (removed.length) parts.push(`removed shell\\${LEGACY_REGISTRY_VERB} for ${removed.join(', ')}`);
   if (left.length) parts.push(`left shell\\${LEGACY_REGISTRY_VERB}, not remotea's: ${left.join('; ')}`);
   return { step, status: 'done', detail: parts.join('; ') };
 }

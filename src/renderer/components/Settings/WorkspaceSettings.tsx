@@ -108,18 +108,6 @@ export default function WorkspaceSettings() {
   // next to its button — unlike "+ Save as new preset", overwriting an
   // existing row changes data invisibly (the row itself doesn't change shape).
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
-  // The picker is a convenience on top of the text field, not a replacement for
-  // it — what it returns is always an absolute path, and the field is also the
-  // only way to express `~` or `%USERPROFILE%\dev`, which is what makes a
-  // synced settings.json work on a second machine.
-  const pickDefaultCwd = () => {
-    if (decodeLaunch(workspacePrefs.defaultShell).location.kind === 'remote') return;
-    void (async () => {
-      const res = await window.remotea?.system?.pickFolder?.();
-      if (!res || res.canceled || !res.path) return;
-      setWorkspacePrefs({ defaultCwd: res.path });
-    })();
-  };
   // Keyed by `${layoutId}:${paneId}`, not paneId alone — saving the same
   // workspace as a preset twice keeps the live pane ids on both copies
   // (freezeSurfaceCwds doesn't remint them), so a bare paneId key would flash
@@ -417,22 +405,6 @@ export default function WorkspaceSettings() {
       </p>
 
       <div className="settings-row">
-        <label className="settings-label">{t('settings.workspacePanel.autoOpenDiff', 'Auto-open diff tab on agent edits')}</label>
-        <input
-          type="checkbox"
-          className="settings-toggle"
-          checked={workspacePrefs.autoOpenDiffTab}
-          onChange={(e) => setWorkspacePrefs({ autoOpenDiffTab: e.target.checked })}
-        />
-      </div>
-      <p className="settings-hint">
-        {t(
-          'settings.workspacePanel.autoOpenDiffHint',
-          'When an agent edits or writes files, remotea pops a diff tab in the bottom pane. Turn this off to stop it appearing.',
-        )}
-      </p>
-
-      <div className="settings-row">
         <label className="settings-label">{t('settings.workspacePanel.keepAwakeMode', 'Keep computer awake')}</label>
         <select
           className="settings-select"
@@ -479,12 +451,9 @@ export default function WorkspaceSettings() {
           className="settings-input"
           value={workspacePrefs.defaultCwd}
           onChange={(e) => setWorkspacePrefs({ defaultCwd: e.target.value })}
-          placeholder={t('settings.workspacePanel.defaultCwdPlaceholder', 'Current directory (e.g. ~\\projects)')}
+          placeholder={t('settings.workspacePanel.defaultCwdPlaceholder', 'Home directory (e.g. ~/projects)')}
           spellCheck={false}
         />
-        <button className="settings-button" disabled={decodeLaunch(workspacePrefs.defaultShell).location.kind === 'remote'} title={t('execution.browseLocal')} onClick={pickDefaultCwd}>
-          {t('settings.workspacePanel.browse', 'Browse…')}
-        </button>
       </div>
       <p className="settings-hint">
         {t(

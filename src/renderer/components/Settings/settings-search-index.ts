@@ -22,10 +22,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Graphite"
     },
     {
-      "key": "settings.general.contextMenuLabel",
-      "label": "Open in remotea"
-    },
-    {
       "key": "settings.general.languageSection",
       "label": "Language"
     },
@@ -76,18 +72,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "settings.general.shellSection",
       "label": "Windows Explorer"
-    },
-    {
-      "key": "settings.general.contextMenu",
-      "label": "Add \"Open in remotea\" to the folder context menu"
-    },
-    {
-      "key": "settings.general.contextMenuFailed",
-      "label": "Could not update the context menu entry."
-    },
-    {
-      "key": "settings.general.contextMenuHint",
-      "label": "Right-click a folder — or its empty space — to open it as a workspace, instead of pasting the path. On Windows 11 it appears under \"Show more options\" (Shift+F10); the modern top-level menu requires a signed MSIX package. Writes only to HKCU, so no admin rights are needed."
     },
     {
       "key": "settings.general.iconCache",
@@ -662,14 +646,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Opens the file explorer on the right of every workspace, with live +/- line counts per file and the files your agent is editing. Works in any folder: a git repo is compared to its last commit, any other folder to how it looked when the panel opened. Closing it in a workspace keeps it closed there; turn this off to hide it everywhere. A workspace whose terminals have not reported a folder yet does not open it."
     },
     {
-      "key": "settings.workspacePanel.autoOpenDiff",
-      "label": "Auto-open diff tab on agent edits"
-    },
-    {
-      "key": "settings.workspacePanel.autoOpenDiffHint",
-      "label": "When an agent edits or writes files, remotea pops a diff tab in the bottom pane. Turn this off to stop it appearing."
-    },
-    {
       "key": "settings.workspacePanel.keepAwakeMode",
       "label": "Keep computer awake"
     },
@@ -699,7 +675,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.shellSection",
-      "label": "Shell"
+      "label": "Default launch"
     },
     {
       "key": "settings.workspacePanel.defaultCwd",
@@ -707,19 +683,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.defaultCwdPlaceholder",
-      "label": "Current directory (e.g. ~\\projects)"
-    },
-    {
-      "key": "execution.browseLocal",
-      "label": "Browse selects a folder on this computer. Enter a host path for remote launches."
-    },
-    {
-      "key": "settings.workspacePanel.browse",
-      "label": "Browse…"
+      "label": "Home directory (e.g. ~/projects)"
     },
     {
       "key": "settings.workspacePanel.defaultCwdHint",
-      "label": "Where a new terminal opens when nothing else decides. Splits, \"Open in remotea\", --cwd and restored sessions keep their own directory. ~ and %VARIABLES% are expanded; leave empty to keep the old behaviour."
+      "label": "Where a new terminal opens on its host when nothing else decides. Splits, --cwd and restored sessions keep their own directory. Enter a host path beginning with / or ~/; leave empty to start in the host’s default directory."
     },
     {
       "key": "settings.workspacePanel.newWorkspaceSection",
@@ -811,11 +779,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "execution.location",
-      "label": "Execution location"
-    },
-    {
-      "key": "execution.local",
-      "label": "This computer"
+      "label": "Host"
     },
     {
       "key": "execution.missingHost",
@@ -826,28 +790,24 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Saved host: {host} (configuration not confirmed)"
     },
     {
-      "key": "execution.shell",
-      "label": "Shell / command"
-    },
-    {
       "key": "execution.command",
       "label": "Host command (empty for login shell)"
     },
     {
-      "key": "execution.inheritHint",
-      "label": "Location and shell follow the workspace or default launch at launch time. Select a location to pin this profile."
-    },
-    {
       "key": "execution.directoryScope",
-      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only. Shells and commands are not translated between environments."
-    },
-    {
-      "key": "execution.localReadiness",
-      "label": "Local terminals use the desktop PTY manager. Desktop agent automation launches here and requires an installed runtime. Native desktop Eridani execution is unavailable."
+      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only."
     },
     {
       "key": "execution.hostReadiness",
-      "label": "Terminal and file operations use the session host. Full Git review, desktop worktrees and opening files in desktop apps are unavailable here. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+      "label": "Terminal and file operations use the session host. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+    },
+    {
+      "key": "execution.inheritHint",
+      "label": "Host and command follow the workspace or default launch at launch time. Select a host to pin this profile."
+    },
+    {
+      "key": "execution.local",
+      "label": "This computer"
     },
     {
       "key": "execution.remote",
@@ -1298,18 +1258,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "New profile"
     },
     {
-      "key": "settings.quickLaunch.noWTProfiles",
-      "label": "No Windows Terminal profiles found."
-    },
-    {
-      "key": "settings.quickLaunch.importedOne",
-      "label": "Imported {count} profile from Windows Terminal."
-    },
-    {
-      "key": "settings.quickLaunch.importedMany",
-      "label": "Imported {count} profiles from Windows Terminal."
-    },
-    {
       "key": "settings.quickLaunch.title",
       "label": "Quick-launch profiles"
     },
@@ -1319,19 +1267,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.quickLaunch.hintPart2",
-      "label": " dropdown next to each pane. A terminal profile can pick a shell, auto-"
+      "label": " dropdown next to each pane. A terminal profile can pick a host, auto-"
     },
     {
       "key": "settings.quickLaunch.hintPart3",
-      "label": " into a directory and run startup commands. Project-specific profiles can also live in a committed"
-    },
-    {
-      "key": "settings.quickLaunch.hintPart4",
-      "label": " at a workspace root."
-    },
-    {
-      "key": "settings.quickLaunch.importFromWT",
-      "label": "Import from Windows Terminal"
+      "label": " into a directory and run startup commands."
     },
     {
       "key": "settings.quickLaunch.noProfilesYet",
@@ -1367,15 +1307,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "execution.location",
-      "label": "Execution location"
+      "label": "Host"
     },
     {
       "key": "execution.inherit",
       "label": "Inherit workspace launch"
-    },
-    {
-      "key": "execution.local",
-      "label": "This computer"
     },
     {
       "key": "execution.missingHost",
@@ -1386,28 +1322,24 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Saved host: {host} (configuration not confirmed)"
     },
     {
-      "key": "execution.shell",
-      "label": "Shell / command"
-    },
-    {
       "key": "execution.command",
       "label": "Host command (empty for login shell)"
     },
     {
-      "key": "execution.inheritHint",
-      "label": "Location and shell follow the workspace or default launch at launch time. Select a location to pin this profile."
-    },
-    {
       "key": "execution.directoryScope",
-      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only. Shells and commands are not translated between environments."
-    },
-    {
-      "key": "execution.localReadiness",
-      "label": "Local terminals use the desktop PTY manager. Desktop agent automation launches here and requires an installed runtime. Native desktop Eridani execution is unavailable."
+      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only."
     },
     {
       "key": "execution.hostReadiness",
-      "label": "Terminal and file operations use the session host. Full Git review, desktop worktrees and opening files in desktop apps are unavailable here. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+      "label": "Terminal and file operations use the session host. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+    },
+    {
+      "key": "execution.inheritHint",
+      "label": "Host and command follow the workspace or default launch at launch time. Select a host to pin this profile."
+    },
+    {
+      "key": "execution.local",
+      "label": "This computer"
     },
     {
       "key": "execution.remote",
@@ -1994,14 +1926,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Read task guide"
     },
     {
-      "key": "help.task.start.title",
-      "label": "Start on this computer"
-    },
-    {
-      "key": "help.task.start.body",
-      "label": "Create a workspace and select a local shell in Settings → Workspace. Local Windows terminals and installed coding agents work without a host or Eridani. Closing their owning window ends local processes."
-    },
-    {
       "key": "help.task.hosts.title",
       "label": "Connect a host"
     },
@@ -2015,7 +1939,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.workspace.body",
-      "label": "A workspace groups panes and tabs; a pane can contain terminals or documents. Each device keeps its arrangement. Launch profiles supply location, shell, directory and startup commands; startup commands execute when a terminal starts."
+      "label": "A workspace groups panes and tabs; a pane can contain terminals or documents. Each device keeps its arrangement. Launch profiles supply host, command, directory and startup commands; startup commands execute when a terminal starts."
     },
     {
       "key": "help.task.agents.title",
@@ -2035,11 +1959,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.files.title",
-      "label": "Use files and Git"
+      "label": "Use files"
     },
     {
       "key": "help.task.files.body",
-      "label": "File and Git operations belong to a location and directory. Host filesystem access does not imply desktop worktree or Git feature parity. Git review is read-only; editing files can detect concurrent changes. Links open in this computer's browser: localhost refers here, so use a reachable host URL or a configured tunnel."
+      "label": "The file explorer, code tabs and markdown tabs read and edit files on the terminal’s host, in the terminal’s directory. Change counts come from Git on that host. Editing files can detect concurrent changes. Links open in this computer's browser: localhost refers here, so use a reachable host URL or a configured tunnel."
     },
     {
       "key": "help.task.return.title",
@@ -2047,7 +1971,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.return.body",
-      "label": "Hide on this device removes a host view without requesting termination. End session on this host affects every attached device; inspect the close summary. Reconnect attaches to a reachable host session. Workspace snapshots save all workspaces, tabs and terminal preferences in this window; restoring applies those preferences and rebuilds local processes, not process memory. Layout presets create one workspace. Recovery decisions and provider conversation resume are separate."
+      "label": "Hide on this device removes a host view without requesting termination. End session on this host affects every attached device; inspect the close summary. Reconnect attaches to a reachable host session. Workspace snapshots save all workspaces, tabs and terminal preferences in this window; restoring applies those preferences, not process memory. Layout presets create one workspace. Recovery decisions and provider conversation resume are separate."
     },
     {
       "key": "help.task.phone.title",
@@ -2096,7 +2020,6 @@ export const PREFERENCE_FIELDS = {
     "defaultShell",
     "defaultCwd",
     "showWelcomeScreen",
-    "autoOpenDiffTab",
     "explorerOpenByDefault",
     "confirmWorkspaceClose",
     "confirmAppClose",

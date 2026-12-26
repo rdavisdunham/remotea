@@ -22,7 +22,7 @@ import { subcommandError } from '../../src/cli/remotea';
  */
 describe('group commands with no subcommand (issue #156)', () => {
   it('never reports a missing subcommand as one named "undefined"', () => {
-    for (const command of ['agent', 'pane', 'layout']) {
+    for (const command of ['pane', 'layout']) {
       expect(subcommandError(command, undefined)).not.toContain('undefined');
       expect(subcommandError(command, '')).not.toContain('undefined');
     }
@@ -30,11 +30,11 @@ describe('group commands with no subcommand (issue #156)', () => {
 
   it('says which command needs a subcommand, so the usage below it has context', () => {
     expect(subcommandError('pane', undefined)).toBe('remotea pane needs a subcommand.');
-    expect(subcommandError('agent', undefined)).toBe('remotea agent needs a subcommand.');
+    expect(subcommandError('layout', undefined)).toBe('remotea layout needs a subcommand.');
   });
 
   it('still names the offending token when one was actually typed', () => {
-    expect(subcommandError('agent', 'spwan')).toBe('Unknown agent subcommand: spwan');
+    expect(subcommandError('layout', 'gird')).toBe('Unknown layout subcommand: gird');
     expect(subcommandError('pane', 'splt')).toBe('Unknown pane subcommand: splt');
   });
 
@@ -50,7 +50,7 @@ describe('group commands with no subcommand (issue #156)', () => {
   });
 
   it('routes every group command through the usage-printing failure', () => {
-    for (const command of ['agent', 'pane', 'layout']) {
+    for (const command of ['pane', 'layout']) {
       expect(cli).toContain(`failSubcommand('${command}'`);
     }
   });
@@ -58,7 +58,7 @@ describe('group commands with no subcommand (issue #156)', () => {
 
 /**
  * Every handler is invoked as `handler(args)` where args[0] is the COMMAND
- * NAME — cmdAgent and cmdPane both read args[1] for their subcommand. `detect`
+ * NAME — cmdPane reads args[1] for its subcommand. `detect`
  * read args[0], so `remotea detect explain` rejected itself with "expected
  * `explain` or `reload`". Only running it found this; the unit tests exercised
  * the engine and the RPC, never the argv seam between them.
@@ -84,6 +84,7 @@ describe('subcommand dispatch reads args[1], not args[0]', () => {
 
   /** The convention this broke — kept honest for the next subcommand added. */
   it('matches how the other group commands dispatch', () => {
-    expect(source).toMatch(/AGENT_CMDS\[args\[1\]\]/);
+    const pane = source.slice(source.indexOf('async function cmdPane('));
+    expect(pane.slice(0, pane.indexOf('\n}'))).toContain('const sub = args[1]');
   });
 });

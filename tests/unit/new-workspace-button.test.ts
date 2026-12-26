@@ -49,44 +49,7 @@ describe('NewWorkspaceButton component', () => {
     document.body.innerHTML = '';
   });
 
-  it('invokes onNewWorktree callback when clicking the new worktree menu item', async () => {
-    const onNewWorktree = vi.fn();
-    const onCreate = vi.fn();
-    const onCreateFromLayout = vi.fn();
-    const onManageLayouts = vi.fn();
-
-    await act(async () => {
-      root.render(
-        createElement(NewWorkspaceButton, {
-          onCreate,
-          onCreateFromLayout,
-          onManageLayouts,
-          onNewWorktree,
-        }),
-      );
-    });
-
-    const caretBtn = host.querySelector<HTMLButtonElement>('.sidebar__new-caret')!;
-    expect(caretBtn).toBeDefined();
-
-    await act(async () => {
-      caretBtn.click();
-    });
-
-    const menuItems = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-    const worktreeItem = menuItems.find((item) =>
-      item.textContent?.includes('New worktree workspace'),
-    );
-    expect(worktreeItem).toBeDefined();
-
-    await act(async () => {
-      worktreeItem!.click();
-    });
-
-    expect(onNewWorktree).toHaveBeenCalledOnce();
-  });
-
-  it('omits new worktree menu item when onNewWorktree prop is not provided', async () => {
+  it('offers no worktree workspace in its menu', async () => {
     await act(async () => {
       root.render(
         createElement(NewWorkspaceButton, {
@@ -103,9 +66,7 @@ describe('NewWorkspaceButton component', () => {
     });
 
     const menuItems = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-    const worktreeItem = menuItems.find((item) =>
-      item.textContent?.includes('New worktree workspace'),
-    );
-    expect(worktreeItem).toBeUndefined();
+    expect(menuItems.length).toBeGreaterThan(0);
+    expect(menuItems.filter((item) => /worktree/i.test(item.textContent ?? ''))).toEqual([]);
   });
 });

@@ -50,10 +50,10 @@ describe('settings navigation compatibility and discovery', () => {
       for (const field of fields) expect(searchSettings(field).length).toBeGreaterThan(0);
       count += fields.length;
     }
-    expect(count).toBe(83);
+    expect(count).toBe(82);
   });
   it('finds all shortcuts by shared action ID and human label', () => {
-    expect(Object.keys(SHORTCUT_TABLE)).toHaveLength(60);
+    expect(Object.keys(SHORTCUT_TABLE)).toHaveLength(57);
     for (const [id, entry] of Object.entries(SHORTCUT_TABLE)) {
       expect(searchSettings(id)).toContain('Shortcuts');
       expect(searchSettings(entry.label)).toContain('Shortcuts');

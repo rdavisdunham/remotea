@@ -14,7 +14,7 @@ import { getAppDataDir } from '../shared/instance';
 import { LEGACY_REGISTRY_VERB, legacyPluginPaths } from '../shared/legacy-names';
 import { logDiagnostic } from './crash-diagnostics';
 import { formatMoveResult, runDesktopMove } from './rename-move';
-import { deleteVerb, installContextMenu, REG_ROOTS, registeredVerbCommand } from './shell-context-menu';
+import { deleteVerb, REG_ROOTS, registeredVerbCommand } from './shell-context-menu';
 
 export function isMoveRun(argv: readonly string[]): boolean {
   return argv.includes('--move');
@@ -37,7 +37,6 @@ export async function runMoveMode(gotInstanceLock: boolean): Promise<void> {
           roots: REG_ROOTS,
           oldCommand: (root) => registeredVerbCommand(LEGACY_REGISTRY_VERB, root),
           removeOld: (root) => deleteVerb(LEGACY_REGISTRY_VERB, root),
-          installNew: () => installContextMenu(process.execPath),
         }
       : null,
     oldPlugins: () => legacyPluginPaths(home, process.env).filter((p) => fs.existsSync(p)),

@@ -1,7 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { ThemeConfig, QuickLaunchProfile, SurfaceType, QUICK_LAUNCH_SURFACE_TYPES } from '../shared/types';
-import { isFormerlyLocalLaunch, isWindowsPath } from '../shared/execution-location';
+import { ThemeConfig } from '../shared/types';
 import { parseThemeFileContent, loadBundledThemes } from './theme-loader';
 
 // ---------------------------------------------------------------------------
@@ -42,11 +41,6 @@ function normalizeColor(color: string): string {
 interface WTProfile {
   guid?: string;
   name?: string;
-  commandline?: string;
-  startingDirectory?: string;
-  /** WT dynamic-profile source (e.g. "Windows.Terminal.PowershellCore"). */
-  source?: string;
-  hidden?: boolean;
   font?: { face?: string; size?: number };
   fontSize?: number;
   fontFace?: string;
@@ -254,127 +248,6 @@ export function parseWindowsTerminalConfig(): ThemeConfig | null {
     return parseWindowsTerminalSettingsJson(settings);
   } catch {
     return null;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Quick-launch profiles (issue #32)
-// ---------------------------------------------------------------------------
-
-/**
- * Coerce one raw config entry into a validated QuickLaunchProfile, or null.
- * An entry that names no kind is a terminal; one that names a kind the app
- * does not have is dropped, and so is a terminal entry written for this
- * computer (terminals open on remote hosts only). A host entry that names a
- * Windows folder loses the folder.
- */
-function sanitizeProfile(raw: any, index: number, source: 'global' | 'project'): QuickLaunchProfile | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
-  if (!name) return null;
-  const type: SurfaceType = raw.type === undefined ? 'terminal' : raw.type;
-  if (!QUICK_LAUNCH_SURFACE_TYPES.includes(type)) return null;
-  const shell = typeof raw.shell === 'string' ? raw.shell : undefined;
-  const cwd = typeof raw.cwd === 'string' ? raw.cwd : undefined;
-  if (type === 'terminal' && isFormerlyLocalLaunch(shell, cwd)) return null;
-  const keepCwd = cwd !== undefined && !(type === 'terminal' && isWindowsPath(cwd));
-  const startupCommands = Array.isArray(raw.startupCommands)
-    ? raw.startupCommands.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0)
-    : undefined;
-  return {
-    id: typeof raw.id === 'string' && raw.id ? raw.id : `${source}-${index}-${name}`,
-    name,
-    type,
-    source,
-    ...(typeof raw.icon === 'string' ? { icon: raw.icon } : {}),
-    ...(shell !== undefined ? { shell } : {}),
-    ...(keepCwd ? { cwd } : {}),
-    ...(startupCommands && startupCommands.length ? { startupCommands } : {}),
-  };
-}
-
-/**
- * Read project-level quick-launch profiles from `<cwd>/.remotea.json` (mirrors
- * cmux's `cmux.json`). Shape: `{ "profiles": [ { name, type, cwd, startupCommands, ... } ] }`.
- * Returns [] when the file is absent or malformed — never throws.
- */
-export function loadProjectProfiles(cwd: string): QuickLaunchProfile[] {
-  try {
-    if (!cwd || typeof cwd !== 'string') return [];
-    const file = path.join(cwd, '.remotea.json');
-    if (!fs.existsSync(file)) return [];
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    const list = Array.isArray(parsed) ? parsed : parsed?.profiles;
-    if (!Array.isArray(list)) return [];
-    return list
-      .map((raw, i) => sanitizeProfile(raw, i, 'project'))
-      .filter((p): p is QuickLaunchProfile => p !== null);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * WT's dynamic PowerShell Core profile ("PowerShell" / "PowerShell 7 Preview")
- * ships without a `commandline` — WT itself resolves it at launch. Without an
- * explicit mapping, the imported remotea profile ends up shell-less and silently
- * launches the default pwsh instead of the chosen (preview) build. Map it to
- * the App Execution Alias; at spawn time resolveShell verifies it and falls
- * back to the default if the aliases are absent.
- */
-function shellForDynamicPowerShell(name: string): string {
-  return /preview/i.test(name) ? 'pwsh-preview' : 'pwsh';
-}
-
-/**
- * Pure mapping of a Windows Terminal profile list to Quick-launch profiles.
- * A profile's `commandline` becomes its `shell`; dynamic PowerShell Core
- * profiles (no commandline) map to `pwsh`/`pwsh-preview` by name.
- */
-export function mapWindowsTerminalProfiles(profiles: WTProfile[]): QuickLaunchProfile[] {
-  return profiles
-    .filter((p) => !p.hidden && (p.name || p.commandline))
-    .map((p, i) => {
-      const name = (p.name || p.commandline || `Profile ${i + 1}`).trim();
-      const dynamicPs = !p.commandline && p.source === 'Windows.Terminal.PowershellCore';
-      return {
-        id: `wt-${p.guid || i}`,
-        name,
-        type: 'terminal' as SurfaceType,
-        source: 'global' as const,
-        ...(p.commandline ? { shell: p.commandline } : dynamicPs ? { shell: shellForDynamicPowerShell(name) } : {}),
-        ...(p.startingDirectory ? { cwd: p.startingDirectory.replace(/%([^%]+)%/g, (_m, v) => process.env[v] || _m) } : {}),
-      };
-    });
-}
-
-/**
- * Import Windows Terminal profiles as quick-launch profiles, mapping each
- * non-hidden profile's `commandline` (→ shell) and `startingDirectory` (→ cwd).
- * This finishes the WT import that previously kept only the color scheme.
- */
-export function importWindowsTerminalProfiles(): QuickLaunchProfile[] {
-  try {
-    const localAppData = process.env.LOCALAPPDATA;
-    if (!localAppData) return [];
-    const settingsPath = path.join(
-      localAppData,
-      'Packages',
-      'Microsoft.WindowsTerminal_8wekyb3d8bbwe',
-      'LocalState',
-      'settings.json',
-    );
-    if (!fs.existsSync(settingsPath)) return [];
-    const settings: WTSettings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    let profiles: WTProfile[] = [];
-    if (Array.isArray(settings.profiles)) {
-      profiles = settings.profiles;
-    } else if (settings.profiles && Array.isArray(settings.profiles.list)) {
-      profiles = settings.profiles.list;
-    }
-    return mapWindowsTerminalProfiles(profiles);
-  } catch {
-    return [];
   }
 }
 

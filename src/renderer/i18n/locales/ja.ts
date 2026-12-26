@@ -32,11 +32,6 @@ export const ja: Translation = {
     'サイドバー、タブバー、ウィンドウの枠を制御します。ターミナルの色は個別に設定されます。',
   // 設定 — 一般パネル — エクスプローラーのコンテキストメニュー
   'settings.general.shellSection': 'Windows エクスプローラー',
-  'settings.general.contextMenu': 'フォルダーのコンテキストメニューに「remotea で開く」を追加する',
-  'settings.general.contextMenuLabel': 'remotea で開く',
-  'settings.general.contextMenuHint':
-    'パスを貼り付ける代わりに、フォルダー (またはその空き領域) を右クリックしてワークスペースとして開けます。Windows 11 では「その他のオプションを表示」(Shift+F10) に表示されます。新しい最上位メニューには署名付き MSIX パッケージが必要です。HKCU のみに書き込むため、管理者権限は不要です。',
-  'settings.general.contextMenuFailed': 'コンテキストメニューの項目を更新できませんでした。',
   // 設定 — 一般パネル — カスタム背景 (issue #89)
   'settings.general.customBgSection': 'カスタム背景',
   'settings.general.customBgEnable': 'カスタム背景を有効にする',
@@ -109,8 +104,6 @@ export const ja: Translation = {
   'markdown.copyPathHint': 'クリックして完全なパスをコピー',
   'markdown.copiedPath': 'パスをコピーしました',
   'markdown.reload': 'ディスクから再読み込み',
-  'markdown.reveal': 'ファイルエクスプローラーで表示',
-  'markdown.openInApp': '既定のアプリで開く',
   'markdown.moreActions': 'その他の操作',
   'markdown.noFile': 'ファイルに基づいていません',
   'markdown.empty': 'コンテンツがありません。remotea markdown set でコンテンツを追加するか、ファイルをここにドロップしてください。',
@@ -156,8 +149,6 @@ export const ja: Translation = {
   'surfaceTab.splitLayout': '分割レイアウト…',
   'surfaceTab.closePane': 'ペインを閉じる ({binding})',
   'surfaceTab.duplicateTab': 'タブを複製',
-  'surfaceTab.profileProject': 'プロジェクトプロファイル (.remotea.json)',
-  'surfaceTab.profileGlobal': 'グローバルプロファイル',
   'surfaceTab.splitRight': '右に分割',
   'surfaceTab.splitDown': '下に分割',
   'surfaceTab.rename': '名前を変更',
@@ -244,7 +235,6 @@ export const ja: Translation = {
   'shortcutAction.newWindow': '新しいウィンドウ',
   'shortcutAction.closeWorkspace': 'ワークスペースを閉じる',
   'shortcutAction.closeWindow': 'ウィンドウを閉じる',
-  'shortcutAction.openFolder': 'フォルダーを開く',
   'shortcutAction.toggleSidebar': 'サイドバーを切り替え',
   'shortcutAction.nextWorkspace': '次のワークスペース',
   'shortcutAction.prevWorkspace': '前のワークスペース',
@@ -277,7 +267,6 @@ export const ja: Translation = {
   'shortcutAction.commandPalette': 'コマンドパレット',
   'shortcutAction.openMarkdownPanel': 'markdown パネルを開く',
   'shortcutAction.toggleMarkdownSource': 'markdown ソース表示を切り替え',
-  'shortcutAction.openDiffPanel': 'diff パネルを開く',
   'shortcutAction.reopenClosedSurface': '閉じたタブを再度開く',
   'shortcutAction.findNext': '次を検索',
   'shortcutAction.findPrevious': '前を検索',
@@ -300,9 +289,6 @@ export const ja: Translation = {
   'explorer.truncated': '最初の {count} 件を表示しています',
   'explorer.notViewable': 'remotea はテキストファイルのみ開けます',
   'explorer.copyPath': 'パスをコピー',
-  'explorer.viewChanges': '変更を表示',
-  'explorer.reveal': 'エクスプローラーで表示',
-  'explorer.openInApp': '既定のアプリで開く',
   'explorer.error.no_root': 'このペインはまだ作業ディレクトリを報告していません',
   'explorer.error.remote': 'このペインは SSH セッション内です',
   'explorer.error.invalid_path': 'そのパスは許可されていません',
@@ -334,15 +320,6 @@ export const ja: Translation = {
   // 設定 — クイック起動プロファイルパネル
   'settings.quickLaunch.title': 'クイック起動プロファイル',
   'settings.quickLaunch.hintPart1': '各ペインの横の ',
-  'settings.quickLaunch.hintPart2':
-    ' ドロップダウンに表示されるワンクリックタブプリセット。ターミナルプロファイルではシェルを選択し、ディレクトリに自動で',
-  'settings.quickLaunch.hintPart3':
-    '入って起動コマンドを実行できます。プロジェクト固有のプロファイルは、ワークスペースルートにあるコミットされた',
-  'settings.quickLaunch.hintPart4': ' に置くこともできます。',
-  'settings.quickLaunch.importFromWT': 'Windows Terminal からインポート',
-  'settings.quickLaunch.noWTProfiles': 'Windows Terminal のプロファイルが見つかりません。',
-  'settings.quickLaunch.importedOne': 'Windows Terminal から {count} 個のプロファイルをインポートしました。',
-  'settings.quickLaunch.importedMany': 'Windows Terminal から {count} 個のプロファイルをインポートしました。',
   'settings.quickLaunch.noProfilesYet': 'プロファイルがまだありません。下で追加してください。',
   'settings.quickLaunch.newProfileName': '新しいプロファイル',
   'settings.quickLaunch.namePlaceholder': '名前',
@@ -413,10 +390,6 @@ export const ja: Translation = {
   'settings.workspacePanel.autoReorder': '通知時に自動で並べ替え',
   'settings.workspacePanel.restoreClaudeSessions': '復元時に Claude Code のセッションを再開',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea がセッションを復元するとき、Claude Code が動いていた各ターミナルを元のディレクトリで `claude --resume` により起動し直します。既定はオフです。対象のペインが一斉にエージェントを起動するためです。Claude に会話が残っていないペインはスキップされ、正常に終了した Claude は再開されません。',
-  'settings.workspacePanel.autoOpenDiff': 'エージェントの編集時に diff タブを自動で開く',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'エージェントがファイルを編集・作成すると、remotea は下部ペインに diff タブを表示します。表示したくない場合はオフにしてください。',
-  'settings.workspacePanel.shellSection': 'シェル',
   'settings.workspacePanel.defaultShell': '既定のシェル',
   'settings.workspacePanel.shell.systemDefault': 'システムの既定',
   'settings.workspacePanel.closeToTray': '閉じるとトレイに格納',
@@ -524,7 +497,6 @@ export const ja: Translation = {
   'notificationSound.custom': 'カスタムファイル',
   'notificationSound.none': 'なし',
   // SplitPane — 新規タブメニューのプロファイルバッジ (取りこぼし)
-  'surfaceTab.profileBadge': 'プロジェクト',
   // サイドバー — ブロックされたエージェントにペイン外から回答する (issue #128)
   'workspaceRow.answerSent': '送信済み — 待機中…',
   'workspaceRow.answerTitle': 'このペインに切り替えずに回答',

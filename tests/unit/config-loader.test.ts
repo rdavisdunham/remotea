@@ -1,13 +1,8 @@
-import nodeFs from 'fs';
-import nodeOs from 'os';
-import nodePath from 'path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { getDefaultTheme } from '../../src/main/theme-loader';
 import {
   parseGhosttyConfigString,
   parseWindowsTerminalSettingsJson,
-  mapWindowsTerminalProfiles,
-  loadProjectProfiles,
 } from '../../src/main/config-loader';
 
 // ---------------------------------------------------------------------------
@@ -425,93 +420,5 @@ describe('parseWindowsTerminalSettingsJson', () => {
       schemes: [{ name: 'Campbell', background: '#0C0C0C' }],
     };
     expect(parseWindowsTerminalSettingsJson(settings)!.name).toBe('Campbell');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// mapWindowsTerminalProfiles
-// ---------------------------------------------------------------------------
-
-describe('mapWindowsTerminalProfiles', () => {
-  it('maps commandline to shell and startingDirectory to cwd', () => {
-    const result = mapWindowsTerminalProfiles([
-      {
-        guid: 'a',
-        name: 'Git Bash',
-        commandline: '"C:\\Program Files\\Git\\bin\\bash.exe" -i -l',
-        startingDirectory: '%USERPROFILE%',
-      },
-    ]);
-    expect(result[0].shell).toBe('"C:\\Program Files\\Git\\bin\\bash.exe" -i -l');
-    expect(result[0].cwd).toBe(process.env.USERPROFILE || '');
-  });
-
-  it('maps dynamic stable PowerShell Core profile to pwsh', () => {
-    const result = mapWindowsTerminalProfiles([
-      { guid: 'b', name: 'PowerShell', source: 'Windows.Terminal.PowershellCore' },
-    ]);
-    expect(result[0].shell).toBe('pwsh');
-  });
-
-  it('maps dynamic preview PowerShell Core profile to pwsh-preview', () => {
-    const result = mapWindowsTerminalProfiles([
-      { guid: 'c', name: 'PowerShell 7 Preview', source: 'Windows.Terminal.PowershellCore' },
-    ]);
-    expect(result[0].shell).toBe('pwsh-preview');
-  });
-
-  it('leaves a dynamic profile with no PowerShellCore source shell-less', () => {
-    const result = mapWindowsTerminalProfiles([
-      { guid: 'd', name: 'Ubuntu', source: 'Windows.Terminal.Wsl' },
-    ]);
-    expect(result[0].shell).toBeUndefined();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// loadProjectProfiles
-// ---------------------------------------------------------------------------
-
-describe('loadProjectProfiles', () => {
-  let dir: string;
-
-  beforeEach(() => {
-    dir = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'remotea-profiles-'));
-  });
-
-  afterEach(() => {
-    nodeFs.rmSync(dir, { recursive: true, force: true });
-  });
-
-  const write = (profiles: unknown[]) =>
-    nodeFs.writeFileSync(nodePath.join(dir, '.remotea.json'), JSON.stringify({ profiles }), 'utf-8');
-
-  it('leaves out a profile of a kind the app does not have, and never makes it a terminal', () => {
-    write([
-      { name: 'Old panel', type: 'legacy-kind', startupCommands: ['rm -rf build'] },
-      { id: 'dev', name: 'Dev server', type: 'terminal', shell: 'remote:k7', cwd: '/srv/app', startupCommands: ['npm run dev'] },
-    ]);
-    expect(loadProjectProfiles(dir)).toEqual([
-      { id: 'dev', name: 'Dev server', type: 'terminal', source: 'project', shell: 'remote:k7', cwd: '/srv/app', startupCommands: ['npm run dev'] },
-    ]);
-  });
-
-  it('reads a profile that names no kind as a terminal', () => {
-    write([{ id: 'plain', name: 'Shell' }]);
-    expect(loadProjectProfiles(dir)).toEqual([{ id: 'plain', name: 'Shell', type: 'terminal', source: 'project' }]);
-  });
-
-  it('leaves out a terminal profile written for this computer', () => {
-    write([
-      { id: 'ps', name: 'PowerShell', shell: 'pwsh.exe', startupCommands: ['dir'] },
-      { id: 'win', name: 'Repo', cwd: 'C:\\Users\\x\\repo' },
-      { id: 'rel', name: 'Sub folder', cwd: 'packages/app' },
-    ]);
-    expect(loadProjectProfiles(dir)).toEqual([{ id: 'rel', name: 'Sub folder', type: 'terminal', source: 'project', cwd: 'packages/app' }]);
-  });
-
-  it('keeps a host profile that names a Windows folder, without the folder', () => {
-    write([{ id: 'agent', name: 'Agent', shell: 'remote:k7 claude', cwd: 'C:\\Users\\x' }]);
-    expect(loadProjectProfiles(dir)).toEqual([{ id: 'agent', name: 'Agent', type: 'terminal', source: 'project', shell: 'remote:k7 claude' }]);
   });
 });

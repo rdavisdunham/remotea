@@ -3,13 +3,7 @@
 [Complete settings reference](settings-reference.md) · [Alignment and morning acceptance checklist](alignment.md)
 
 
-Remotea organizes terminals, coding agents and project tools on this computer and connected hosts.
-
-## Start on this computer
-
-<a id="start"></a>
-
-Create a workspace and select a local shell in Settings → Workspace. New workspaces start with one terminal. Settings → Workspace and saved layout presets can specify a different arrangement. Local Windows terminals and installed coding agents work without a host or Eridani. Closing their owning window ends local processes.
+Remotea organizes terminals, coding agents and project tools that run on connected hosts. This desktop app is the client: it starts no terminal on this computer.
 
 ## Connect a host
 
@@ -19,11 +13,13 @@ Settings → Remote hosts connects this desktop to a Remotea session server usin
 
 While no host is set up, asking for a terminal (a new workspace, tab or split) shows a connect screen instead. It offers Eridani sign-in and adding a host; once a host is added, a terminal opens on it.
 
+New workspaces start with one terminal on the default host. Settings → Workspace and saved layout presets can specify a different host, command or arrangement.
+
 ## Arrange workspaces, panes and tabs
 
 <a id="workspace"></a>
 
-A workspace groups panes and tabs; a pane can contain terminals or documents. Each device keeps its arrangement. Launch profiles supply location, shell, directory and startup commands; startup commands execute when a terminal starts.
+A workspace groups panes and tabs; a pane can contain terminals or documents. Each device keeps its arrangement. Launch profiles supply host, command, directory and startup commands; startup commands execute when a terminal starts.
 
 ## Work with coding agents
 
@@ -80,17 +76,17 @@ Managed planners and reviewers use Claude Plan mode with source-edit tools denie
 
 The run approval card handles exceptional requests, including explicit permission rules and recovered unapproved actions. After a recovered action is explicitly allowed and the harness confirms consuming that decision, the session returns to its configured role mode. The separate plan approval card controls when implementation starts.
 
-## Use files and Git
+## Use files
 
 <a id="files"></a>
 
-File and Git operations belong to a location and directory. Host filesystem access does not imply desktop worktree or Git feature parity. Git review is read-only; editing files can detect concurrent changes. Links open in your system browser, which runs on this computer: localhost refers here, so use a reachable host URL or a configured tunnel.
+The file explorer, code tabs and markdown tabs read and edit files on the terminal’s host, in the terminal’s directory. Change counts come from Git on that host. Editing files can detect concurrent changes. Links open in your system browser, which runs on this computer: localhost refers here, so use a reachable host URL or a configured tunnel.
 
 ## Leave and return safely
 
 <a id="return"></a>
 
-Hide on this device removes a host view without requesting termination. End session on this host affects every attached device; inspect the close summary. Reconnect attaches to a reachable host session. Workspace snapshots save all workspaces, tabs and terminal preferences in this window; restoring applies those preferences and rebuilds local processes, not process memory. Layout presets create one workspace. Recovery decisions and provider conversation resume are separate.
+Hide on this device removes a host view without requesting termination. End session on this host affects every attached device; inspect the close summary. Reconnect attaches to a reachable host session. Workspace snapshots save all workspaces, tabs and terminal preferences in this window; restoring applies those preferences, not process memory. Layout presets create one workspace. Recovery decisions and provider conversation resume are separate.
 
 ## Pair a phone
 
@@ -123,4 +119,4 @@ In **Settings → Remote Console**, enable the console and choose **Pair device*
 
 A paired client can request the `terminals` WebSocket message after the ordinary v1 handshake. The response identifies each open terminal tab, its workspace, status, available summary and last deliberate interaction. Opening a terminal on the desktop, through a paired client’s `selected` message, or typing into it records a visit. Background output and repeated snapshots leave the order alone. Remote hosts advertise `sessionRecency` when they can publish visits from other devices too. Terminals with no known visit follow the visited terminals.
 
-The desktop snapshot uses the normal `attach` and `term.reset` messages and retains the pane’s desktop geometry. The catalog exposes a host-backed terminal’s process identity when known, so a wearable can match it to a separately authorized, guarded input route. Desktop-local terminals support reading through the catalog.
+The desktop snapshot uses the normal `attach` and `term.reset` messages and retains the pane’s desktop geometry. The catalog exposes a host-backed terminal’s process identity when known, so a wearable can match it to a separately authorized, guarded input route.

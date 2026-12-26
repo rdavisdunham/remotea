@@ -36,7 +36,6 @@ export const SHORTCUT_TABLE: Record<ShortcutAction, ShortcutEntry> = {
   newWindow: { label: 'New window', category: 'Workspaces' },
   closeWorkspace: { label: 'Close workspace', category: 'Workspaces' },
   closeWindow: { label: 'Close window', category: 'Workspaces' },
-  openFolder: { label: 'Open folder', category: 'Workspaces' },
   nextWorkspace: { label: 'Go to next workspace', category: 'Workspaces' },
   prevWorkspace: { label: 'Go to previous workspace', category: 'Workspaces' },
   renameWorkspace: { label: 'Rename workspace', category: 'Workspaces' },
@@ -55,8 +54,6 @@ export const SHORTCUT_TABLE: Record<ShortcutAction, ShortcutEntry> = {
   renameSurface: { label: 'Rename tab', category: 'Tabs' },
   openMarkdownPanel: { label: 'New markdown tab', category: 'Tabs' },
   toggleMarkdownSource: { label: 'Toggle markdown source view', category: 'Tabs' },
-  openDiffPanel: { label: 'Open diff view', category: 'Tabs' },
-  openGitPanel: { label: 'Open Git view', category: 'Tabs' },
   toggleExplorer: { label: 'Toggle file explorer', category: 'Tabs' },
 
   splitRight: { label: 'Split pane right', category: 'Panes' },

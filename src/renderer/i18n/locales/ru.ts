@@ -32,11 +32,6 @@ export const ru: Translation = {
     'Управляет боковой панелью, панелью вкладок и окном приложения. Цвета терминала настраиваются отдельно.',
   // Настройки — панель «Основные» — контекстное меню Проводника
   'settings.general.shellSection': 'Windows Explorer',
-  'settings.general.contextMenu': 'Добавить «Open in remotea» в контекстное меню папки',
-  'settings.general.contextMenuLabel': 'Open in remotea',
-  'settings.general.contextMenuHint':
-    'Щёлкните правой кнопкой мыши по папке — или по её пустому месту — чтобы открыть её как рабочую область, вместо вставки пути. В Windows 11 пункт находится в «Показать больше параметров» (Shift+F10); современное верхнеуровневое меню требует подписанный пакет MSIX. Запись идёт только в HKCU, поэтому права администратора не нужны.',
-  'settings.general.contextMenuFailed': 'Не удалось обновить пункт контекстного меню.',
   // Настройки — панель «Основные» — собственный фон (issue #89)
   'settings.general.customBgSection': 'Собственный фон',
   'settings.general.customBgEnable': 'Включить собственный фон',
@@ -109,8 +104,6 @@ export const ru: Translation = {
   'markdown.copyPathHint': 'Нажмите, чтобы скопировать полный путь',
   'markdown.copiedPath': 'Путь скопирован',
   'markdown.reload': 'Перезагрузить с диска',
-  'markdown.reveal': 'Показать в Проводнике',
-  'markdown.openInApp': 'Открыть в приложении по умолчанию',
   'markdown.moreActions': 'Другие действия',
   'markdown.noFile': 'Не связано с файлом',
   'markdown.empty': 'Нет содержимого. Используйте remotea markdown set, чтобы добавить содержимое, или перетащите файл сюда.',
@@ -156,8 +149,6 @@ export const ru: Translation = {
   'surfaceTab.splitLayout': 'Макет разделения…',
   'surfaceTab.closePane': 'Закрыть панель ({binding})',
   'surfaceTab.duplicateTab': 'Дублировать вкладку',
-  'surfaceTab.profileProject': 'Профиль проекта (.remotea.json)',
-  'surfaceTab.profileGlobal': 'Глобальный профиль',
   'surfaceTab.splitRight': 'Разделить вправо',
   'surfaceTab.splitDown': 'Разделить вниз',
   'surfaceTab.rename': 'Переименовать',
@@ -244,7 +235,6 @@ export const ru: Translation = {
   'shortcutAction.newWindow': 'Новое окно',
   'shortcutAction.closeWorkspace': 'Закрыть рабочую область',
   'shortcutAction.closeWindow': 'Закрыть окно',
-  'shortcutAction.openFolder': 'Открыть папку',
   'shortcutAction.toggleSidebar': 'Переключить боковую панель',
   'shortcutAction.nextWorkspace': 'Следующая рабочая область',
   'shortcutAction.prevWorkspace': 'Предыдущая рабочая область',
@@ -277,7 +267,6 @@ export const ru: Translation = {
   'shortcutAction.commandPalette': 'Палитра команд',
   'shortcutAction.openMarkdownPanel': 'Открыть панель Markdown',
   'shortcutAction.toggleMarkdownSource': 'Переключить исходник Markdown',
-  'shortcutAction.openDiffPanel': 'Открыть панель Diff',
   'shortcutAction.reopenClosedSurface': 'Повторно открыть закрытую вкладку',
   'shortcutAction.findNext': 'Найти далее',
   'shortcutAction.findPrevious': 'Найти ранее',
@@ -300,9 +289,6 @@ export const ru: Translation = {
   'explorer.truncated': 'Показаны первые {count} элементов',
   'explorer.notViewable': 'remotea открывает только текстовые файлы',
   'explorer.copyPath': 'Скопировать путь',
-  'explorer.viewChanges': 'Показать изменения',
-  'explorer.reveal': 'Показать в проводнике',
-  'explorer.openInApp': 'Открыть в приложении по умолчанию',
   'explorer.error.no_root': 'Эта панель ещё не сообщила рабочий каталог',
   'explorer.error.remote': 'Эта панель находится в сеансе SSH',
   'explorer.error.invalid_path': 'Этот путь не разрешён',
@@ -334,15 +320,6 @@ export const ru: Translation = {
   // Настройки — панель профилей быстрого запуска
   'settings.quickLaunch.title': 'Профили быстрого запуска',
   'settings.quickLaunch.hintPart1': 'Пресеты вкладок в один клик в выпадающем списке ',
-  'settings.quickLaunch.hintPart2':
-    ' рядом с каждой панелью. Профиль терминала может выбрать shell, автоматически ',
-  'settings.quickLaunch.hintPart3':
-    ' в каталог и выполнить команды запуска. Профили для конкретного проекта могут жить в закоммиченном',
-  'settings.quickLaunch.hintPart4': ' в корне рабочей области.',
-  'settings.quickLaunch.importFromWT': 'Импортировать из Windows Terminal',
-  'settings.quickLaunch.noWTProfiles': 'Профили Windows Terminal не найдены.',
-  'settings.quickLaunch.importedOne': 'Импортирован {count} профиль из Windows Terminal.',
-  'settings.quickLaunch.importedMany': 'Импортировано {count} профилей из Windows Terminal.',
   'settings.quickLaunch.noProfilesYet': 'Профилей пока нет. Добавьте ниже.',
   'settings.quickLaunch.newProfileName': 'Новый профиль',
   'settings.quickLaunch.namePlaceholder': 'Название',
@@ -413,10 +390,6 @@ export const ru: Translation = {
   'settings.workspacePanel.autoReorder': 'Автопереупорядочивание при уведомлении',
   'settings.workspacePanel.restoreClaudeSessions': 'Возобновлять сессии Claude Code при восстановлении',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'Когда remotea восстанавливает сессию, каждый терминал, в котором работал Claude Code, перезапускается командой `claude --resume` в исходном каталоге. По умолчанию выключено: все такие панели разом запускают агента. Панели, разговора которых у Claude больше нет, пропускаются, а корректно завершённый Claude не возобновляется.',
-  'settings.workspacePanel.autoOpenDiff': 'Автооткрытие вкладки Diff при правках агента',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'Когда агент редактирует или записывает файлы, remotea открывает вкладку Diff в нижней панели. Выключите, чтобы она не появлялась.',
-  'settings.workspacePanel.shellSection': 'Shell',
   'settings.workspacePanel.defaultShell': 'Shell по умолчанию',
   'settings.workspacePanel.shell.systemDefault': 'Системный по умолчанию',
   'settings.workspacePanel.closeToTray': 'Сворачивать в трей',
@@ -524,7 +497,6 @@ export const ru: Translation = {
   'notificationSound.custom': 'Свой файл',
   'notificationSound.none': 'Нет',
   // SplitPane — значок профиля в меню новых вкладок (пропущенный текст)
-  'surfaceTab.profileBadge': 'проект',
   // Боковая панель — ответ агенту извне его панели (issue #128)
   'workspaceRow.answerSent': 'Отправлено — ожидание…',
   'workspaceRow.answerTitle': 'Ответить, не переключаясь на эту панель',

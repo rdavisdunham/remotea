@@ -1,21 +1,20 @@
 # remotea
 
 Remotea organizes terminals, coding agents and project tools in one Windows desktop
-app. Work locally without a host, or connect to a Linux/WSL Remotea host for
-server-owned terminals. A supported host can optionally link to Eridani for task
-and run coordination. [Task-based help](docs/remotea/help.md) explains lifecycle,
+app. Terminals run on a Linux/WSL Remotea host, which owns them; the app is the
+client for one or more hosts and starts no terminal on the Windows machine itself.
+A supported host can optionally link to Eridani for task and run coordination. [Task-based help](docs/remotea/help.md) explains lifecycle,
 capabilities, phone access and CLI endpoint discovery. The [settings reference](docs/remotea/settings-reference.md) catalogues every preference, and the [alignment contract](docs/remotea/alignment.md) records preserved behavior and acceptance checks.
 
-**Process ownership matters:** local terminals end with their owning desktop
-window. Host terminals detach when the desktop closes and can continue while the
-host and service stay available. A disconnected client cannot verify their status.
+**Process ownership matters:** host terminals detach when the desktop closes and
+can continue while the host and service stay available. A disconnected client cannot verify their status.
 WSL on the same physical PC is still a host; PC sleep/shutdown can stop it.
 Workspace snapshots save this window's arrangements and terminal preferences,
 not process memory. Native Windows Eridani execution and macOS support are future
 work, not enabled by this UI.
 
 
-**Optional persistent host terminals.** The WSL session server owns host processes while the desktop provides their views; continuation requires the host and service to remain available.
+**Persistent host terminals.** The WSL session server owns host processes while the desktop provides their views; continuation requires the host and service to remain available.
 
 > remotea = the **wmux** desktop app + a **herdr**-style session server. See [CREDITS.md](CREDITS.md).
 
@@ -34,7 +33,7 @@ Laptop (Windows)                          Desktop
 
 SSH-ing into the desktop from a laptop works until the laptop sleeps. Then the session dies, and you have to find it and restart it. herdr fixes the persistence but is a TUI. wmux has a rich Windows GUI but only runs local terminals. remotea combines them.
 
-- **Host terminals live on the server.** Closing the desktop or losing its connection *detaches host terminals*. They can continue while the host and service stay available; offline status is unknown. Local desktop terminals end with their owning window.
+- **Host terminals live on the server.** Closing the desktop or losing its connection *detaches host terminals*. They can continue while the host and service stay available; offline status is unknown.
 - **Automatic reconnect.** On wake (`powerMonitor` resume), after a dropped connection (heartbeat), or on relaunch, host panes reattach. Short gaps replay only the bytes you missed; long ones get a full screen and scrollback snapshot.
 - **Shared sessions, per-device layout.**
   - Sessions and workspaces (name and color) are shared by every device: a terminal opened on the desktop shows up on the laptop in the same workspace.
@@ -113,13 +112,13 @@ remotea uses its own named pipe and app-data folder (`%APPDATA%\remotea`), so it
 
 ## Using it
 
-- **Opening terminals.** New terminals open on the host (when it's the default). A shell spec of `remote:<host>` or `remote:<host> claude` works anywhere a shell can be chosen: profiles, workspace shells, `wmux`-style CLI commands.
-- **Host connection loss and desktop exit.** Disconnected host panes show stale output and try to reconnect; terminal liveness remains unknown until the host answers. Input typed while disconnected is not queued for replay. Quitting the desktop detaches host views without requesting termination; reopening can reattach if the host and service are available. Local terminal processes end with their owning window. Same-PC WSL also depends on that PC staying available.
+- **Opening terminals.** New terminals open on the default host (Settings → Workspace → Default launch). A spec of `remote:<host>` or `remote:<host> claude` picks another host or a command wherever a launch can be chosen: profiles, saved layouts, `wmux`-style CLI commands. While no host is set up, asking for a terminal shows a connect screen instead.
+- **Host connection loss and desktop exit.** Disconnected host panes show stale output and try to reconnect; terminal liveness remains unknown until the host answers. Input typed while disconnected is not queued for replay. Quitting the desktop detaches host views without requesting termination; reopening can reattach if the host and service are available. Same-PC WSL also depends on that PC staying available.
 - **A second device.** Every session shows up there in the same workspace (name and colour are shared). Arrange it however suits that screen; layouts are never synced.
 - **Closing.** Closing a remote tab, pane or workspace (×, Ctrl+W, Ctrl+Shift+W, the context menu) always asks, whatever the local-workspace close confirmation preference says. The dialog offers two commands:
   - **Hide on this device** removes it from this device only. This does not request process termination; host sessions remain available while the host and service run. Offline process status is unknown. Bring hidden views back from Settings → Remote hosts → Hidden on this device. Also on the tab and workspace right-click menus.
   - **End sessions on this host** stops them on every device. For a workspace that means its whole shared group, including sessions hidden on this device and Eridani agent runs. The dialog lists the host, how many sessions are active, how many are hidden here, and the Eridani tasks and runs among them. When the host is offline, it says the counts may be stale.
-  - CLI and agent close commands do not use this desktop dialog. Quitting the desktop detaches host views without requesting host-session termination; local terminal processes end with their owning window.
+  - CLI and agent close commands do not use this desktop dialog. Quitting the desktop detaches host views without requesting host-session termination.
 - **Pasting and dropping files.** A screenshot pasted into a remote pane, or files dropped on it, are uploaded to the host and their paths there are typed in, so the agent in that pane can open them. They land in a private `/tmp/remotea-drop-…/` folder (200 MiB per file). All of them together are held to a budget, `uploadBudgetMiB` in `config.json` (default 2048, i.e. 2 GiB), and an age, `uploadMaxAgeDays` (default 7): the server removes expired files and then the oldest until a new upload fits, but never one of a live session's most recent drops (they also keep 10 minutes of grace after the upload and after the session ends). When the budget is held by such files, the upload is refused with "upload budget full …". `remotea status` shows the usage (`uploads {bytes, files, budget, …}` in `--json`, also written to `~/.config/remotea/uploads-status.json`), with a degraded note when the temp filesystem is under 5% free. A changed setting applies on the next server start.
 - **Terminal size.** The device you're typing on, or whose window is focused on that pane, controls the size of a shared terminal.
 
@@ -155,7 +154,7 @@ The running server computes the same report every 5 minutes (and after a reconfi
 
 ### Agent status (hooks)
 
-Agents in remotea terminals report their state (working, needs you, done) the same way they do in local panes: through remotea's hook helper and plugins: Claude Code, Codex, OpenCode, pi, omp, Grok, Qwen Code and Antigravity, whichever are installed in WSL. In WSL the helper can't reach the app's named pipe, so it reports to the server instead, on `127.0.0.1:7718` (`hookPort` in `config.json`). The server relays it to every app showing that session and replays the latest state to an app that connects later, for example a laptop waking up after the turn ended.
+Agents in remotea terminals report their state (working, needs you, done) through remotea's hook helper and plugins: Claude Code, Codex, OpenCode, pi, omp, Grok, Qwen Code and Antigravity, whichever are installed in WSL. In WSL the helper can't reach the app's named pipe, so it reports to the server instead, on `127.0.0.1:7718` (`hookPort` in `config.json`). The server relays it to every app showing that session and replays the latest state to an app that connects later, for example a laptop waking up after the turn ended.
 
 - `install.sh` offers to install the hooks (yes/no; `--hooks` or `--no-hooks` to decide up front). `remotea hooks install` adds these entries next to any other hooks you have, and `remotea hooks remove` takes only its own back out. The first change to each file keeps a `.remotea-backup` copy.
 - Each session gets its own token (`REMOTEA_REMOTE_TOKEN`), which can only report status for that session. The main token never enters a session's environment.

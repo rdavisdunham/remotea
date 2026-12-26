@@ -255,8 +255,6 @@ interface ToolbarProps {
   onCopyDocument: () => void;
   onCopyText: (text: string) => Promise<void> | void;
   onReload: (path: string) => Promise<void> | void;
-  onReveal: (path: string) => Promise<void> | void;
-  onOpenInApp: (path: string) => Promise<void> | void;
   onRevert: () => void;
   onActionFailed: () => void;
 }
@@ -270,15 +268,13 @@ type Translate = (key: TranslationKey, fallback?: string) => string;
  *  pathless surface is a first-class state (agent-pushed content), not an
  *  error, so the menu should not change shape underneath the user. */
 function menuItems(props: ToolbarProps, t: Translate): MenuItem[] {
-  const { filePath, relativePath, dirty, onCopyText, onReload, onReveal, onOpenInApp, onRevert } = props;
+  const { filePath, relativePath, dirty, onCopyText, onReload, onRevert } = props;
   const hasPath = !!filePath;
   return [
     { key: 'copyPath', label: t('markdown.copyPath', 'Copy file path'), enabled: hasPath, run: () => onCopyText(filePath!) },
     { key: 'copyRel', label: t('markdown.copyRelativePath', 'Copy relative path'), enabled: !!relativePath, run: () => onCopyText(relativePath!) },
     { key: 'reload', label: t('markdown.reload', 'Reload from disk'), enabled: hasPath, run: () => onReload(filePath!) },
     { key: 'revert', label: t('markdown.revert', 'Discard changes'), enabled: hasPath && dirty, run: onRevert },
-    { key: 'reveal', label: t('markdown.reveal', 'Reveal in File Explorer'), enabled: hasPath, run: () => onReveal(filePath!) },
-    { key: 'openInApp', label: t('markdown.openInApp', 'Open in default app'), enabled: hasPath, run: () => onOpenInApp(filePath!) },
   ];
 }
 
@@ -530,18 +526,6 @@ export default function MarkdownPane({
     return () => document.removeEventListener('remotea:refresh-surface', onRefresh);
   }, [filePath, loadFromDisk, surfaceId]);
 
-  // Both shell actions are rejected by the main process when the path falls
-  // outside the extension whitelist, so surface that rather than dropping it.
-  const revealFile = useCallback(async (path: string) => {
-    const res = await window.remotea?.markdown?.reveal?.(path);
-    if (res?.error) setError(markdownErrorMessage(res, t, 'markdown.error.action', 'The action failed'));
-  }, [t]);
-
-  const openFileInApp = useCallback(async (path: string) => {
-    const res = await window.remotea?.markdown?.openInApp?.(path);
-    if (res?.error) setError(markdownErrorMessage(res, t, 'markdown.error.action', 'The action failed'));
-  }, [t]);
-
   // ─── Save (F3) ──────────────────────────────────────────────────────────────
 
   const saveAs = useCallback(async () => {
@@ -671,8 +655,6 @@ export default function MarkdownPane({
         onCopyDocument={copyDocument}
         onCopyText={copyPath}
         onReload={loadFromDisk}
-        onReveal={revealFile}
-        onOpenInApp={openFileInApp}
         onRevert={() => { if (filePath) void loadFromDisk(filePath); }}
         onActionFailed={onActionFailed}
       />

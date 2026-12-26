@@ -185,18 +185,6 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
       },
     });
 
-    // A project's committed workspace file (#284): main picks the file, shows
-    // the trust prompt and brings the panes up — the renderer only asks.
-    items.push({
-      id: 'command:open-workspace-file',
-      label: t('palette.openWorkspaceFile', 'Open workspace file… (remotea.workspace.json)'),
-      category: t('palette.category.commands'),
-      action: () => {
-        onClose();
-        (window as any).remotea?.workspaceFile?.open?.()?.catch?.(() => {});
-      },
-    });
-
     // Reset terminal state keeps the alternate screen while a program may be
     // drawing on it (#347); this entry leaves it anyway, for a pane whose shell
     // emits no prompt marks (#357). Routed through onAction because the focused

@@ -33,11 +33,9 @@ import { randomUUID } from 'node:crypto';
 import { TerminalVisits } from './terminal-visits';
 import { getAppDataDir } from '../shared/instance';
 import { NotificationManager } from './notification-manager';
-import { detectShells } from './shell-detector';
 import { listSystemFonts } from './font-detector';
-import { isContextMenuInstalled, installContextMenu, uninstallContextMenu } from './shell-context-menu';
 import { getDefaultTheme, getThemeByName, loadBundledThemes } from './theme-loader';
-import { parseWindowsTerminalConfig, parseGhosttyConfig, loadProjectProfiles, importWindowsTerminalProfiles } from './config-loader';
+import { parseWindowsTerminalConfig, parseGhosttyConfig } from './config-loader';
 import { loadUserConfig, getConfigPath, resetConfigWarnings } from './user-config';
 import { loadUserLocales } from './user-locales';
 import { WindowManager, supportsBackdropMaterial, supportsTransparency, toWindowMaterial } from './window-manager';
@@ -45,7 +43,7 @@ import { refreshShellIconCache, takeIconChangeNotice } from './icon-cache';
 import { defaultOldStateProbe, oldStateNeedsMove } from './old-state-notice';
 import { AgentManager } from './agent-manager';
 import { saveNamedSession, loadNamedSession, listNamedSessions, deleteNamedSession, loadSession } from './session-persistence';
-import { listDir, resolveInRoot, isExecutablePath } from './explorer-fs';
+import { listDir, resolveInRoot } from './explorer-fs';
 import { readCodeFile, writeCodeFile } from './code-file';
 import { resolveTerminalFileLink } from './terminal-file-link';
 import { getExplorerRoot, forgetExplorerRoot, reportExplorerCwd } from './explorer-roots';
@@ -67,7 +65,6 @@ import { handleGitView, isSafeRev } from './git-view';
 import type { GitViewRequest } from '../shared/git-view';
 import {
   readMarkdownFile,
-  isAllowedMarkdownPath,
   statMarkdownFile,
   writeMarkdownFile,
   MD_DIALOG_EXTENSIONS,
@@ -581,10 +578,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
 
   registerRemoteConsoleHandlers();
 
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_GET_SHELLS, async () => {
-    return detectShells();
-  });
-
   // Installed font families for the Settings font picker (issue #89).
   ipcMain.handle(IPC_CHANNELS.SYSTEM_GET_FONTS, async () => {
     return listSystemFonts();
@@ -628,20 +621,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
 
   ipcMain.handle(IPC_CHANNELS.CONFIG_IMPORT_GHOSTTY, async () => {
     return parseGhosttyConfig();
-  });
-
-  // Quick-launch profiles (issue #32): read project `.remotea.json` and import WT profiles.
-  ipcMain.handle('config:getProjectProfiles', async (_event, cwd: string, source?: { surfaceId?: string; shell?: string }) => {
-    // Old cwd-only callers are explicitly desktop-local. Source-aware callers
-    // must name a local launch; host paths are never a desktop profile backend.
-    if (source !== undefined) {
-      if (!source || typeof source !== 'object' || typeof source.shell !== 'string' || !source.shell || source.shell.startsWith('remote:')) return [];
-      if (source.surfaceId !== undefined && (typeof source.surfaceId !== 'string' || ptyManager.isRemote(source.surfaceId))) return [];
-    }
-    return loadProjectProfiles(cwd);
-  });
-  ipcMain.handle('config:importWindowsTerminalProfiles', async () => {
-    return importWindowsTerminalProfiles();
   });
 
   // User config (~/.remotea/config.toml) — read on startup, reloadable at runtime.
@@ -1127,22 +1106,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     return readMarkdownFile(filePath);
   });
 
-  // Markdown viewer (issue #116): the two read-only shell actions on the backing
-  // file. Both are gated on the extension whitelist — without it, `openPath` on
-  // a renderer-supplied path is an arbitrary-program launcher, which is a much
-  // bigger capability than "open the doc I'm reading in Typora".
-  ipcMain.handle(IPC_CHANNELS.MARKDOWN_REVEAL, async (_event, filePath: string) => {
-    if (!isAllowedMarkdownPath(filePath)) return { error: 'Unsupported file type', code: 'unsupported_type' };
-    shell.showItemInFolder(filePath);
-    return { ok: true };
-  });
-
-  ipcMain.handle(IPC_CHANNELS.MARKDOWN_OPEN_IN_APP, async (_event, filePath: string) => {
-    if (!isAllowedMarkdownPath(filePath)) return { error: 'Unsupported file type', code: 'unsupported_type' };
-    const err = await shell.openPath(filePath);
-    return err ? { error: err, code: 'action_failed' } : { ok: true };
-  });
-
   // Markdown editing (issue #116, F3). Re-stat only — backs the on-focus
   // "changed on disk?" check, which needs the mtime and not the content.
   ipcMain.handle(IPC_CHANNELS.MARKDOWN_STAT_FILE, async (event, filePath: string) => {
@@ -1230,7 +1193,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     return remoteHosts.fs(surfaceId, req);
   };
   const relOf = (relPath: unknown) => (typeof relPath === 'string' ? relPath : '');
-  const notForRemote = { error: 'Not available for a pane on a remote host', code: 'remote' } as const;
 
   ipcMain.handle(
     IPC_CHANNELS.EXPLORER_LIST_DIR,
@@ -1382,58 +1344,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     },
   );
 
-  // Reveal in File Explorer. Every listed entry qualifies, folders and binaries
-  // included: showItemInFolder only selects the item, it executes nothing.
-  // Gating this on the markdown extension whitelist (which is what the tree
-  // used to call) made it a silent no-op for every ordinary source file.
-  ipcMain.handle(
-    IPC_CHANNELS.EXPLORER_REVEAL,
-    async (event, surfaceId: unknown, relPath: unknown) => {
-      if (typeof surfaceId === 'string' && ptyManager.isRemote(surfaceId as SurfaceId)) return notForRemote;
-      const resolved = await resolveExplorerPath(surfaceId, relPath, event.sender, 'any');
-      if ('error' in resolved) return resolved;
-      shell.showItemInFolder(resolved.abs);
-      return { ok: true };
-    },
-  );
-
-  // Open in the default app. Unlike reveal, this one RUNS things — for an
-  // .exe or a .ps1 the "default app" is the file itself or an interpreter — so
-  // the jail is not sufficient on its own and EXEC_EXT refuses those outright.
-  ipcMain.handle(
-    IPC_CHANNELS.EXPLORER_OPEN_IN_APP,
-    async (event, surfaceId: unknown, relPath: unknown) => {
-      if (typeof surfaceId === 'string' && ptyManager.isRemote(surfaceId as SurfaceId)) return notForRemote;
-      const resolved = await resolveExplorerPath(surfaceId, relPath, event.sender, 'any');
-      if ('error' in resolved) return resolved;
-      // FILES only. The deny-list reads an extension off a basename, and a
-      // DIRECTORY may perfectly well be called `tools.exe` or `scripts.py` —
-      // opening one just shows it in Explorer and runs nothing, so refusing it
-      // would be the same wrong-predicate mistake `viewable` made on this menu.
-      // The lstat cannot be skipped by trusting the tree's `kind`: that came
-      // from the renderer, and this is the branch that decides whether a path
-      // reaches the shell.
-      let isDir: boolean;
-      try {
-        isDir = (await fsp.lstat(resolved.abs)).isDirectory();
-      } catch {
-        return { error: 'File not found', code: 'not_found' };
-      }
-      if (!isDir && isExecutablePath(resolved.abs)) {
-        return { error: 'Refusing to launch an executable', code: 'executable' };
-      }
-      const failure = await shell.openPath(resolved.abs);
-      // openPath resolves with a MESSAGE on failure and '' on success — it does
-      // not reject, so an unchecked call reports success for a file no app can
-      // open. The message is path-bearing, so it is logged, never returned.
-      if (failure) {
-        console.error('[explorer] openPath failed:', failure);
-        return { error: 'Failed to open file', code: 'read_failed' };
-      }
-      return { ok: true };
-    },
-  );
-
   ipcMain.handle(
     IPC_CHANNELS.TERMINAL_RESOLVE_FILE_LINK,
     async (event, surfaceId: unknown, text: unknown) => {
@@ -1561,35 +1471,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     },
   );
 
-  // Folder picker (issue #64): backs the `openFolder` shortcut (Ctrl+O). Shows a
-  // native directory dialog and returns the chosen path; the renderer opens a new
-  // workspace rooted there. Previously `openFolder` was a bound-but-no-op stub.
-  // "Open in remotea" Explorer verb (HKCU shell keys — see shell-context-menu.ts).
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_GET_CONTEXT_MENU, () => {
-    try {
-      return isContextMenuInstalled();
-    } catch {
-      return false;
-    }
-  });
-
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_SET_CONTEXT_MENU, (_event, enabled: boolean, label?: string) => {
-    try {
-      if (enabled) {
-        // app.getPath('exe') is Electron's own binary in dev, which is correct:
-        // the verb then launches the dev build, and the user gets what they see.
-        installContextMenu(app.getPath('exe'), label || 'Open in remotea');
-      } else {
-        uninstallContextMenu();
-      }
-      // Report the state actually achieved, not the state requested — a partial
-      // registry write must not leave the toggle claiming success.
-      return { ok: true, enabled: isContextMenuInstalled() };
-    } catch (err) {
-      return { ok: false, enabled: isContextMenuInstalled(), error: (err as Error).message };
-    }
-  });
-
   // Windows shell icon cache (issues #137/#226). The confirm lives HERE, not in
   // the renderer: the action closes every File Explorer window the user has
   // open, and the process that does it must be the one that said so.
@@ -1614,18 +1495,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
   });
   ipcMain.handle(IPC_CHANNELS.SYSTEM_TAKE_ICON_CHANGE_NOTICE, () => takeIconChangeNotice());
   ipcMain.handle(IPC_CHANNELS.SYSTEM_OLD_STATE_NOTICE, () => oldStateNeedsMove(defaultOldStateProbe(loadSettings(), getAppDataDir())));
-
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_PICK_FOLDER, async (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
-    const result = await dialog.showOpenDialog(win as BrowserWindow, {
-      title: 'Open Folder as Workspace',
-      properties: ['openDirectory', 'createDirectory'],
-    });
-    if (result.canceled || result.filePaths.length === 0) {
-      return { canceled: true };
-    }
-    return { path: result.filePaths[0] };
-  });
 }
 
 /**

@@ -29,15 +29,11 @@ export async function openTerminalFileLink(surfaceId: SurfaceId, path: string): 
     return;
   }
 
+  // A file remotea cannot show as text is left alone: nothing on this computer
+  // is ever launched from text a host or an agent printed.
   if (target.viewable) {
-    const failure = await openInPreviewTab(owner.workspaceId, owner.paneId, target.absPath, target.name, {
+    await openInPreviewTab(owner.workspaceId, owner.paneId, target.absPath, target.name, {
       keep: false, surfaceId, relPath: target.relPath,
     });
-    if (failure !== 'binary' && failure !== 'too_large') return;
   }
-  // Never launch the default app from a terminal link: the text is whatever a
-  // repo, a remote host or an agent printed, and a Ctrl+click on a .docm or an
-  // .iso would run or mount it in one gesture. The explorer's "Open in default
-  // app" stays a deliberate menu choice; here the file is only revealed.
-  await window.remotea?.explorer?.reveal?.(surfaceId, target.relPath);
 }

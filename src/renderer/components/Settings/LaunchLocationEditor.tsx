@@ -1,28 +1,34 @@
 import { useT } from '../../i18n';
 import { executionLocationText, executionWarningText } from '../../utils/execution-location-text';
-import { useEffect, useId } from 'react';
+import { useEffect } from 'react';
 import { decodeLaunch, encodeLaunch, launchWarnings } from '../../../shared/execution-location';
 import { startRemoteHostStatus, useRemoteHosts } from '../../remote-sessions/status';
 
-/** Edits separate launch concepts while retaining existing profiles/layout formats. */
+/**
+ * Picks the host a launch runs on, and the command it starts there. Terminals
+ * open on remote hosts only, so the choices are the hosts, plus "inherit" for
+ * a profile that follows its workspace. A launch saved for this computer names
+ * no host: a profile shows it as inheriting, and picking a host replaces it.
+ */
 export default function LaunchLocationEditor({ shell, cwd, inherit = false, onChange }: { shell?: string; cwd?: string; inherit?: boolean; onChange: (shell: string) => void }) {
   const t = useT();
-  const shellListId = useId();
   useEffect(() => startRemoteHostStatus(), []);
   const { hosts, loaded, loadError } = useRemoteHosts();
   const { location, command } = decodeLaunch(shell);
-  const value = inherit && !shell ? '__inherit' : location.kind === 'remote' ? location.hostId : '';
+  const hostId = location.kind === 'remote' ? location.hostId : '';
+  const value = hostId || (inherit ? '__inherit' : '');
   return <>
-    <label>{t('execution.location')} <select className="settings-select" value={value} onChange={(e) => onChange(e.target.value === '__inherit' ? '' : e.target.value ? encodeLaunch({ kind: 'remote', hostId: e.target.value }, '') : 'local:')}>
+    <label>{t('execution.location')} <select className="settings-select" value={value} onChange={(e) => onChange(e.target.value === '__inherit' ? '' : encodeLaunch({ kind: 'remote', hostId: e.target.value }, ''))}>
       {inherit && <option value="__inherit">{t('execution.inherit')}</option>}
-      <option value="">{t('execution.local')}</option>
-      {value && value !== '__inherit' && !hosts[value] && <option value={value}>{t(loaded && !loadError ? 'execution.missingHost' : 'execution.savedHost').replace('{host}', value)}</option>}
+      {hostId && !hosts[hostId] && <option value={hostId}>{t(loaded && !loadError ? 'execution.missingHost' : 'execution.savedHost').replace('{host}', hostId)}</option>}
       {Object.values(hosts).map((host) => <option key={host.id} value={host.id}>{host.name}</option>)}
     </select></label>
-    <label hidden={value === '__inherit'}>{t(location.kind === 'local' ? 'execution.shell' : 'execution.command')} <input className="settings-input" list={location.kind === 'local' ? shellListId : undefined} value={command} onChange={(e) => onChange(encodeLaunch(location, e.target.value) || 'local:')} /></label>
-    <datalist id={shellListId}>{['powershell.exe', 'pwsh.exe', 'cmd.exe', 'bash.exe', 'wsl.exe'].map((command) => <option key={command} value={command} />)}</datalist>
-    <p className="settings-hint">{value === '__inherit' ? t('execution.inheritHint') : t('execution.directoryScope').replace('{location}', executionLocationText(t, location, hosts))}</p>
-    {value !== '__inherit' && <p className="settings-hint">{t(location.kind === 'local' ? 'execution.localReadiness' : 'execution.hostReadiness')}</p>}
+    {location.kind === 'remote' && <>
+      <label>{t('execution.command')} <input className="settings-input" value={command} onChange={(e) => onChange(encodeLaunch(location, e.target.value))} /></label>
+      <p className="settings-hint">{t('execution.directoryScope').replace('{location}', executionLocationText(t, location, hosts))}</p>
+      <p className="settings-hint">{t('execution.hostReadiness')}</p>
+    </>}
+    {value === '__inherit' && <p className="settings-hint">{t('execution.inheritHint')}</p>}
     {launchWarnings(shell, cwd, hosts, loaded && !loadError).map((warning) => <p role="status" className="settings-hint" key={warning}>{executionWarningText(t, warning, location)}</p>)}
   </>;
 }

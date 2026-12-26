@@ -120,7 +120,7 @@ describe('runDesktopMove', () => {
     expect(r.steps.slice(-3).map((s) => s.step)).toEqual(['right-click entry', 'old plugin files', 'marker']);
   });
 
-  it('moves the right-click entry only where it runs remotea', async () => {
+  it('removes the old right-click entry only where it runs remotea, and registers nothing in its place', async () => {
     const { home, appDataDir } = setup();
     const commands: Record<string, string | null> = {
       Directory: '"C:\\Users\\x\\AppData\\Local\\Programs\\remotea\\remotea.exe" "%V"',
@@ -128,17 +128,17 @@ describe('runDesktopMove', () => {
       Drive: null,
     };
     const removed: string[] = [];
-    const installNew = vi.fn();
     const registry: MoveRegistry = {
       roots: Object.keys(commands),
       oldCommand: (root) => commands[root],
       removeOld: (root) => { removed.push(root); },
-      installNew,
     };
     const r = await runDesktopMove(deps({ home, appDataDir, registry }));
     expect(removed).toEqual(['Directory']);
-    expect(installNew).toHaveBeenCalledTimes(1);
-    expect(r.steps.find((s) => s.step === 'right-click entry')?.detail).toContain('not remotea\'s');
+    const detail = r.steps.find((s) => s.step === 'right-click entry')?.detail;
+    expect(detail).toContain('removed shell\\wmux for Directory');
+    expect(detail).not.toContain('shell\\remotea');
+    expect(detail).toContain('not remotea\'s');
   });
 
   it('keeps old plugin files when the answer is no, and lists them', async () => {

@@ -32,11 +32,6 @@ export const hi: Translation = {
     'साइडबार, टैब बार और विंडो की चौखट को नियंत्रित करता है। टर्मिनल के रंग अलग से सेट होते हैं।',
   // सेटिंग्स — सामान्य पैनल — एक्सप्लोरर का कॉन्टेक्स्ट मेन्यू
   'settings.general.shellSection': 'Windows Explorer',
-  'settings.general.contextMenu': 'फ़ोल्डर के कॉन्टेक्स्ट मेन्यू में "Open in remotea" जोड़ें',
-  'settings.general.contextMenuLabel': 'Open in remotea',
-  'settings.general.contextMenuHint':
-    'पथ पेस्ट करने के बजाय, फ़ोल्डर — या उसकी खाली जगह — पर राइट-क्लिक करके उसे वर्कस्पेस के रूप में खोलें। Windows 11 पर यह "Show more options" (Shift+F10) के नीचे दिखता है; आधुनिक टॉप-लेवल मेन्यू के लिए साइन किया हुआ MSIX पैकेज चाहिए। केवल HKCU में लिखता है, इसलिए एडमिन अधिकार की ज़रूरत नहीं।',
-  'settings.general.contextMenuFailed': 'कॉन्टेक्स्ट मेन्यू की प्रविष्टि अपडेट नहीं की जा सकी।',
   // सेटिंग्स — सामान्य पैनल — कस्टम बैकग्राउंड (issue #89)
   'settings.general.customBgSection': 'कस्टम बैकग्राउंड',
   'settings.general.customBgEnable': 'कस्टम बैकग्राउंड सक्षम करें',
@@ -109,8 +104,6 @@ export const hi: Translation = {
   'markdown.copyPathHint': 'पूरा पथ कॉपी करने के लिए क्लिक करें',
   'markdown.copiedPath': 'पथ कॉपी हो गया',
   'markdown.reload': 'डिस्क से पुनः लोड करें',
-  'markdown.reveal': 'फ़ाइल एक्सप्लोरर में दिखाएँ',
-  'markdown.openInApp': 'डिफ़ॉल्ट ऐप में खोलें',
   'markdown.moreActions': 'अधिक क्रियाएँ',
   'markdown.noFile': 'किसी फ़ाइल से जुड़ा नहीं',
   'markdown.empty': 'कोई सामग्री नहीं। सामग्री जोड़ने के लिए remotea markdown set उपयोग करें, या फ़ाइल यहाँ ड्रॉप करें।',
@@ -156,8 +149,6 @@ export const hi: Translation = {
   'surfaceTab.splitLayout': 'विभाजन लेआउट…',
   'surfaceTab.closePane': 'पैन बंद करें ({binding})',
   'surfaceTab.duplicateTab': 'टैब डुप्लिकेट करें',
-  'surfaceTab.profileProject': 'प्रोजेक्ट प्रोफ़ाइल (.remotea.json)',
-  'surfaceTab.profileGlobal': 'ग्लोबल प्रोफ़ाइल',
   'surfaceTab.splitRight': 'दाईं ओर विभाजित करें',
   'surfaceTab.splitDown': 'नीचे विभाजित करें',
   'surfaceTab.rename': 'नाम बदलें',
@@ -244,7 +235,6 @@ export const hi: Translation = {
   'shortcutAction.newWindow': 'नई विंडो',
   'shortcutAction.closeWorkspace': 'वर्कस्पेस बंद करें',
   'shortcutAction.closeWindow': 'विंडो बंद करें',
-  'shortcutAction.openFolder': 'फ़ोल्डर खोलें',
   'shortcutAction.toggleSidebar': 'साइडबार टॉगल करें',
   'shortcutAction.nextWorkspace': 'अगला वर्कस्पेस',
   'shortcutAction.prevWorkspace': 'पिछला वर्कस्पेस',
@@ -277,7 +267,6 @@ export const hi: Translation = {
   'shortcutAction.commandPalette': 'कमांड पैलेट',
   'shortcutAction.openMarkdownPanel': 'markdown पैनल खोलें',
   'shortcutAction.toggleMarkdownSource': 'markdown स्रोत दृश्य टॉगल करें',
-  'shortcutAction.openDiffPanel': 'diff पैनल खोलें',
   'shortcutAction.reopenClosedSurface': 'बंद टैब फिर खोलें',
   'shortcutAction.findNext': 'अगला खोजें',
   'shortcutAction.findPrevious': 'पिछला खोजें',
@@ -300,9 +289,6 @@ export const hi: Translation = {
   'explorer.truncated': 'पहली {count} प्रविष्टियाँ दिखाई जा रही हैं',
   'explorer.notViewable': 'remotea केवल टेक्स्ट फ़ाइलें खोल सकता है',
   'explorer.copyPath': 'पथ कॉपी करें',
-  'explorer.viewChanges': 'बदलाव देखें',
-  'explorer.reveal': 'फ़ाइल एक्सप्लोरर में दिखाएँ',
-  'explorer.openInApp': 'डिफ़ॉल्ट ऐप में खोलें',
   'explorer.error.no_root': 'इस पैन ने अभी तक कार्यशील डायरेक्टरी नहीं बताई है',
   'explorer.error.remote': 'यह पैन SSH सत्र में है',
   'explorer.error.invalid_path': 'वह पथ अनुमत नहीं है',
@@ -334,15 +320,6 @@ export const hi: Translation = {
   // सेटिंग्स — त्वरित-लॉन्च प्रोफ़ाइल पैनल
   'settings.quickLaunch.title': 'त्वरित-लॉन्च प्रोफ़ाइल',
   'settings.quickLaunch.hintPart1': 'हर पैन के बगल में ',
-  'settings.quickLaunch.hintPart2':
-    ' ड्रॉपडाउन में दिखने वाले वन-क्लिक टैब प्रीसेट। टर्मिनल प्रोफ़ाइल शेल चुन सकती है और डायरेक्टरी में स्वतः ',
-  'settings.quickLaunch.hintPart3':
-    ' प्रवेश करके स्टार्टअप कमांड चला सकती है। प्रोजेक्ट-विशिष्ट प्रोफ़ाइल वर्कस्पेस रूट पर एक संस्करण-नियंत्रित',
-  'settings.quickLaunch.hintPart4': ' फ़ाइल में भी रह सकती हैं।',
-  'settings.quickLaunch.importFromWT': 'Windows Terminal से आयात करें',
-  'settings.quickLaunch.noWTProfiles': 'कोई Windows Terminal प्रोफ़ाइल नहीं मिली।',
-  'settings.quickLaunch.importedOne': 'Windows Terminal से {count} प्रोफ़ाइल आयात की गई।',
-  'settings.quickLaunch.importedMany': 'Windows Terminal से {count} प्रोफ़ाइलें आयात की गईं।',
   'settings.quickLaunch.noProfilesYet': 'अभी कोई प्रोफ़ाइल नहीं। नीचे एक जोड़ें।',
   'settings.quickLaunch.newProfileName': 'नई प्रोफ़ाइल',
   'settings.quickLaunch.namePlaceholder': 'नाम',
@@ -413,10 +390,6 @@ export const hi: Translation = {
   'settings.workspacePanel.autoReorder': 'सूचना पर स्वतः पुनः क्रमित करें',
   'settings.workspacePanel.restoreClaudeSessions': 'पुनर्स्थापना पर Claude Code सत्र फिर से शुरू करें',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'जब remotea कोई सत्र पुनर्स्थापित करता है, तो Claude Code चला रहे हर टर्मिनल को उसी डायरेक्टरी में `claude --resume` के साथ फिर से चलाता है। डिफ़ॉल्ट रूप से बंद: ऐसा हर पेन एक साथ एजेंट शुरू कर देता है। जिन पेन की बातचीत Claude के पास नहीं है उन्हें छोड़ दिया जाता है, और जिस Claude को आपने ठीक से बंद किया था वह फिर से शुरू नहीं होता।',
-  'settings.workspacePanel.autoOpenDiff': 'एजेंट संपादनों पर diff टैब स्वतः खोलें',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'जब कोई एजेंट फ़ाइलें संपादित या लिखता है, remotea निचले पैन में diff टैब दिखाता है। इसे बंद करने पर यह नहीं दिखेगा।',
-  'settings.workspacePanel.shellSection': 'शेल',
   'settings.workspacePanel.defaultShell': 'डिफ़ॉल्ट शेल',
   'settings.workspacePanel.shell.systemDefault': 'सिस्टम डिफ़ॉल्ट',
   'settings.workspacePanel.closeToTray': 'ट्रे में बंद करें',
@@ -524,7 +497,6 @@ export const hi: Translation = {
   'notificationSound.custom': 'कस्टम फ़ाइल',
   'notificationSound.none': 'कोई नहीं',
   // SplitPane — नए-टैब मेन्यू प्रोफ़ाइल बैज (छूटा हुआ)
-  'surfaceTab.profileBadge': 'प्रोजेक्ट',
   // साइडबार — किसी ब्लॉक किए गए एजेंट को उसके पैन से बाहर उत्तर देना (issue #128)
   'workspaceRow.answerSent': 'भेजा गया — प्रतीक्षा…',
   'workspaceRow.answerTitle': 'इस पैन पर स्विच किए बिना उत्तर दें',

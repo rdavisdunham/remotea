@@ -59,7 +59,8 @@ describe('HostActivityDialog mounted behavior', () => {
     expect(container.textContent).toContain('Phone access status is unavailable');
     await act(async () => useRemoteHosts.setState({ loaded: true }));
     expect(container.textContent).toContain('No remote hosts are configured');
-    expect(container.textContent).toContain('local terminals without adding one');
+    expect(container.textContent).toContain('Add one to open a terminal');
+    expect(container.textContent).not.toMatch(/This computer|local terminals/i);
   });
 
   it('does not call a failed host list a confirmed empty configuration', async () => {

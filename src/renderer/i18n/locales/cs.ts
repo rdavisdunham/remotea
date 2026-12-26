@@ -78,11 +78,6 @@ export const cs: Translation = {
     'Ovládá postranní panel, panel karet a rám okna. Barvy terminálu se nastavují zvlášť.',
   // Nastavení — panel Obecné — kontextová nabídka Průzkumníka
   'settings.general.shellSection': 'Windows Explorer',
-  'settings.general.contextMenu': 'Přidat „Open in remotea“ do kontextové nabídky složky',
-  'settings.general.contextMenuLabel': 'Open in remotea',
-  'settings.general.contextMenuHint':
-    'Klikněte pravým tlačítkem na složku — nebo na prázdné místo v ní — a otevřete ji jako pracovní prostor, místo vkládání cesty. Ve Windows 11 se položka zobrazuje pod „Zobrazit další možnosti“ (Shift+F10); moderní nabídka nejvyšší úrovně vyžaduje podepsaný balíček MSIX. Zapisuje se pouze do HKCU, takže nejsou potřeba práva správce.',
-  'settings.general.contextMenuFailed': 'Položku kontextové nabídky se nepodařilo aktualizovat.',
   // Nastavení — panel Obecné — vlastní pozadí (issue #89)
   'settings.general.customBgSection': 'Vlastní pozadí',
   'settings.general.customBgEnable': 'Povolit vlastní pozadí',
@@ -163,8 +158,6 @@ export const cs: Translation = {
   'markdown.copyPathHint': 'Kliknutím zkopírujete celou cestu',
   'markdown.copiedPath': 'Cesta zkopírována',
   'markdown.reload': 'Znovu načíst z disku',
-  'markdown.reveal': 'Zobrazit v Průzkumníku souborů',
-  'markdown.openInApp': 'Otevřít ve výchozí aplikaci',
   'markdown.moreActions': 'Další akce',
   'markdown.noFile': 'Není podložen souborem',
   'markdown.empty': 'Žádný obsah. Přidejte jej příkazem remotea markdown set, nebo sem přetáhněte soubor.',
@@ -210,8 +203,6 @@ export const cs: Translation = {
   'surfaceTab.splitLayout': 'Rozvržení rozdělení…',
   'surfaceTab.closePane': 'Zavřít panel ({binding})',
   'surfaceTab.duplicateTab': 'Duplikovat kartu',
-  'surfaceTab.profileProject': 'Profil projektu (.remotea.json)',
-  'surfaceTab.profileGlobal': 'Globální profil',
   'surfaceTab.splitRight': 'Rozdělit vpravo',
   'surfaceTab.splitDown': 'Rozdělit dolů',
   'surfaceTab.rename': 'Přejmenovat',
@@ -303,7 +294,6 @@ export const cs: Translation = {
   'shortcutAction.newWindow': 'Nové okno',
   'shortcutAction.closeWorkspace': 'Zavřít pracovní prostor',
   'shortcutAction.closeWindow': 'Zavřít okno',
-  'shortcutAction.openFolder': 'Otevřít složku',
   'shortcutAction.toggleSidebar': 'Přepnout postranní panel',
   'shortcutAction.nextWorkspace': 'Další pracovní prostor',
   'shortcutAction.prevWorkspace': 'Předchozí pracovní prostor',
@@ -336,7 +326,6 @@ export const cs: Translation = {
   'shortcutAction.commandPalette': 'Paleta příkazů',
   'shortcutAction.openMarkdownPanel': 'Otevřít panel Markdown',
   'shortcutAction.toggleMarkdownSource': 'Přepnout zobrazení zdroje Markdown',
-  'shortcutAction.openDiffPanel': 'Otevřít panel Diff',
   'shortcutAction.reopenClosedSurface': 'Znovu otevřít zavřenou kartu',
   'shortcutAction.findNext': 'Najít další',
   'shortcutAction.findPrevious': 'Najít předchozí',
@@ -359,9 +348,6 @@ export const cs: Translation = {
   'explorer.truncated': 'Zobrazeno prvních {count} položek',
   'explorer.notViewable': 'remotea umí otevřít jen textové soubory',
   'explorer.copyPath': 'Kopírovat cestu',
-  'explorer.viewChanges': 'Zobrazit změny',
-  'explorer.reveal': 'Zobrazit v Průzkumníku souborů',
-  'explorer.openInApp': 'Otevřít ve výchozí aplikaci',
   'explorer.error.no_root': 'Tento panel zatím nenahlásil pracovní adresář',
   'explorer.error.remote': 'Tento panel je v relaci SSH',
   'explorer.error.invalid_path': 'Tato cesta není povolena',
@@ -393,15 +379,6 @@ export const cs: Translation = {
   // Nastavení — panel profilů rychlého spuštění
   'settings.quickLaunch.title': 'Profily rychlého spuštění',
   'settings.quickLaunch.hintPart1': 'Předvolby karet jedním kliknutím, zobrazené v rozbalovací nabídce ',
-  'settings.quickLaunch.hintPart2':
-    ' vedle každého panelu. Profil terminálu může zvolit shell, automaticky přejít příkazem ',
-  'settings.quickLaunch.hintPart3':
-    ' do adresáře a spustit startovní příkazy. Profily specifické pro projekt mohou být uloženy také v souboru',
-  'settings.quickLaunch.hintPart4': ' v kořeni pracovního prostoru.',
-  'settings.quickLaunch.importFromWT': 'Importovat z Windows Terminal',
-  'settings.quickLaunch.noWTProfiles': 'Nebyly nalezeny žádné profily Windows Terminal.',
-  'settings.quickLaunch.importedOne': 'Importován {count} profil z Windows Terminal.',
-  'settings.quickLaunch.importedMany': 'Importováno {count} profilů z Windows Terminal.',
   'settings.quickLaunch.noProfilesYet': 'Zatím žádné profily. Přidejte jeden níže.',
   'settings.quickLaunch.newProfileName': 'Nový profil',
   'settings.quickLaunch.namePlaceholder': 'Název',
@@ -473,10 +450,6 @@ export const cs: Translation = {
   'settings.workspacePanel.autoReorder': 'Automaticky přeřadit při oznámení',
   'settings.workspacePanel.restoreClaudeSessions': 'Obnovit relace Claude Code při obnovení',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'Když remotea obnoví relaci, spustí znovu každý terminál, ve kterém běžel Claude Code, příkazem `claude --resume` v původním adresáři. Ve výchozím stavu vypnuto: každý takový panel hned spustí agenta. Panely, jejichž konverzaci už Claude nemá, se přeskočí, a Claude, který jste řádně ukončili, se neobnoví.',
-  'settings.workspacePanel.autoOpenDiff': 'Automaticky otevřít kartu Diff při úpravách agenta',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'Když agent upravuje nebo zapisuje soubory, remotea otevře kartu Diff ve spodním panelu. Vypnutím této volby se přestane zobrazovat.',
-  'settings.workspacePanel.shellSection': 'Shell',
   'settings.workspacePanel.defaultShell': 'Výchozí shell',
   'settings.workspacePanel.shell.systemDefault': 'Výchozí systémový',
   // Záložní karta ErrorBoundary
@@ -561,7 +534,6 @@ export const cs: Translation = {
   'git.vsIndex': 'pracovní strom vs index',
   'git.section.conflicted': 'Konflikty',
   'surfaceLabel.git': 'Git',
-  'shortcutAction.openGitPanel': 'Otevřít zobrazení Git',
   // Terminál — režim kopírování, panel hledání, upozornění zvonkem
   'terminal.bell': 'Zvonek terminálu',
   'terminal.uploadFailed': 'Nahrání na {host} selhalo: {reason}',
@@ -637,7 +609,6 @@ export const cs: Translation = {
   'notificationSound.custom': 'Vlastní soubor',
   'notificationSound.none': 'Žádný',
   // SplitPane — odznak profilu v nabídce nové karty (dodatečný text)
-  'surfaceTab.profileBadge': 'projekt',
   // Postranní panel — odpověď zablokovanému agentovi mimo jeho panel (issue #128)
   'workspaceRow.answerSent': 'Odesláno — čeká se…',
   'workspaceRow.answerTitle': 'Odpovědět bez přepnutí na tento panel',
@@ -765,7 +736,6 @@ export const cs: Translation = {
   'titlebar.restore': 'Obnovit',
   'titlebar.close': 'Zavřít',
   'settings.general.transparencyRestart': 'Změna se projeví po restartu remotea.',
-  'palette.openWorkspaceFile': 'Otevřít soubor pracovního prostoru… (remotea.workspace.json)',
   'titlebar.focusMode': 'Režim soustředění: ztlumit všechny panely kromě aktivního',
   // Historie verzí
   'settings.tab.changelog': 'Historie verzí',
@@ -851,10 +821,6 @@ export const cs: Translation = {
   'settings.workspacePanel.explorerOpenByDefaultHint':
     'Otevírá průzkumník souborů napravo v každém pracovním prostoru s aktuálními počty přidaných a odstraněných řádků u souborů a přehledem souborů upravovaných agentem. Funguje v libovolné složce: repozitář Git se porovnává s posledním commitem, ostatní složky se stavem při otevření panelu. Když průzkumník v pracovním prostoru zavřete, zůstane v něm zavřený. Vypnutím této volby ho skryjete všude. Pokud terminály pracovního prostoru ještě neoznámily adresář, průzkumník se neotevře.',
   'settings.workspacePanel.defaultCwd': 'Výchozí adresář',
-  'settings.workspacePanel.defaultCwdPlaceholder': 'Aktuální adresář (např. ~\\projects)',
-  'settings.workspacePanel.browse': 'Procházet…',
-  'settings.workspacePanel.defaultCwdHint':
-    'Adresář nového terminálu, pokud není určen jinak. Rozdělené panely, „Open in remotea“, --cwd a obnovené relace si ponechávají vlastní adresář. ~ a %VARIABLES% se rozbalí; prázdná hodnota zachová dosavadní chování.',
   // Pracovní prostor — rozložení a uložené předvolby
   'settings.workspacePanel.newWorkspaceSection': 'Nový pracovní prostor',
   'settings.workspacePanel.newWorkspaceHint':

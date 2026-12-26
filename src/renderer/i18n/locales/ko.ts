@@ -36,11 +36,6 @@ export const ko: Translation = {
     '사이드바, 탭 바, 창 테두리에 적용됩니다. 터미널 색상은 별도로 설정합니다.',
   // 설정 — 일반 패널 — 탐색기 오른쪽 클릭 메뉴
   'settings.general.shellSection': 'Windows 탐색기',
-  'settings.general.contextMenu': '폴더 오른쪽 클릭 메뉴에 "remotea에서 열기" 추가',
-  'settings.general.contextMenuLabel': 'remotea에서 열기',
-  'settings.general.contextMenuHint':
-    '폴더나 폴더의 빈 공간을 오른쪽 클릭하면 경로를 붙여넣지 않고 바로 작업 공간으로 열 수 있습니다. Windows 11에서는 "추가 옵션 표시"(Shift+F10) 안에 나타나며, 최신 최상위 메뉴에는 서명된 MSIX 패키지가 필요합니다. HKCU에만 기록하므로 관리자 권한은 필요하지 않습니다.',
-  'settings.general.contextMenuFailed': '오른쪽 클릭 메뉴 항목을 업데이트하지 못했습니다.',
   // 설정 — 일반 패널 — 사용자 지정 배경 (issue #89)
   'settings.general.customBgSection': '사용자 지정 배경',
   'settings.general.customBgEnable': '사용자 지정 배경 사용',
@@ -113,8 +108,6 @@ export const ko: Translation = {
   'markdown.copyPathHint': '클릭하면 전체 경로를 복사합니다',
   'markdown.copiedPath': '경로가 복사됨',
   'markdown.reload': '디스크에서 다시 불러오기',
-  'markdown.reveal': '파일 탐색기에서 보기',
-  'markdown.openInApp': '기본 앱으로 열기',
   'markdown.moreActions': '추가 작업',
   'markdown.noFile': '파일과 연결되어 있지 않습니다',
   'markdown.empty':
@@ -161,8 +154,6 @@ export const ko: Translation = {
   'surfaceTab.splitLayout': '분할 레이아웃…',
   'surfaceTab.closePane': '창 닫기 ({binding})',
   'surfaceTab.duplicateTab': '탭 복제',
-  'surfaceTab.profileProject': '프로젝트 프로필 (.remotea.json)',
-  'surfaceTab.profileGlobal': '전역 프로필',
   'surfaceTab.splitRight': '오른쪽으로 분할',
   'surfaceTab.splitDown': '아래로 분할',
   'surfaceTab.rename': '이름 변경',
@@ -250,7 +241,6 @@ export const ko: Translation = {
   'shortcutAction.newWindow': '새 윈도우',
   'shortcutAction.closeWorkspace': '작업 공간 닫기',
   'shortcutAction.closeWindow': '윈도우 닫기',
-  'shortcutAction.openFolder': '폴더 열기',
   'shortcutAction.toggleSidebar': '사이드바 전환',
   'shortcutAction.nextWorkspace': '다음 작업 공간',
   'shortcutAction.prevWorkspace': '이전 작업 공간',
@@ -283,7 +273,6 @@ export const ko: Translation = {
   'shortcutAction.commandPalette': '명령 팔레트',
   'shortcutAction.openMarkdownPanel': '마크다운 패널 열기',
   'shortcutAction.toggleMarkdownSource': '마크다운 소스 보기 전환',
-  'shortcutAction.openDiffPanel': '변경 사항 패널 열기',
   'shortcutAction.reopenClosedSurface': '닫은 탭 다시 열기',
   'shortcutAction.findNext': '다음 찾기',
   'shortcutAction.findPrevious': '이전 찾기',
@@ -306,9 +295,6 @@ export const ko: Translation = {
   'explorer.truncated': '처음 {count}개 항목만 표시합니다',
   'explorer.notViewable': 'remotea는 텍스트 파일만 열 수 있습니다',
   'explorer.copyPath': '경로 복사',
-  'explorer.viewChanges': '변경 사항 보기',
-  'explorer.reveal': '파일 탐색기에서 보기',
-  'explorer.openInApp': '기본 앱으로 열기',
   'explorer.error.no_root': '이 창은 아직 작업 디렉터리를 보고하지 않았습니다',
   'explorer.error.remote': '이 창은 SSH 세션 안에 있습니다',
   'explorer.error.invalid_path': '허용되지 않는 경로입니다',
@@ -342,15 +328,6 @@ export const ko: Translation = {
   // 한 문장의 조각입니다. 한국어 어순에 맞게 조각별 내용을 재배치했습니다.
   'settings.quickLaunch.title': '빠른 실행 프로필',
   'settings.quickLaunch.hintPart1': '각 창 옆의 ',
-  'settings.quickLaunch.hintPart2':
-    ' 드롭다운에 표시되는 원클릭 탭 프리셋입니다. 터미널 프로필은 셸을 지정하고 원하는 디렉터리로 자동 ',
-  'settings.quickLaunch.hintPart3':
-    ' 한 뒤 시작 명령을 실행할 수 있습니다. 프로젝트별 프로필은 작업 공간 루트에 커밋한',
-  'settings.quickLaunch.hintPart4': ' 파일에 둘 수도 있습니다.',
-  'settings.quickLaunch.importFromWT': 'Windows Terminal에서 가져오기',
-  'settings.quickLaunch.noWTProfiles': 'Windows Terminal 프로필을 찾을 수 없습니다.',
-  'settings.quickLaunch.importedOne': 'Windows Terminal에서 프로필 {count}개를 가져왔습니다.',
-  'settings.quickLaunch.importedMany': 'Windows Terminal에서 프로필 {count}개를 가져왔습니다.',
   'settings.quickLaunch.noProfilesYet': '아직 프로필이 없습니다. 아래에서 추가하세요.',
   'settings.quickLaunch.newProfileName': '새 프로필',
   'settings.quickLaunch.namePlaceholder': '이름',
@@ -421,10 +398,6 @@ export const ko: Translation = {
   'settings.workspacePanel.autoReorder': '알림이 오면 자동으로 정렬',
   'settings.workspacePanel.restoreClaudeSessions': '복원 시 Claude Code 세션 재개',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'remotea가 세션을 복원할 때 Claude Code가 실행 중이던 각 터미널을 원래 디렉터리에서 `claude --resume`으로 다시 실행합니다. 기본값은 꺼짐입니다. 해당 창들이 한꺼번에 에이전트를 시작하기 때문입니다. Claude에 대화가 남아 있지 않은 창은 건너뛰며, 정상적으로 종료한 Claude는 재개되지 않습니다.',
-  'settings.workspacePanel.autoOpenDiff': '에이전트가 파일을 편집하면 변경 사항 탭 자동 열기',
-  'settings.workspacePanel.autoOpenDiffHint':
-    '에이전트가 파일을 편집하거나 새로 쓰면 remotea가 아래쪽 창에 변경 사항 탭을 띄웁니다. 끄면 더 이상 나타나지 않습니다.',
-  'settings.workspacePanel.shellSection': '셸',
   'settings.workspacePanel.defaultShell': '기본 셸',
   'settings.workspacePanel.shell.systemDefault': '시스템 기본값',
   'settings.workspacePanel.closeToTray': '닫을 때 트레이로 숨기기',
@@ -533,7 +506,6 @@ export const ko: Translation = {
   'notificationSound.custom': '사용자 지정 파일',
   'notificationSound.none': '없음',
   // SplitPane — 새 탭 메뉴의 프로필 배지
-  'surfaceTab.profileBadge': '프로젝트',
   // 사이드바 — 창 밖에서 대기 중인 에이전트에 응답 (issue #128)
   'workspaceRow.answerSent': '전송됨 — 대기 중…',
   'workspaceRow.answerTitle': '이 창으로 전환하지 않고 답변하기',

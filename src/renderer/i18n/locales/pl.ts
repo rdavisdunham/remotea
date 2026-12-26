@@ -32,11 +32,6 @@ export const pl: Translation = {
     'Steruje panelem bocznym, paskiem kart i ramą okna. Kolory terminala ustawia się osobno.',
   // Ustawienia — panel Ogólne — menu kontekstowe Eksploratora
   'settings.general.shellSection': 'Windows Explorer',
-  'settings.general.contextMenu': 'Dodaj „Open in remotea” do menu kontekstowego folderu',
-  'settings.general.contextMenuLabel': 'Open in remotea',
-  'settings.general.contextMenuHint':
-    'Kliknij prawym przyciskiem folder — albo puste miejsce obok — aby otworzyć go jako obszar roboczy, zamiast wklejać ścieżkę. W systemie Windows 11 pozycja znajduje się w „Pokaż więcej opcji” (Shift+F10); nowoczesne menu najwyższego poziomu wymaga podpisanego pakietu MSIX. Zapis tylko do HKCU, więc prawa administratora nie są potrzebne.',
-  'settings.general.contextMenuFailed': 'Nie udało się zaktualizować pozycji menu kontekstowego.',
   // Ustawienia — panel Ogólne — własne tło (issue #89)
   'settings.general.customBgSection': 'Własne tło',
   'settings.general.customBgEnable': 'Włącz własne tło',
@@ -109,8 +104,6 @@ export const pl: Translation = {
   'markdown.copyPathHint': 'Kliknij, aby skopiować pełną ścieżkę',
   'markdown.copiedPath': 'Skopiowano ścieżkę',
   'markdown.reload': 'Wczytaj ponownie z dysku',
-  'markdown.reveal': 'Pokaż w Eksploratorze plików',
-  'markdown.openInApp': 'Otwórz w aplikacji domyślnej',
   'markdown.moreActions': 'Więcej akcji',
   'markdown.noFile': 'Nie ma pliku źródłowego',
   'markdown.empty': 'Brak treści. Użyj remotea markdown set, aby dodać treść, albo upuść tu plik.',
@@ -156,8 +149,6 @@ export const pl: Translation = {
   'surfaceTab.splitLayout': 'Układ podziału…',
   'surfaceTab.closePane': 'Zamknij panel ({binding})',
   'surfaceTab.duplicateTab': 'Duplikuj kartę',
-  'surfaceTab.profileProject': 'Profil projektu (.remotea.json)',
-  'surfaceTab.profileGlobal': 'Profil globalny',
   'surfaceTab.splitRight': 'Podziel w prawo',
   'surfaceTab.splitDown': 'Podziel w dół',
   'surfaceTab.rename': 'Zmień nazwę',
@@ -244,7 +235,6 @@ export const pl: Translation = {
   'shortcutAction.newWindow': 'Nowe okno',
   'shortcutAction.closeWorkspace': 'Zamknij obszar roboczy',
   'shortcutAction.closeWindow': 'Zamknij okno',
-  'shortcutAction.openFolder': 'Otwórz folder',
   'shortcutAction.toggleSidebar': 'Przełącz panel boczny',
   'shortcutAction.nextWorkspace': 'Następny obszar roboczy',
   'shortcutAction.prevWorkspace': 'Poprzedni obszar roboczy',
@@ -277,7 +267,6 @@ export const pl: Translation = {
   'shortcutAction.commandPalette': 'Paleta poleceń',
   'shortcutAction.openMarkdownPanel': 'Otwórz panel Markdown',
   'shortcutAction.toggleMarkdownSource': 'Przełącz widok źródła Markdown',
-  'shortcutAction.openDiffPanel': 'Otwórz panel Diff',
   'shortcutAction.reopenClosedSurface': 'Ponownie otwórz zamkniętą kartę',
   'shortcutAction.findNext': 'Znajdź następny',
   'shortcutAction.findPrevious': 'Znajdź poprzedni',
@@ -300,9 +289,6 @@ export const pl: Translation = {
   'explorer.truncated': 'Wyświetlono pierwsze {count} pozycji',
   'explorer.notViewable': 'remotea może otwierać tylko pliki tekstowe',
   'explorer.copyPath': 'Kopiuj ścieżkę',
-  'explorer.viewChanges': 'Pokaż zmiany',
-  'explorer.reveal': 'Pokaż w Eksploratorze plików',
-  'explorer.openInApp': 'Otwórz w domyślnej aplikacji',
   'explorer.error.no_root': 'Ten panel nie zgłosił jeszcze katalogu roboczego',
   'explorer.error.remote': 'Ten panel działa w sesji SSH',
   'explorer.error.invalid_path': 'Ta ścieżka jest niedozwolona',
@@ -334,15 +320,6 @@ export const pl: Translation = {
   // Ustawienia — panel profili szybkiego uruchamiania
   'settings.quickLaunch.title': 'Profile szybkiego uruchamiania',
   'settings.quickLaunch.hintPart1': 'Presety kart w jednym kliknięciu pokazywane na liście ',
-  'settings.quickLaunch.hintPart2':
-    ' przy każdym panelu. Profil terminala może wybrać powłokę, automatycznie ',
-  'settings.quickLaunch.hintPart3':
-    ' do katalogu i uruchomić polecenia startowe. Profile dla konkretnego projektu mogą mieszkać w pliku',
-  'settings.quickLaunch.hintPart4': ' w katalogu głównym obszaru roboczego.',
-  'settings.quickLaunch.importFromWT': 'Importuj z Windows Terminal',
-  'settings.quickLaunch.noWTProfiles': 'Nie znaleziono profili Windows Terminal.',
-  'settings.quickLaunch.importedOne': 'Zaimportowano {count} profil z Windows Terminal.',
-  'settings.quickLaunch.importedMany': 'Zaimportowano {count} profili z Windows Terminal.',
   'settings.quickLaunch.noProfilesYet': 'Brak profili. Dodaj poniżej.',
   'settings.quickLaunch.newProfileName': 'Nowy profil',
   'settings.quickLaunch.namePlaceholder': 'Nazwa',
@@ -413,10 +390,6 @@ export const pl: Translation = {
   'settings.workspacePanel.autoReorder': 'Automatyczne sortowanie przy powiadomieniu',
   'settings.workspacePanel.restoreClaudeSessions': 'Wznów sesje Claude Code przy przywracaniu',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'Gdy remotea przywraca sesję, ponownie uruchamia każdy terminal, w którym działał Claude Code, poleceniem `claude --resume` w pierwotnym katalogu. Domyślnie wyłączone: każdy taki panel od razu uruchamia agenta. Panele, których rozmowy Claude już nie ma, są pomijane, a Claude zamknięty poprawnie nie jest wznawiany.',
-  'settings.workspacePanel.autoOpenDiff': 'Automatycznie otwieraj kartę Diff przy zmianach agenta',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'Gdy agent edytuje lub zapisuje pliki, remotea otwiera kartę Diff w dolnym panelu. Wyłącz, aby się nie pojawiała.',
-  'settings.workspacePanel.shellSection': 'Powłoka',
   'settings.workspacePanel.defaultShell': 'Domyślna powłoka',
   'settings.workspacePanel.shell.systemDefault': 'Domyślna systemowa',
   'settings.workspacePanel.closeToTray': 'Zamykaj do zasobnika',
@@ -524,7 +497,6 @@ export const pl: Translation = {
   'notificationSound.custom': 'Własny plik',
   'notificationSound.none': 'Brak',
   // SplitPane — plakietka profilu w menu nowych kart (pominięty tekst)
-  'surfaceTab.profileBadge': 'projekt',
   // Panel boczny — odpowiedź zablokowanemu agentowi spoza jego panelu (issue #128)
   'workspaceRow.answerSent': 'Wysłano — oczekiwanie…',
   'workspaceRow.answerTitle': 'Odpowiedz bez przełączania się na ten panel',

@@ -11,7 +11,6 @@ import { GLOBAL_IN_EDITOR, IGNORES_KEY_REPEAT, isEditableTarget } from './shortc
 import { matchIndexShortcut, resolveIndexTarget } from '../utils/index-shortcuts';
 import { isSafeToIntercept } from '../utils/shortcut-binding';
 import { followOutputFor, togglePinnedPromptFor, togglePromptOutlineFor } from '../store/prompt-actions';
-import { openGitView } from '../components/Git/open-git';
 import { useT } from '../i18n';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -336,16 +335,6 @@ export function useKeyboardShortcuts(
       }
     };
 
-    const openFolderAsWorkspace = () => {
-      void (async () => {
-        const res = await window.remotea?.system?.pickFolder?.();
-        if (!res || res.canceled || !res.path) return;
-        const segments = String(res.path).split(/[\\/]/).filter(Boolean);
-        const id = createWorkspace({ cwd: res.path, title: segments[segments.length - 1] || res.path });
-        if (id) selectWorkspace(id);
-      })();
-    };
-
     const fire = (eventName: string, detail?: unknown) =>
       document.dispatchEvent(new CustomEvent(eventName, detail ? { detail } : undefined));
 
@@ -364,7 +353,6 @@ export function useKeyboardShortcuts(
       // dialog (Hide on this device / End sessions on this host).
       closeWorkspace: () => { if (activeWorkspaceId) requestCloseWorkspace(activeWorkspaceId); },
       closeWindow: () => window.close(),
-      openFolder: openFolderAsWorkspace,
       toggleSidebar: () => toggleSidebar(),
       nextWorkspace: () => cycleWorkspace(1),
       prevWorkspace: () => cycleWorkspace(-1),
@@ -426,21 +414,6 @@ export function useKeyboardShortcuts(
       fontSizeReset: () => zoomFocusedPane(0),
       openSettings: () => onOpenSettings?.(true),
       openMarkdownPanel: () => { if (activeWorkspaceId && focusedPaneId) addSurface(activeWorkspaceId, focusedPaneId, 'markdown'); },
-      // Focus-or-create: the diff panel is a singleton view of the working tree,
-      // so if the focused pane already has a diff tab, jump to it rather than
-      // stacking a duplicate (the auto-open hook in App.tsx dedups the same way).
-      openDiffPanel: () => {
-        if (!activeWorkspaceId || !focusedPaneId) return;
-        const st = useStore.getState();
-        const ws = st.workspaces.find((w) => w.id === activeWorkspaceId);
-        const leaf = ws && findLeaf(ws.splitTree, focusedPaneId);
-        const existingIdx = leaf ? leaf.surfaces.findIndex((s) => s.type === 'diff') : -1;
-        if (leaf && existingIdx >= 0) st.selectSurface(activeWorkspaceId, focusedPaneId, existingIdx);
-        else st.addSurface(activeWorkspaceId, focusedPaneId, 'diff');
-      },
-      openGitPanel: () => {
-        if (activeWorkspaceId) openGitView(useStore.getState(), activeWorkspaceId, focusedPaneId);
-      },
       toggleExplorer: () => onToggleExplorer?.(),
       // commandPalette is opened by App.tsx's own listener; keep a no-op so we
       // still preventDefault on the combo. find/copyMode are short-circuited above.
@@ -480,7 +453,7 @@ export function useKeyboardShortcuts(
       // from being stolen — a concern that only exists while a terminal has
       // focus, matching xterm's own claimsKeyEvent check in useTerminal.ts.
       // Applied unconditionally here it also blocked non-whitelisted bare-Ctrl
-      // bindings (openFolder's default Ctrl+O) from firing ANYWHERE, including
+      // bindings from firing ANYWHERE, including
       // the sidebar and Settings, where there is no shell to protect.
       const overTerminal = !!(e.target as { closest?: (s: string) => unknown } | null)?.closest?.('.xterm');
       if (overTerminal && !isSafeToIntercept(e)) return;

@@ -27,11 +27,6 @@ export const es: Translation = {
   'settings.general.appearanceHint':
     'Controla la barra lateral, la barra de pestañas y el marco de la ventana. Los colores del terminal se configuran por separado.',
   'settings.general.shellSection': 'Explorador de Windows',
-  'settings.general.contextMenu': 'Añadir «Abrir en remotea» al menú contextual de las carpetas',
-  'settings.general.contextMenuLabel': 'Abrir en remotea',
-  'settings.general.contextMenuHint':
-    'Haz clic derecho en una carpeta —o en su espacio vacío— para abrirla como espacio de trabajo, en lugar de pegar la ruta. En Windows 11 aparece dentro de «Mostrar más opciones» (Mayús+F10); el menú moderno requiere un paquete MSIX firmado. Solo escribe en HKCU, así que no hacen falta permisos de administrador.',
-  'settings.general.contextMenuFailed': 'No se pudo actualizar la entrada del menú contextual.',
   'settings.general.customBgSection': 'Fondo personalizado',
   'settings.general.customBgEnable': 'Activar el fondo personalizado',
   'settings.general.customBgCss': 'Fondo (CSS)',
@@ -98,8 +93,6 @@ export const es: Translation = {
   'markdown.copyPathHint': 'Haz clic para copiar la ruta completa',
   'markdown.copiedPath': 'Ruta copiada',
   'markdown.reload': 'Recargar desde el disco',
-  'markdown.reveal': 'Mostrar en el Explorador de archivos',
-  'markdown.openInApp': 'Abrir en la aplicación predeterminada',
   'markdown.moreActions': 'Más acciones',
   'markdown.noFile': 'Sin archivo asociado',
   'markdown.empty':
@@ -146,8 +139,6 @@ export const es: Translation = {
   'surfaceTab.splitLayout': 'Diseño de división…',
   'surfaceTab.closePane': 'Cerrar panel ({binding})',
   'surfaceTab.duplicateTab': 'Duplicar pestaña',
-  'surfaceTab.profileProject': 'Perfil de proyecto (.remotea.json)',
-  'surfaceTab.profileGlobal': 'Perfil global',
   'surfaceTab.splitRight': 'Dividir a la derecha',
   'surfaceTab.splitDown': 'Dividir abajo',
   'surfaceTab.rename': 'Renombrar',
@@ -234,7 +225,6 @@ export const es: Translation = {
   'shortcutAction.newWindow': 'Nueva ventana',
   'shortcutAction.closeWorkspace': 'Cerrar espacio de trabajo',
   'shortcutAction.closeWindow': 'Cerrar ventana',
-  'shortcutAction.openFolder': 'Abrir carpeta',
   'shortcutAction.toggleSidebar': 'Mostrar/ocultar barra lateral',
   'shortcutAction.nextWorkspace': 'Siguiente espacio de trabajo',
   'shortcutAction.prevWorkspace': 'Espacio de trabajo anterior',
@@ -267,7 +257,6 @@ export const es: Translation = {
   'shortcutAction.commandPalette': 'Paleta de comandos',
   'shortcutAction.openMarkdownPanel': 'Abrir panel markdown',
   'shortcutAction.toggleMarkdownSource': 'Alternar vista de fuente markdown',
-  'shortcutAction.openDiffPanel': 'Abrir panel diff',
   'shortcutAction.reopenClosedSurface': 'Reabrir pestaña cerrada',
   'shortcutAction.findNext': 'Buscar siguiente',
   'shortcutAction.findPrevious': 'Buscar anterior',
@@ -290,9 +279,6 @@ export const es: Translation = {
   'explorer.truncated': 'Mostrando las primeras {count} entradas',
   'explorer.notViewable': 'remotea solo puede abrir archivos de texto',
   'explorer.copyPath': 'Copiar ruta',
-  'explorer.viewChanges': 'Ver cambios',
-  'explorer.reveal': 'Mostrar en el Explorador de archivos',
-  'explorer.openInApp': 'Abrir en la aplicación predeterminada',
   'explorer.error.no_root': 'Este panel aún no ha informado de un directorio de trabajo',
   'explorer.error.remote': 'Este panel está dentro de una sesión SSH',
   'explorer.error.invalid_path': 'Esa ruta no está permitida',
@@ -324,15 +310,6 @@ export const es: Translation = {
   // Ajustes — Panel de perfiles de inicio rápido
   'settings.quickLaunch.title': 'Perfiles de inicio rápido',
   'settings.quickLaunch.hintPart1': 'Preajustes de pestaña de un clic mostrados en el menú ',
-  'settings.quickLaunch.hintPart2':
-    ' junto a cada panel. Un perfil de terminal puede elegir un shell, entrar automáticamente con ',
-  'settings.quickLaunch.hintPart3':
-    ' en un directorio y ejecutar comandos de inicio. Los perfiles específicos de proyecto también pueden vivir en un archivo',
-  'settings.quickLaunch.hintPart4': ' confirmado en la raíz de un espacio de trabajo.',
-  'settings.quickLaunch.importFromWT': 'Importar desde Windows Terminal',
-  'settings.quickLaunch.noWTProfiles': 'No se encontraron perfiles de Windows Terminal.',
-  'settings.quickLaunch.importedOne': 'Se importó {count} perfil desde Windows Terminal.',
-  'settings.quickLaunch.importedMany': 'Se importaron {count} perfiles desde Windows Terminal.',
   'settings.quickLaunch.noProfilesYet': 'Aún no hay perfiles. Añade uno abajo.',
   'settings.quickLaunch.newProfileName': 'Nuevo perfil',
   'settings.quickLaunch.namePlaceholder': 'Nombre',
@@ -403,10 +380,6 @@ export const es: Translation = {
   'settings.workspacePanel.autoReorder': 'Reordenar automáticamente al notificar',
   'settings.workspacePanel.restoreClaudeSessions': 'Reanudar sesiones de Claude Code al restaurar',
   'settings.workspacePanel.restoreClaudeSessionsHint': 'Cuando remotea restaura una sesión, relanza cada terminal que ejecutaba Claude Code con `claude --resume`, en el directorio en el que estaba. Desactivado por defecto: cada panel de este tipo inicia un agente a la vez. Se omiten los paneles cuya conversación Claude ya no tiene, y un Claude que cerraste correctamente no se reanuda.',
-  'settings.workspacePanel.autoOpenDiff': 'Abrir automáticamente la pestaña diff en ediciones del agente',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'Cuando un agente edita o escribe archivos, remotea abre una pestaña diff en el panel inferior. Desactívalo para que deje de aparecer.',
-  'settings.workspacePanel.shellSection': 'Shell',
   'settings.workspacePanel.defaultShell': 'Shell predeterminado',
   'settings.workspacePanel.shell.systemDefault': 'Predeterminado del sistema',
   'settings.workspacePanel.closeToTray': 'Cerrar a la bandeja',
@@ -514,7 +487,6 @@ export const es: Translation = {
   'notificationSound.custom': 'Archivo personalizado',
   'notificationSound.none': 'Ninguno',
   // SplitPane — insignia de perfil en el menú de nueva pestaña (hueco aislado)
-  'surfaceTab.profileBadge': 'proyecto',
   // Barra lateral — responder a un agente bloqueado desde fuera de su panel (issue #128)
   'workspaceRow.answerSent': 'Enviado — esperando…',
   'workspaceRow.answerTitle': 'Responder sin cambiar a este panel',

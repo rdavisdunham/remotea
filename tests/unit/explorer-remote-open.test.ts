@@ -11,7 +11,7 @@ vi.mock('../../src/renderer/components/Explorer/use-explorer-diff', () => ({ use
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('remote explorer file activation', () => {
-  it('opens remote code through the terminal-bound reader while refusing full desktop diff', async () => {
+  it('opens remote code through the terminal-bound reader and never asks for a desktop diff', async () => {
     const original = window.remotea;
     const readCode = vi.fn().mockResolvedValue({ filePath: '/host/repo/app.ts', content: 'const remote = true;', mtimeMs: 4 });
     const desktopRead = vi.fn();
@@ -34,8 +34,8 @@ describe('remote explorer file activation', () => {
       const tree = useStore.getState().workspaces[0].splitTree;
       expect(tree.type === 'leaf' && tree.surfaces.find((surface) => surface.type === 'code')).toMatchObject({ codeRootSurfaceId: terminal, codeRelPath: 'app.ts', codeContent: 'const remote = true;' });
       expect(desktopRead).not.toHaveBeenCalled();
-      await act(async () => container.querySelector<HTMLElement>('.explorer-panel__diffbar')!.click());
-      expect(container.textContent).toContain('not routed to remote hosts');
+      // The change totals are a caption: nothing in the panel opens a diff tab.
+      expect(container.querySelector('button.explorer-panel__diffbar')).toBeNull();
       expect(desktopDiff).not.toHaveBeenCalled();
     } finally {
       act(() => root.unmount());

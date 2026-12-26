@@ -284,8 +284,8 @@ export interface ExplorerListOk {
    * — Git Bash reports `/c/Users/...`, and a PowerShell cwd can be a junction,
    * an 8.3 short name, or differently cased. Main normalizes and realpaths all
    * of those on the way in, so enumeration works either way, but a path the
-   * renderer concatenates from the REPORTED cwd is a path `markdown.readFile`,
-   * `markdown.reveal`, `markdown.openInApp` and the clipboard all choke on.
+   * renderer concatenates from the REPORTED cwd is a path `markdown.readFile`
+   * and the clipboard both choke on.
    */
   root: string;
   /** The listed directory relative to `root`, POSIX separators, '' for the root. */
@@ -424,8 +424,6 @@ export interface QuickLaunchProfile {
   cwd?: string;
   /** Terminal: commands run once after the PTY spawns. */
   startupCommands?: string[];
-  /** Provenance, set at load time (not persisted in config). */
-  source?: 'global' | 'project';
 }
 
 // Workspace
@@ -836,13 +834,9 @@ export const IPC_CHANNELS = {
   CONFIG_RELOAD_USER_CONFIG: 'config:reloadUserConfig',
   CONFIG_USER_CONFIG_UPDATED: 'config:userConfigUpdated',
   // System
-  SYSTEM_GET_SHELLS: 'system:getShells',
   SYSTEM_GET_FONTS: 'system:getFonts',
   SYSTEM_OPEN_EXTERNAL: 'system:openExternal',
   SYSTEM_GET_VERSION: 'system:getVersion',
-  SYSTEM_PICK_FOLDER: 'system:pickFolder',
-  SYSTEM_GET_CONTEXT_MENU: 'system:getContextMenu',
-  SYSTEM_SET_CONTEXT_MENU: 'system:setContextMenu',
   SYSTEM_GET_SHOULD_USE_DARK_COLORS: 'system:getShouldUseDarkColors',
   // Windows shell icon cache (issues #137/#226): the Explorer restart behind a
   // native confirm, and the once-per-update "your taskbar may lag" notice.
@@ -876,8 +870,6 @@ export const IPC_CHANNELS = {
   SESSION_SAVE_NAMED: 'session:save-named',
   SESSION_LOAD_NAMED: 'session:load-named',
   SESSION_LIST_NAMED: 'session:list-named',
-  /** Pick a remotea.workspace.json and open it (#284). Main does all of it. */
-  WORKSPACE_FILE_OPEN: 'workspace-file:open',
   SESSION_DELETE_NAMED: 'session:delete-named',
   // Auto-saved session (the rolling 30s snapshot the main process writes)
   SESSION_LOAD_AUTO: 'session:load-auto',
@@ -890,11 +882,8 @@ export const IPC_CHANNELS = {
   // Markdown viewer (issue #54) — file picker for the manual "open markdown" UI
   MARKDOWN_OPEN_FILE: 'markdown:open-file',
   // Markdown viewer (issue #116) — path-aware surfaces: re-read a known file
-  // (reload / drag-and-drop) plus the two read-only shell actions. All three go
-  // through the guards in main/markdown-file.ts.
+  // (reload / drag-and-drop), through the guards in main/markdown-file.ts.
   MARKDOWN_READ_FILE: 'markdown:read-file',
-  MARKDOWN_REVEAL: 'markdown:reveal',
-  MARKDOWN_OPEN_IN_APP: 'markdown:open-in-app',
   // F3 (issue #116) — the first renderer→disk writes in this surface. Both go
   // through the grant set in ./markdown-grants; save-as is also what mints a
   // grant for a surface that had no backing file.
@@ -918,11 +907,6 @@ export const IPC_CHANNELS = {
   // Distinct from MARKDOWN_READ_FILE, which takes a renderer-supplied absolute
   // path and mints nothing.
   EXPLORER_READ_MARKDOWN: 'explorer:read-markdown',
-  // Shell actions on a listed entry, jailed the same way. Their own channels
-  // rather than the markdown ones, whose extension whitelist silently rejects
-  // every ordinary source file the tree now offers.
-  EXPLORER_REVEAL: 'explorer:reveal',
-  EXPLORER_OPEN_IN_APP: 'explorer:open-in-app',
   TERMINAL_RESOLVE_FILE_LINK: 'terminal:resolve-file-link',
   // OSC 7 cwd report from a terminal's own output (#378). Takes the RAW
   // payload: main parses and gates it, so the allow-list sits on the trusted

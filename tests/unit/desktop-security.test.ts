@@ -195,8 +195,6 @@ describe('decidePermission', () => {
 /** Channels the preload names as string literals rather than via IPC_CHANNELS. */
 const LITERAL_CHANNELS = new Set([
   'toggle-devtools',
-  'config:getProjectProfiles',
-  'config:importWindowsTerminalProfiles',
   'config:getUserConfigPath',
   'notification:focus-surface',
   'notification:play-sound',

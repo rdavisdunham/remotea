@@ -35,10 +35,8 @@ describe('workspace list routing (#398)', () => {
     await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ workspaces: [] }));
   });
 
-  it('the CLI sends list-workspaces and workspace list to different methods', () => {
+  it('the CLI sends list-workspaces to the bridge\'s workspace listing', () => {
     const cli = fs.readFileSync(path.join(__dirname, '../../src/cli/remotea.ts'), 'utf-8');
     expect(cli).toMatch(/'list-workspaces': async \(\) => print\(await sendV2\('workspace\.list'\)\)/);
-    expect(cli).toMatch(/sub === 'list'\) \{\s*print\(await sendV2\('workspace\.list_manifests'/);
-    expect(WORKSPACE_MANIFEST_METHODS.has('workspace.list_manifests')).toBe(true);
   });
 });
