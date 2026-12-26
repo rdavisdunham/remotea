@@ -4,7 +4,6 @@ import SidebarSettings from './SidebarSettings';
 import WorkspaceSettings from './WorkspaceSettings';
 import TerminalSettings from './TerminalSettings';
 import NotificationSettings from './NotificationSettings';
-import BrowserSettings from './BrowserSettings';
 import KeyboardSettings from './KeyboardSettings';
 import PromptSettings from './PromptSettings';
 import QuickLaunchSettings from './QuickLaunchSettings';
@@ -15,18 +14,16 @@ import RemoteHostsSettings from './RemoteHostsSettings';
 import TeaAssistantSettings from './TeaAssistantSettings';
 import { useT, type TranslationKey } from '../../i18n';
 import '../../styles/settings.css';
-import AgentIntegrationSettings from './AgentIntegrationSettings';
 import SettingsScope from './SettingsScope';
-import { SETTINGS_GROUPS, searchSettings } from './settings-navigation';
+import { SETTINGS_GROUPS, resolveSettingsSection, searchSettings } from './settings-navigation';
 
 // Historical section IDs remain valid for callers and deep links.
-const TABS = ['General', 'Hosts', 'Sidebar', 'Workspace', 'Terminal', 'Prompts', 'Notifications', 'Browser', 'Profiles', 'Shortcuts', 'Remote', 'Changelog', 'Help', 'Agents', 'Tea'] as const;
+const TABS = ['General', 'Hosts', 'Sidebar', 'Workspace', 'Terminal', 'Prompts', 'Notifications', 'Profiles', 'Shortcuts', 'Remote', 'Changelog', 'Help', 'Tea'] as const;
 
 // Map each tab to its i18n key (issue #56). Typed as TranslationKey, not
 // string: the lookup is what reaches t(), so the keys are checked here.
 const TAB_LABEL_KEYS: Record<typeof TABS[number], TranslationKey> = {
   Tea: 'settings.tab.tea',
-  Agents: 'settings.integration.section',
   General: 'settings.tab.general',
   Hosts: 'settings.tab.hosts',
   Sidebar: 'settings.tab.sidebar',
@@ -34,7 +31,6 @@ const TAB_LABEL_KEYS: Record<typeof TABS[number], TranslationKey> = {
   Terminal: 'settings.tab.terminal',
   Prompts: 'settings.tab.prompts',
   Notifications: 'settings.tab.notifications',
-  Browser: 'settings.tab.browser',
   Profiles: 'settings.tab.profiles',
   Shortcuts: 'settings.tab.shortcuts',
   Remote: 'settings.tab.remote',
@@ -52,7 +48,7 @@ interface SettingsWindowProps {
 }
 
 export default function SettingsWindow({ onClose, initialTab, initialHostId }: SettingsWindowProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab ?? 'Terminal');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => resolveSettingsSection(initialTab));
   const t = useT();
   const [query, setQuery] = useState('');
   const matches = searchSettings(query, (key, fallback) => t(key as TranslationKey, fallback));
@@ -144,15 +140,6 @@ export default function SettingsWindow({ onClose, initialTab, initialHostId }: S
           </div>
           <div className="settings-content" ref={content} onClick={toggleFromLabel}>
             <SettingsScope section={activeTab} />
-            {activeTab === 'Agents' && (
-              <div className="settings-section">
-                <h3>{t('settings.alignment.agentsTitle')}</h3>
-                <p className="settings-hint">{t('settings.alignment.integrationScope')}</p>
-                <p className="settings-hint">{t('settings.alignment.eridaniAuthority')}</p>
-                <p className="settings-hint">{t('settings.alignment.activityHints')}</p>
-                <AgentIntegrationSettings />
-              </div>
-            )}
             {activeTab === 'General' && <GeneralSettings />}
             {activeTab === 'Hosts' && <RemoteHostsSettings />}
             {activeTab === 'Tea' && <TeaAssistantSettings initialHostId={initialHostId} onManageHosts={() => setActiveTab('Hosts')}/>}
@@ -161,7 +148,6 @@ export default function SettingsWindow({ onClose, initialTab, initialHostId }: S
             {activeTab === 'Terminal' && <TerminalSettings />}
             {activeTab === 'Prompts' && <PromptSettings />}
             {activeTab === 'Notifications' && <NotificationSettings />}
-            {activeTab === 'Browser' && <BrowserSettings />}
             {activeTab === 'Profiles' && <QuickLaunchSettings />}
             {activeTab === 'Shortcuts' && <KeyboardSettings />}
             {/* Mounted only while selected (#254): its getState/onState pair

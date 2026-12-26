@@ -32,7 +32,7 @@ import type { AdapterHooks } from './harness-adapters';
 import { applyQwenHooks, removeQwenHooksFrom } from '../../src/main/qwen-context';
 import { buildGrokHooks } from '../../src/main/grok-context';
 import { ensureAgyPlugin, getAgyPluginDir, removeAgyPlugin } from '../../src/main/agy-context';
-import { isRemoteaPluginFile } from '../../src/main/agent-plugin-file';
+import { isRemoteaPluginFile, PLUGIN_VERSION_RE } from '../../src/main/agent-plugin-file';
 import type { HookAgentStatus } from '../../src/shared/remote-host-protocol';
 import { countLegacyHookEntries, isLegacyRemoteaGrokHooksFile, stripLegacyHookEntries } from '../../src/shared/legacy-cleanup';
 import { LEGACY_OPENCODE_PLUGIN_EXPORT, LEGACY_PLUGIN_FILES } from '../../src/shared/legacy-names';
@@ -388,7 +388,7 @@ export function removeHooks(p: HookPaths = defaultHookPaths()): HookTarget[] {
 
 /** What `remotea doctor` checks per harness (read-only; never a key or a command line). */
 export interface AgentHookCheck {
-  agent: 'claude' | 'codex' | 'opencode';
+  agent: 'claude' | 'codex' | 'opencode' | 'agy';
   file: string;
   /** The agent's config folder exists (it is installed here). */
   present: boolean;
@@ -400,7 +400,7 @@ export interface AgentHookCheck {
   helperPath: boolean | null;
   /** The file could not be parsed. */
   unreadable?: boolean;
-  /** OpenCode: the plugin's content hash against the one this checkout ships. */
+  /** A plugin against the one this checkout ships: OpenCode's by content hash, Antigravity's by its version marker. */
   version?: { installed: string | null; bundled: string | null };
   /**
    * Codex 0.166+: Codex records a trust hash per hook entry in config.toml
@@ -462,7 +462,12 @@ export function codexTrust(configToml: string | null, hooksFile: string, handler
   return { trusted, disabled, total: handlers.length };
 }
 
-/** Claude Code's, Codex's and OpenCode's remotea hooks against what an install writes now. */
+/** The version a plugin file of ours is stamped with; null when the file is missing or carries none. */
+function markerOf(file: string): string | null {
+  return readText(file)?.match(PLUGIN_VERSION_RE)?.[1] ?? null;
+}
+
+/** Claude Code's, Codex's, OpenCode's and Antigravity's remotea hooks against what an install writes now. */
 export function agentHookChecks(p: HookPaths = defaultHookPaths()): AgentHookCheck[] {
   const script = path.join(p.cliDir, 'remotea-hook.js');
   const all = targets(p);
@@ -499,6 +504,17 @@ export function agentHookChecks(p: HookPaths = defaultHookPaths()): AgentHookChe
     expected: 1,
     helperPath: null,
     version: { installed: ours ? hashOf(oc.file) : null, bundled: hashOf(oc.source) },
+  });
+  const agy = all.find((x) => x.agent === 'agy')!;
+  const installed = markerOf(agy.file);
+  out.push({
+    agent: 'agy',
+    file: agy.file,
+    present: fs.existsSync(agy.dir),
+    entries: installed === null ? 0 : 1,
+    expected: 1,
+    helperPath: null,
+    version: { installed, bundled: markerOf(path.resolve(p.sourceDir, '..', 'agy-plugin', 'remotea-agy-hook.cjs')) },
   });
   return out;
 }

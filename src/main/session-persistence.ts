@@ -1,8 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getAppDataDir } from '../shared/instance';
-import type { BrowserHistory } from '../shared/browser-history';
-import type { EridaniTaskRef, WorktreeMetadata } from '../shared/types';
+import type { EridaniTaskRef } from '../shared/types';
 
 const APPDATA_DIR = getAppDataDir();
 const SESSIONS_DIR = path.join(APPDATA_DIR, 'sessions');
@@ -33,13 +32,8 @@ export interface SessionData {
       // panes get `--cd ~`; this one is only ever written by a POSIX report.
       posixCwd?: string;
       splitTree: any; // SplitNode serialized
-      // The renderer has always written these two; the interface omitting them
-      // is what let backupAutoSession drop them without tsc noticing (#145).
-      browserUrl?: string;
-      browserHistory?: BrowserHistory;
-      browserWidth?: number;
-      // Same lifecycle as browserWidth: written by the renderer, and dropped
-      // by backupAutoSession until the interface named it (#145).
+      // Written by the renderer, and dropped by backupAutoSession until the
+      // interface named them (#145).
       explorerOpen?: boolean;
       explorerDismissed?: boolean;
       explorerWidth?: number;
@@ -47,13 +41,6 @@ export interface SessionData {
       explorerShowHidden?: boolean;
       remoteGroups?: Record<string, string>;
       eridaniTask?: EridaniTaskRef;
-      // Which remotea-created worktree this workspace is (#366). Carried through
-      // EVERY copy — auto-session, the version-change Auto-backup, named
-      // sessions, snapshots — because a restore that drops it turns a live
-      // checkout into an anonymous folder. Nothing sweeps on the strength of a
-      // missing binding any more, but the [WT] identity and the close dialog
-      // depend on it surviving an update.
-      worktree?: WorktreeMetadata;
     }>;
   }>;
 }
@@ -140,10 +127,9 @@ const AUTO_BACKUP_KEEP = 3;
  *
  * Fidelity is the whole contract (issue #145): this file is what the user gets
  * restored after an update, so it must carry everything a manual Save does. It
- * previously copied a subset — no browserUrl, browserWidth or pinned — and only
- * ever looked at windows[0]. Users experienced that as "the autobackup does its
- * own thing": browsers back on the default page, pinned tabs unpinned, and a
- * second window's workspaces simply gone.
+ * previously copied a subset — no explorer state, no pinned — and only ever
+ * looked at windows[0]. Users experienced that as "the autobackup does its own
+ * thing": pinned tabs unpinned, and a second window's workspaces simply gone.
  */
 function backupAutoSession(previousVersion: string): void {
   try {
@@ -168,9 +154,6 @@ function backupAutoSession(previousVersion: string): void {
         cwd: w.cwd || '',
         posixCwd: w.posixCwd || '',
         splitTree: w.splitTree,
-        browserUrl: w.browserUrl || '',
-        browserHistory: w.browserHistory,
-        browserWidth: w.browserWidth,
         explorerOpen: w.explorerOpen,
         explorerDismissed: w.explorerDismissed,
         explorerWidth: w.explorerWidth,
@@ -178,7 +161,6 @@ function backupAutoSession(previousVersion: string): void {
         explorerShowHidden: w.explorerShowHidden,
         remoteGroups: w.remoteGroups,
         eridaniTask: w.eridaniTask,
-        worktree: w.worktree,
       })),
       sidebarWidth: windows[0]?.sidebarWidth ?? 260,
     };
@@ -448,7 +430,7 @@ function snapshotStamp(at: number): string {
  *
  * Carries exactly what a manual Save carries — the fidelity rule #145 set for
  * `backupAutoSession`, for the same reason: this is what the user gets restored,
- * so a snapshot that quietly drops `browserUrl` or `pinned` is a restore that
+ * so a snapshot that quietly drops `explorerWidth` or `pinned` is a restore that
  * loses them. Returns the name written, or null if there was nothing to write.
  */
 export function writeSessionSnapshot(data: SessionData, at: number = Date.now()): string | null {
@@ -473,9 +455,6 @@ export function writeSessionSnapshot(data: SessionData, at: number = Date.now())
         cwd: w.cwd || '',
         posixCwd: w.posixCwd || '',
         splitTree: w.splitTree,
-        browserUrl: w.browserUrl || '',
-        browserHistory: w.browserHistory,
-        browserWidth: w.browserWidth,
         explorerOpen: w.explorerOpen,
         explorerDismissed: w.explorerDismissed,
         explorerWidth: w.explorerWidth,
@@ -483,7 +462,6 @@ export function writeSessionSnapshot(data: SessionData, at: number = Date.now())
         explorerShowHidden: w.explorerShowHidden,
         remoteGroups: w.remoteGroups,
         eridaniTask: w.eridaniTask,
-        worktree: w.worktree,
       })),
       sidebarWidth: windows[0]?.sidebarWidth ?? 260,
     };

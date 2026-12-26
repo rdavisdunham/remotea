@@ -1,24 +1,17 @@
 /**
- * Removing remotea's own old-named hook entries and managed blocks, and
- * nothing else.
+ * Recognising and removing remotea's own old-named hook entries, and nothing
+ * else.
  *
  * Before the rename (PR10) remotea wrote the same names a real wmux writes:
- * hook commands running `wmux-hook.js`, blocks between `<!-- wmux:start` and
- * `<!-- wmux:end -->`. Each install path (app startup, `remotea hooks
- * install`, the move command) runs these before writing the new entries, so
- * an agent never runs both the old and the new helper. An old artifact goes
- * only when the path inside it proves it is remotea's (artifact-ownership.ts);
- * a wmux install's entries are left byte-identical.
+ * hook commands running `wmux-hook.js`. `remotea hooks install` runs these
+ * before writing the new entries, so an agent never runs both the old and the
+ * new helper. An old artifact goes only when the path inside it proves it is
+ * remotea's (artifact-ownership.ts); a wmux install's entries are left
+ * byte-identical.
  */
-import {
-  LEGACY_BLOCK_END,
-  LEGACY_BLOCK_START,
-  LEGACY_CLI_FILES,
-  LEGACY_PLUGIN_FILES,
-} from './legacy-names';
+import { LEGACY_CLI_FILES, LEGACY_PLUGIN_FILES } from './legacy-names';
 import {
   hookCommandScript,
-  isRemoteaBlock,
   isRemoteaFilePath,
   type OwnershipContext,
 } from './artifact-ownership';
@@ -55,12 +48,6 @@ export function isLegacyRemoteaCommand(command: unknown, ctx: OwnershipContext):
     return target !== null && baseName(target) === LEGACY_HOOK_FILE && isRemoteaFilePath(target, ctx);
   }
   return false;
-}
-
-/** Whether an old Qwen stub file is remotea's (it requires a proven helper). */
-export function isLegacyRemoteaQwenStub(source: string | null, ctx: OwnershipContext): boolean {
-  const target = qwenStubTarget(source);
-  return target !== null && baseName(target) === LEGACY_HOOK_FILE && isRemoteaFilePath(target, ctx);
 }
 
 const isEntryWithLegacyCommand = (entry: unknown, ctx: OwnershipContext): boolean => {
@@ -103,41 +90,6 @@ export function countLegacyHookEntries(settings: unknown, ctx: OwnershipContext)
     if (Array.isArray(entries)) n += entries.filter((e) => isEntryWithLegacyCommand(e, ctx)).length;
   }
   return n;
-}
-
-/**
- * `text` without each complete old block that is remotea's. A wmux block,
- * a block with no path, and an unterminated start are left alone.
- */
-export function stripLegacyBlocks(text: string, ctx: OwnershipContext): string {
-  let out = text;
-  let from = 0;
-  for (;;) {
-    const start = out.indexOf(LEGACY_BLOCK_START, from);
-    if (start === -1) break;
-    const endAt = out.indexOf(LEGACY_BLOCK_END, start);
-    if (endAt === -1) break;
-    const end = endAt + LEGACY_BLOCK_END.length;
-    if (isRemoteaBlock(out.slice(start, end), ctx)) {
-      out = out.slice(0, start) + out.slice(end);
-      from = start;
-    } else {
-      from = end;
-    }
-  }
-  return out === text ? text : out.replace(/\n{3,}/g, '\n\n');
-}
-
-/**
- * Whether a whole file is one old remotea block and nothing else: Kiro's
- * steering file and Grok's rules file, which held only the block.
- */
-export function isLegacyRemoteaBlockFile(content: string, ctx: OwnershipContext): boolean {
-  const start = content.indexOf(LEGACY_BLOCK_START);
-  if (start === -1) return false;
-  const endAt = content.indexOf(LEGACY_BLOCK_END, start);
-  if (endAt === -1) return false;
-  return isRemoteaBlock(content.slice(start, endAt + LEGACY_BLOCK_END.length), ctx);
 }
 
 /**

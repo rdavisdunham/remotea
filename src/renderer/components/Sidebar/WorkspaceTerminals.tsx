@@ -9,7 +9,7 @@ import { useRemoteRegistry } from '../../remote-sessions/registry-cache';
 import { chatIsUnread } from '../../../shared/chat-attention';
 import { surfaceAgentState } from '../../store/agent-rollup';
 import type { ClaudeSessionView, HookActivityEntry } from '../../store/claude-session-view';
-import { requestFocusSurface } from '../Git/open-git';
+import { requestFocusSurface } from '../../utils/focus-surface';
 import { getSurfaceLabel } from '../SplitPane/surface-label';
 import { useOscTitleLookup } from '../SplitPane/use-osc-title';
 import { toolChannel } from './trace-signals';
@@ -41,10 +41,9 @@ function TerminalRow({
   onAnswer(session: ClaudeSessionView, choiceId: string): void;
 }) {
   const t = useT();
-  const agentLabel = useStore(state => state.agentMeta.get(surface.id)?.label);
   const { host, session, state, unread, status, hasHarness } = useChatAttention(surface.id, reportedState(sessionControl));
   const uiMode = useStore(state => state.appearancePrefs.uiMode);
-  const label = getSurfaceLabel(surface, agentLabel, workspace.shell, t, oscTitle);
+  const label = getSurfaceLabel(surface, workspace.shell, t, oscTitle);
   const activityLabel = sessionControl?.answerPending || (state === 'working' && sessionControl?.working)
     ? activityDetail || status.label : status.label;
   const statusLabel = `${activityLabel}${host && !host.connected ? ' · offline' : ''}`;

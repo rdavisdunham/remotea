@@ -1,5 +1,5 @@
-// `--smoke` (src/main/smoke.ts): argument parsing, the output check, and the
-// step runner against fakes with a virtual clock. The Electron glue is
+// `--smoke` (src/main/smoke.ts): argument parsing, the pass/fail decision, and
+// the step runner against fakes with a virtual clock. The Electron glue is
 // exercised for real by .github/workflows/smoke.yml (Windows) and by
 // `npx electron . --smoke` on Linux (see docs/remotea/desktop-security.md).
 import fs from 'node:fs';
@@ -7,14 +7,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SMOKE_TIMEOUT_MS,
+  SMOKE_HOST,
+  judgeSmoke,
   parseSmokeArgs,
   runSmoke,
-  screenShowsToken,
-  shutdownSmoke,
   type RendererProbe,
   type SmokeDeps,
+  type SmokeObservation,
 } from '../../src/main/smoke';
-import { PTY_EXIT_DRAIN_MS } from '../../src/main/quit-sequence';
 
 describe('parseSmokeArgs', () => {
   it('is off for a normal launch', () => {
@@ -42,63 +42,134 @@ describe('parseSmokeArgs', () => {
   });
 });
 
-describe('screenShowsToken', () => {
-  it('needs the output line, not the typed command', () => {
-    expect(screenShowsToken('PS C:\\Users\\me> echo smoke-ok')).toBe(false);
-    expect(screenShowsToken('$ echo smoke-ok\nsmoke-ok\n$ ')).toBe(true);
-    expect(screenShowsToken('PS C:\\> echo smoke-ok\r\nsmoke-ok\r\nPS C:\\> ')).toBe(true);
-    expect(screenShowsToken('C:\\>echo smoke-ok\nsmoke-ok   \n')).toBe(true);
-    expect(screenShowsToken('smoke-oki')).toBe(false);
-    expect(screenShowsToken('')).toBe(false);
-    expect(screenShowsToken(null)).toBe(false);
+const HOST = 'smoke-offline';
+const SURF = 'surf-1';
+
+/** What the renderer shows once the pane on the seeded host is up and its terminal is mounted. */
+function probe(over: Partial<RendererProbe> = {}): RendererProbe {
+  return { bridge: true, sandboxed: true, connectScreen: false, panes: 1, overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting', terminal: true }], ...over };
+}
+
+/** One look at an app where everything the check wants is there. */
+function look(over: Partial<SmokeObservation> = {}): SmokeObservation {
+  return { failure: null, probe: probe(), hostId: HOST, creates: [SURF], ...over };
+}
+
+describe('judgeSmoke', () => {
+  it('passes when a pane shows the seeded host offline over a mounted terminal whose create reached the host', () => {
+    expect(judgeSmoke(look())).toEqual({ kind: 'pass', paneId: 'pane-1', state: 'reconnecting', creates: [SURF] });
+    expect(judgeSmoke(look({ probe: probe({ overlays: [{ paneId: 'pane-7', hostId: HOST, state: 'connecting', terminal: true }] }) })))
+      .toEqual({ kind: 'pass', paneId: 'pane-7', state: 'connecting', creates: [SURF] });
+  });
+
+  it('keeps waiting on an overlay for another host, another state, or no pane', () => {
+    const waits = [
+      probe({ overlays: [{ paneId: 'pane-1', hostId: 'someone-else', state: 'reconnecting', terminal: true }] }),
+      probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'auth-failed', terminal: true }] }),
+      probe({ overlays: [{ paneId: null, hostId: HOST, state: 'reconnecting', terminal: true }] }),
+      probe({ panes: 0, overlays: [], connectScreen: true }),
+    ];
+    for (const p of waits) expect(judgeSmoke(look({ probe: p }))).toMatchObject({ kind: 'wait', missing: 'no-offline-pane' });
+    // The renderer did not answer this time: not evidence of anything yet.
+    expect(judgeSmoke(look({ probe: null }))).toMatchObject({ kind: 'wait', missing: 'no-offline-pane' });
+    // The host was never saved, so no overlay can be the seeded host's.
+    expect(judgeSmoke(look({ hostId: null }))).toMatchObject({ kind: 'wait', missing: 'no-offline-pane' });
+  });
+
+  it('does not pass on the offline banner alone: the pane must hold a mounted terminal', () => {
+    const v = judgeSmoke(look({ probe: probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting', terminal: false }] }) }));
+    expect(v).toEqual({
+      kind: 'wait',
+      missing: 'no-terminal-mounted',
+      pane: { paneId: 'pane-1', state: 'reconnecting' },
+      seen: `1 pane, overlays: ${HOST}=reconnecting, no terminal mounted under the banner, 1 create at the host`,
+    });
+  });
+
+  it('does not pass until a terminal create for the seeded host reached its client', () => {
+    expect(judgeSmoke(look({ creates: [] }))).toEqual({
+      kind: 'wait',
+      missing: 'no-terminal-create',
+      pane: { paneId: 'pane-1', state: 'reconnecting' },
+      seen: `1 pane, overlays: ${HOST}=reconnecting, terminal mounted, 0 creates at the host`,
+    });
+  });
+
+  it('says what the window showed while it waits', () => {
+    const v = judgeSmoke(look({ probe: probe({ panes: 0, overlays: [], connectScreen: true }), creates: [] }));
+    expect(v).toEqual({ kind: 'wait', missing: 'no-offline-pane', seen: 'connect screen, 0 panes, no offline overlay' });
+    const other = judgeSmoke(look({ probe: probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'auth-failed', terminal: true }] }) }));
+    expect(other).toEqual({ kind: 'wait', missing: 'no-offline-pane', seen: `1 pane, overlays: ${HOST}=auth-failed` });
+    expect(judgeSmoke(look({ probe: probe({ panes: 0, overlays: [] }), hostId: null, creates: [] })))
+      .toEqual({ kind: 'wait', missing: 'no-offline-pane', seen: 'the seeded host was not saved, 0 panes, no offline overlay' });
+  });
+
+  it('fails on a renderer crash, naming it, even when a stale probe looks fine', () => {
+    expect(judgeSmoke(look({ failure: 'render-process-gone crashed (exit 5)' })))
+      .toEqual({ kind: 'fail', reason: 'renderer-crashed', detail: 'render-process-gone crashed (exit 5)' });
+  });
+
+  it('fails when the preload API is absent', () => {
+    const v = judgeSmoke(look({ probe: probe({ bridge: false, sandboxed: false, panes: 0, overlays: [] }) }));
+    expect(v.kind).toBe('fail');
+    expect(v).toMatchObject({ reason: 'preload-api-missing' });
+  });
+
+  it('fails when the preload is not sandboxed', () => {
+    expect(judgeSmoke(look({ probe: probe({ sandboxed: false }) }))).toMatchObject({ kind: 'fail', reason: 'preload-not-sandboxed' });
   });
 });
 
-/** A fake app: a virtual clock, a renderer that boots, a shell that echoes. */
+/**
+ * A fake app with a virtual clock: a window that loads, then a pane on the
+ * seeded host, then the terminal mounted in it, then its create at the host.
+ */
 function fakeApp(over: Partial<{
   loadFails: string;
-  bridgeAfterMs: number;
+  probeAnswersAfterMs: number;
+  bridge: boolean;
   sandboxed: boolean;
-  ptyAfterMs: number | null;
-  promptAfterMs: number;
-  echoes: 'always' | 'second-try' | 'never';
+  paneAfterMs: number | null;
+  terminalAfterMs: number | null;
+  createAfterMs: number | null;
+  crashAtMs: number | null;
+  hostId: string | null;
 }> = {}) {
-  const o = { loadFails: '', bridgeAfterMs: 500, sandboxed: true, ptyAfterMs: 1000 as number | null, promptAfterMs: 1500, echoes: 'always' as const, ...over };
+  const o = {
+    loadFails: '', probeAnswersAfterMs: 500, bridge: true, sandboxed: true,
+    paneAfterMs: 5000 as number | null, terminalAfterMs: 5500 as number | null, createAfterMs: 6000 as number | null,
+    crashAtMs: null as number | null, hostId: HOST as string | null, ...over,
+  };
   let t = 0;
-  const writes: string[] = [];
-  let screen = '';
   const deps: SmokeDeps = {
     now: () => t,
     sleep: async (ms) => { t += ms; },
     waitForWindowLoad: async () => { if (o.loadFails) throw new Error(o.loadFails); t += 100; },
-    probeRenderer: async (): Promise<RendererProbe> => ({
-      bridge: t >= o.bridgeAfterMs,
-      readScreen: t >= o.bridgeAfterMs,
-      sandboxed: o.sandboxed,
-      activeSurfaceId: t >= o.bridgeAfterMs ? 'surf-1' : null,
-    }),
-    hasPty: (id) => id === 'surf-1' && o.ptyAfterMs !== null && t >= o.ptyAfterMs,
-    writePty: (_id, data) => {
-      writes.push(data);
-      if (o.echoes === 'always' || (o.echoes === 'second-try' && writes.length >= 2)) screen += `> ${data.trim()}\nsmoke-ok\n> `;
-      else screen += `> ${data.trim()}\n`;
+    rendererFailure: () => (o.crashAtMs !== null && t >= o.crashAtMs ? 'render-process-gone crashed (exit 5)' : null),
+    seededHostId: () => o.hostId,
+    hostCreates: () => (o.createAfterMs !== null && t >= o.createAfterMs ? [SURF] : []),
+    probeRenderer: async (): Promise<RendererProbe> => {
+      if (t < o.probeAnswersAfterMs) throw new Error('Script failed to execute');
+      const up = o.paneAfterMs !== null && t >= o.paneAfterMs;
+      const terminal = o.terminalAfterMs !== null && t >= o.terminalAfterMs;
+      return { bridge: o.bridge, sandboxed: o.sandboxed, connectScreen: false, panes: up ? 1 : 0, overlays: up ? [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting', terminal }] : [] };
     },
-    readScreen: async () => (t >= o.promptAfterMs ? `> ${screen}` : ''),
   };
-  return { deps, writes };
+  return { deps };
 }
 
 describe('runSmoke', () => {
-  it('passes through every step when the chain works', async () => {
-    const { deps, writes } = fakeApp();
+  it('passes through every step once the terminal on the seeded host is mounted and its create is at the host', async () => {
+    const { deps } = fakeApp();
     const r = await runSmoke(deps, { timeoutMs: 90_000 });
     expect(r.ok).toBe(true);
-    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([
-      ['window-load', true], ['renderer-bridge', true], ['local-terminal', true], ['shell-ready', true], ['echo', true],
-    ]);
-    expect(r.surfaceId).toBe('surf-1');
-    expect(writes).toEqual(['echo smoke-ok\r']);
-    expect(r.screenTail).toContain('smoke-ok');
+    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([['window-load', true], ['renderer-bridge', true], ['offline-pane', true], ['terminal-create', true]]);
+    expect(r).toMatchObject({ hostId: HOST, paneId: 'pane-1', state: 'reconnecting', creates: [SURF] });
+    expect(r.error).toBeUndefined();
+    // Not when the banner appeared (5000 ms), but when the create arrived.
+    expect(r.durationMs).toBeGreaterThanOrEqual(6000);
+    expect(r.durationMs).toBeLessThan(7000);
+    expect(r.steps[2].ms).toBeLessThan(5500);
   });
 
   it('fails on a preload/load error, naming it', async () => {
@@ -109,71 +180,59 @@ describe('runSmoke', () => {
     expect(r.steps).toHaveLength(1);
   });
 
+  it('fails at once when the preload API is absent', async () => {
+    const { deps } = fakeApp({ bridge: false });
+    const r = await runSmoke(deps, { timeoutMs: 90_000 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('preload-api-missing');
+    expect(r.error).toMatch(/^renderer-bridge: preload-api-missing: /);
+    expect(r.durationMs).toBeLessThan(2000);
+  });
+
   it('fails when the window is not sandboxed', async () => {
     const { deps } = fakeApp({ sandboxed: false });
     const r = await runSmoke(deps, { timeoutMs: 90_000 });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/^renderer-bridge: the preload is not sandboxed/);
+    expect(r.reason).toBe('preload-not-sandboxed');
+    expect(r.error).toMatch(/^renderer-bridge: preload-not-sandboxed: /);
   });
 
-  it('fails within its budget when no terminal ever gets a PTY, saying what it saw', async () => {
-    const { deps } = fakeApp({ ptyAfterMs: null });
+  it('fails within its budget when no pane ever appears, saying what it saw', async () => {
+    const { deps } = fakeApp({ paneAfterMs: null });
     const r = await runSmoke(deps, { timeoutMs: 20_000 });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/^local-terminal: timed out .*active surface surf-1, pty none/);
+    expect(r.reason).toBe('no-offline-pane');
+    expect(r.error).toBe('offline-pane: no-offline-pane: timed out after 20000 ms (last seen: 0 panes, no offline overlay)');
     expect(r.durationMs).toBeLessThanOrEqual(20_000 + 250);
   });
 
-  it('types the command a second time once, if the first was lost', async () => {
-    const { deps, writes } = fakeApp({ echoes: 'second-try' });
-    const r = await runSmoke(deps, { timeoutMs: 90_000 });
-    expect(r.ok).toBe(true);
-    expect(writes).toHaveLength(2);
-    expect(r.steps.at(-1)?.detail).toBe('needed a second try');
-  });
-
-  it('fails with the screen tail when the output never comes', async () => {
-    const { deps, writes } = fakeApp({ echoes: 'never' });
-    const r = await runSmoke(deps, { timeoutMs: 40_000 });
+  it('fails within its budget when the banner shows but no terminal is ever mounted under it', async () => {
+    const { deps } = fakeApp({ terminalAfterMs: null });
+    const r = await runSmoke(deps, { timeoutMs: 20_000 });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/^echo: timed out waiting for "smoke-ok"/);
-    expect(writes).toHaveLength(2);
-    expect(r.screenTail).toContain('echo smoke-ok');
+    expect(r.reason).toBe('no-terminal-mounted');
+    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([['window-load', true], ['renderer-bridge', true], ['offline-pane', true], ['terminal-create', false]]);
+    expect(r.error).toBe(`terminal-create: no-terminal-mounted: timed out after 20000 ms (last seen: 1 pane, overlays: ${HOST}=reconnecting, no terminal mounted under the banner, 1 create at the host)`);
+    expect(r.durationMs).toBeLessThanOrEqual(20_000 + 250);
   });
 
-  it('types anyway when no prompt shows', async () => {
-    const { deps } = fakeApp({ promptAfterMs: 25_000 });
+  it('fails within its budget when the banner and terminal show but no create ever reaches the host', async () => {
+    const { deps } = fakeApp({ createAfterMs: null });
+    const r = await runSmoke(deps, { timeoutMs: 20_000 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('no-terminal-create');
+    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([['window-load', true], ['renderer-bridge', true], ['offline-pane', true], ['terminal-create', false]]);
+    expect(r.error).toBe(`terminal-create: no-terminal-create: timed out after 20000 ms (last seen: 1 pane, overlays: ${HOST}=reconnecting, terminal mounted, 0 creates at the host)`);
+    expect(r.durationMs).toBeLessThanOrEqual(20_000 + 250);
+  });
+
+  it('fails as soon as the renderer crashes, without waiting out the budget', async () => {
+    const { deps } = fakeApp({ paneAfterMs: null, crashAtMs: 3000 });
     const r = await runSmoke(deps, { timeoutMs: 90_000 });
-    expect(r.ok).toBe(true);
-    expect(r.steps.find((s) => s.name === 'shell-ready')?.detail).toBe('no prompt seen; typing anyway');
-  });
-});
-
-describe('smoke shutdown', () => {
-  it.each([0, 1])('kills and drains a live PTY before preserving smoke exit code %s', (code) => {
-    const events: unknown[] = []; let leave: (() => void) | undefined;
-    shutdownSmoke({
-      ptyCount: () => 1,
-      killAll: () => events.push('kill'),
-      defer: (exit, ms) => { events.push(['drain', ms]); leave = exit; },
-      exit: (result) => events.push(['exit', result]),
-    }, code);
-    expect(events).toEqual(['kill', ['drain', PTY_EXIT_DRAIN_MS]]);
-    leave!(); expect(events.at(-1)).toEqual(['exit', code]);
-  });
-
-  it('exits immediately without a live PTY and never delays the emergency timeout', () => {
-    for (const [ptys, code] of [[0, 0], [1, 2]]) {
-      const events: unknown[] = [];
-      shutdownSmoke({ ptyCount: () => ptys, killAll: () => events.push('kill'), defer: () => events.push('unexpected drain'), exit: result => events.push(['exit', result]) }, code);
-      expect(events).toEqual(['kill', ['exit', code]]);
-    }
-  });
-
-  it('retains a failing result when PTY cleanup throws', () => {
-    const events: unknown[] = []; let leave: (() => void) | undefined;
-    shutdownSmoke({ ptyCount: () => 1, killAll: () => { throw new Error('native cleanup failed'); }, defer: exit => { leave = exit; }, exit: code => events.push(code) }, 1);
-    expect(events).toEqual([]); leave!(); expect(events).toEqual([1]);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('renderer-crashed');
+    expect(r.error).toBe('offline-pane: renderer-crashed: render-process-gone crashed (exit 5)');
+    expect(r.durationMs).toBeLessThan(4000);
   });
 });
 
@@ -184,7 +243,29 @@ describe('smoke wiring', () => {
     const firstImport = index.split(/\r?\n/).find((l) => l.startsWith('import '));
     expect(firstImport).toBe("import './smoke-env';");
     const env = fs.readFileSync(path.join(repo, 'src/main/smoke-env.ts'), 'utf8');
-    for (const v of ['REMOTEA_INSTANCE', 'REMOTEA_SKIP_AGENT_INTEGRATION', 'REMOTEA_DISABLE_UPDATER']) expect(env).toContain(v);
+    for (const v of ['REMOTEA_INSTANCE', 'REMOTEA_DISABLE_UPDATER']) expect(env).toContain(v);
+  });
+
+  it('seeds a host on this computer that nothing answers, so no session server is needed', () => {
+    expect(SMOKE_HOST.url).toMatch(/^ws:\/\/127\.0\.0\.1:\d+$/);
+    const env = fs.readFileSync(path.join(repo, 'src/main/smoke-env.ts'), 'utf8');
+    expect(env).toContain('process.env.REMOTEA_SEED_HOST = JSON.stringify(SMOKE_HOST)');
+  });
+
+  it('prints the steps and the error from the result, in both scripts', () => {
+    for (const file of ['scripts/smoke-windows.ps1', 'scripts/smoke-mac.sh']) {
+      const script = fs.readFileSync(path.join(repo, file), 'utf8');
+      expect(script).toContain('--smoke-timeout=');
+      expect(script).toMatch(/\.steps/);
+      expect(script).toMatch(/\.error/);
+      // The probe types nothing, so there is no terminal screen to show.
+      expect(script).not.toContain('screenTail');
+    }
+  });
+
+  it('counts the creates the seeded host\'s own client holds, which only the create IPC path adds to', () => {
+    const index = fs.readFileSync(path.join(repo, 'src/main/index.ts'), 'utf8');
+    expect(index).toMatch(/hostCreates: \(\) => \{[^}]*remoteHosts\.client\(hostId\)\?\.restoringIds\(\)/);
   });
 
   it('is run by the Windows smoke workflow on the unpacked build and the installer', () => {

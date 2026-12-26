@@ -1,15 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
-
 import {
   CLAUDE_SESSION_ID_RE,
   isValidClaudeSessionId,
   buildResumeCommand,
   stampClaudeSessionIds,
-  listKnownTranscriptIds,
-  pruneDeadClaudeSessions,
 } from '../../src/main/claude-resume';
 
 const ID_A = '11111111-2222-3333-4444-555555555555';
@@ -91,7 +85,7 @@ describe('stampClaudeSessionIds', () => {
   });
 
   it('never stamps a non-terminal surface', () => {
-    const tree = leaf([{ id: 'surf-1', type: 'browser' }, { id: 'surf-2', type: 'markdown' }]);
+    const tree = leaf([{ id: 'surf-1', type: 'diff' }, { id: 'surf-2', type: 'markdown' }]);
     const out = stampClaudeSessionIds(tree, () => ID_A);
     expect(out.surfaces[0].claudeSessionId).toBeUndefined();
     expect(out.surfaces[1].claudeSessionId).toBeUndefined();
@@ -142,65 +136,3 @@ describe('stampClaudeSessionIds', () => {
   });
 });
 
-describe('listKnownTranscriptIds', () => {
-  it('collects ids across every project directory', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'remotea-claude-'));
-    const projects = path.join(home, '.claude', 'projects');
-    fs.mkdirSync(path.join(projects, 'proj-a'), { recursive: true });
-    fs.mkdirSync(path.join(projects, 'proj-b'), { recursive: true });
-    fs.writeFileSync(path.join(projects, 'proj-a', `${ID_A}.jsonl`), '');
-    fs.writeFileSync(path.join(projects, 'proj-b', `${ID_B}.jsonl`), '');
-    fs.writeFileSync(path.join(projects, 'proj-b', 'notes.md'), '');
-
-    const ids = listKnownTranscriptIds(home);
-    expect(ids).not.toBeNull();
-    expect([...ids!].sort()).toEqual([ID_A, ID_B].sort());
-  });
-
-  // "Cannot tell" must not read as "none exist" — pruning on an unreadable
-  // directory would throw away every id the first time remotea ran without Claude.
-  it('returns null when there is no projects directory at all', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'remotea-claude-'));
-    expect(listKnownTranscriptIds(home)).toBeNull();
-  });
-});
-
-describe('pruneDeadClaudeSessions', () => {
-  it('keeps ids that still have a transcript', () => {
-    const tree = leaf([terminal('surf-1', { claudeSessionId: ID_A })]);
-    const { tree: out, dropped } = pruneDeadClaudeSessions(tree, new Set([ID_A]));
-    expect((out as any).surfaces[0].claudeSessionId).toBe(ID_A);
-    expect(dropped).toBe(0);
-  });
-
-  it('drops an id whose conversation is gone', () => {
-    const tree = leaf([terminal('surf-1', { claudeSessionId: ID_A })]);
-    const { tree: out, dropped } = pruneDeadClaudeSessions(tree, new Set([ID_B]));
-    expect('claudeSessionId' in (out as any).surfaces[0]).toBe(false);
-    expect(dropped).toBe(1);
-  });
-
-  it('drops a hand-edited id that is not a valid handle, even if "known"', () => {
-    const hostile = 'x; rm -rf /';
-    const tree = leaf([terminal('surf-1', { claudeSessionId: hostile })]);
-    const { tree: out, dropped } = pruneDeadClaudeSessions(tree, new Set([hostile]));
-    expect('claudeSessionId' in (out as any).surfaces[0]).toBe(false);
-    expect(dropped).toBe(1);
-  });
-
-  it('keeps everything when the transcript index could not be read', () => {
-    const tree = leaf([terminal('surf-1', { claudeSessionId: ID_A })]);
-    const { tree: out, dropped } = pruneDeadClaudeSessions(tree, null);
-    expect(out).toBe(tree);
-    expect(dropped).toBe(0);
-  });
-
-  it('counts drops across a whole split tree', () => {
-    const tree = split(
-      leaf([terminal('surf-1', { claudeSessionId: ID_A })]),
-      leaf([terminal('surf-2', { claudeSessionId: ID_B }), terminal('surf-3')]),
-    );
-    const { dropped } = pruneDeadClaudeSessions(tree, new Set<string>());
-    expect(dropped).toBe(2);
-  });
-});

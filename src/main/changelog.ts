@@ -16,8 +16,8 @@ import { PRODUCT } from '../shared/product';
  * opening the panel a second time is free, and opening it with no network
  * shows what was there last time rather than an error.
  *
- * The cache is inside `%APPDATA%\remotea`, so it needs no part of the #132 consent
- * gate — that gate is about writes OUTSIDE remotea's own directory.
+ * The cache is inside `%APPDATA%\remotea`: nothing is written outside remotea's
+ * own directory.
  *
  * ## What is deliberately not here
  *

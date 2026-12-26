@@ -4,21 +4,29 @@ export const SETTINGS_GROUPS = [
   { label: 'General & appearance', sections: ['General', 'Sidebar'] },
   { label: 'Workspaces & launches', sections: ['Workspace', 'Profiles'] },
   { label: 'Terminal & input', sections: ['Terminal', 'Prompts'] },
-  { label: 'Agents & Eridani', sections: ['Agents', 'Tea'] },
+  { label: 'Agents & Eridani', sections: ['Tea'] },
   { label: 'Connections', sections: ['Hosts', 'Remote'] },
-  { label: 'Browser & files', sections: ['Browser'] },
   { label: 'Notifications & attention', sections: ['Notifications'] },
   { label: 'Keyboard shortcuts', sections: ['Shortcuts'] },
   { label: 'Help & about', sections: ['Help', 'Changelog'] },
 ] as const;
 export type SettingsSection = typeof SETTINGS_GROUPS[number]['sections'][number];
+
+/**
+ * The section Settings opens on for a requested ID. An ID this build does not
+ * have opens the default
+ * section instead of an empty window.
+ */
+export function resolveSettingsSection(id: string | undefined): SettingsSection {
+  const section = SETTINGS_GROUPS.flatMap(group => [...group.sections]).find(candidate => candidate === id);
+  return section ?? 'Terminal';
+}
 const fieldSections: Record<keyof typeof PREFERENCE_FIELDS, SettingsSection> = {
   AppearancePrefs: 'General',
   SidebarPrefs: 'Sidebar',
   WorkspacePrefs: 'Workspace',
   TerminalPrefs: 'Terminal',
   NotificationPrefs: 'Notifications',
-  BrowserPrefs: 'Browser',
   PromptPrefs: 'Prompts',
   KeyboardPrefs: 'Shortcuts',
 };
@@ -26,7 +34,6 @@ const aliases: Partial<Record<SettingsSection, string>> = {
   Hosts: 'connection ssh server remote host eridani recovery activity',
   Tea: 'dani tea assistant api key provider connection base url anthropic openai model effort naming names summaries background',
   Remote: 'phone access remote console pairing mobile',
-  Agents: 'eridani integration consent hooks detection readiness manual status agent',
   Profiles: 'quick launch profiles commands shell location',
   Prompts: 'prompt history sticky outline',
   General: 'appearance theme language remotea transparency',

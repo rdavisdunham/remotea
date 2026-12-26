@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { activeTerminalShell, createLeaf, splitNode, removeLeaf, findLeaf, updateRatio, getAllPaneIds, buildGridLayout, replaceSoleTerminalSurface, freezeSurfaceCwds, instantiateLayout, buildDefaultSplitTree, patchLeafPrimarySurface, mergeStartupCommands, dropEphemeralSurfaces } from '../../src/renderer/store/split-utils';
+import { activeTerminalShell, createLeaf, splitNode, removeLeaf, findLeaf, updateRatio, getAllPaneIds, buildGridLayout, freezeSurfaceCwds, instantiateLayout, buildDefaultSplitTree, patchLeafPrimarySurface, mergeStartupCommands, dropEphemeralSurfaces, dropSurfaces, dropUnrestorableSurfaces } from '../../src/renderer/store/split-utils';
 
 describe('activeTerminalShell', () => {
   it.each([
@@ -7,7 +7,7 @@ describe('activeTerminalShell', () => {
     { name: 'explicit spec before resolved executable', source: { type: 'terminal' as const, shell: 'wsl.exe -d Ubuntu', resolvedShell: 'C:\\Windows\\System32\\wsl.exe' }, expected: 'wsl.exe -d Ubuntu' },
     { name: 'default fallback, never the display-only resolved executable', source: { type: 'terminal' as const, resolvedShell: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' }, expected: undefined },
     { name: 'default fallback without shell metadata', source: { type: 'terminal' as const }, expected: undefined },
-    { name: 'default fallback for a non-terminal', source: { type: 'browser' as const, launchShell: 'cmd.exe' }, expected: undefined },
+    { name: 'default fallback for a non-terminal', source: { type: 'markdown' as const, launchShell: 'cmd.exe' }, expected: undefined },
   ])('$name', ({ source, expected }) => {
     const leaf = createLeaf();
     leaf.surfaces[0] = { ...leaf.surfaces[0], ...source };
@@ -70,10 +70,10 @@ describe('split-tree', () => {
     expect(findLeaf(result, 'pane-2' as any)!.surfaces[0].shell).toBeUndefined();
   });
 
-  it('does not copy a terminal shell into a browser split', () => {
+  it('does not copy a terminal shell into a markdown split', () => {
     const leaf = createLeaf('pane-1' as any);
     leaf.surfaces[0].shell = 'wsl.exe';
-    const result = splitNode(leaf, leaf.paneId, 'pane-2' as any, 'browser', 'horizontal', activeTerminalShell(leaf));
+    const result = splitNode(leaf, leaf.paneId, 'pane-2' as any, 'markdown', 'horizontal', activeTerminalShell(leaf));
     expect(findLeaf(result, 'pane-2' as any)!.surfaces[0].shell).toBeUndefined();
   });
 
@@ -163,7 +163,7 @@ describe('buildGridLayout', () => {
     let tree: any = createLeaf('pane-1' as any, 'terminal');
     tree = splitNode(tree, 'pane-1' as any, 'pane-2' as any, 'terminal', 'horizontal');
     tree = splitNode(tree, 'pane-2' as any, 'pane-3' as any, 'terminal', 'vertical');
-    tree = splitNode(tree, 'pane-3' as any, 'pane-4' as any, 'browser', 'horizontal');
+    tree = splitNode(tree, 'pane-3' as any, 'pane-4' as any, 'markdown', 'horizontal');
 
     // Capture every original surface ID
     const originalSurfaceIds = new Set<string>();
@@ -198,64 +198,6 @@ describe('buildGridLayout', () => {
     for (const pid of result.newPaneIds) {
       expect(findLeaf(result.tree, pid)).toBeDefined();
     }
-  });
-});
-
-describe('replaceSoleTerminalSurface (agent spawn --replace-tab)', () => {
-  const agentSurface = { id: 'surf-agent' as any, type: 'terminal' as const };
-
-  it('replaces a sole terminal surface and reports the replaced id', () => {
-    let tree: any = createLeaf('pane-1' as any, 'terminal');
-    tree = splitNode(tree, 'pane-1' as any, 'pane-2' as any, 'terminal', 'horizontal');
-    const defaultSurfaceId = findLeaf(tree, 'pane-2' as any)!.surfaces[0].id;
-
-    const result = replaceSoleTerminalSurface(tree, 'pane-2' as any, agentSurface);
-    expect(result.replacedSurfaceId).toBe(defaultSurfaceId);
-
-    const leaf = findLeaf(result.tree, 'pane-2' as any)!;
-    expect(leaf.surfaces.length).toBe(1);
-    expect(leaf.surfaces[0].id).toBe('surf-agent');
-    expect(leaf.activeSurfaceIndex).toBe(0);
-    // Other panes untouched
-    expect(findLeaf(result.tree, 'pane-1' as any)!.surfaces[0].id)
-      .toBe(findLeaf(tree, 'pane-1' as any)!.surfaces[0].id);
-  });
-
-  it('refuses when the leaf has more than one surface', () => {
-    const leaf = createLeaf('pane-1' as any, 'terminal');
-    const tree: any = {
-      ...leaf,
-      surfaces: [...leaf.surfaces, { id: 'surf-user' as any, type: 'terminal' as const }],
-    };
-    const result = replaceSoleTerminalSurface(tree, 'pane-1' as any, agentSurface);
-    expect(result.replacedSurfaceId).toBeNull();
-    expect(result.tree).toBe(tree);
-  });
-
-  it('refuses when the sole surface is not a terminal', () => {
-    const tree = createLeaf('pane-1' as any, 'browser');
-    const result = replaceSoleTerminalSurface(tree, 'pane-1' as any, agentSurface);
-    expect(result.replacedSurfaceId).toBeNull();
-    expect(result.tree).toBe(tree);
-  });
-
-  it('is a no-op for an unknown paneId', () => {
-    const tree = createLeaf('pane-1' as any, 'terminal');
-    const result = replaceSoleTerminalSurface(tree, 'pane-nope' as any, agentSurface);
-    expect(result.replacedSurfaceId).toBeNull();
-    expect(result.tree).toBe(tree);
-  });
-
-  it('works on a leaf nested inside branches (grid pane)', () => {
-    const base = createLeaf('pane-1' as any, 'terminal');
-    const grid = buildGridLayout(base, 'pane-1' as any, 4);
-    const target = grid.newPaneIds[2];
-    const result = replaceSoleTerminalSurface(grid.tree, target, agentSurface);
-    expect(result.replacedSurfaceId).not.toBeNull();
-    expect(findLeaf(result.tree, target)!.surfaces[0].id).toBe('surf-agent');
-    // Anchor untouched
-    expect(findLeaf(result.tree, 'pane-1' as any)!.surfaces[0].id)
-      .toBe(base.surfaces[0].id);
   });
 });
 
@@ -312,7 +254,7 @@ describe('freezeSurfaceCwds', () => {
   });
 
   it('leaves a surface that never reported a directory exactly as it was', () => {
-    // No shell integration (or a browser/markdown tab) — the workspace-level
+    // No shell integration (or a markdown tab) — the workspace-level
     // fallback still applies on restore, which is the pre-#134 behaviour.
     const surface = { id: 'surf-1', type: 'terminal', cwd: 'C:\explicit' };
     const tree = leafWith('pane-1', [surface]);
@@ -445,12 +387,12 @@ describe('instantiateLayout', () => {
 
   it('preserves shell/cwd/startupCommands on each surface', () => {
     const template = createLeaf('pane-tpl' as any, 'terminal') as any;
-    template.surfaces[0] = { ...template.surfaces[0], shell: 'pwsh.exe', cwd: 'C:\\proj', startupCommands: ['npm run dev'] };
+    template.surfaces[0] = { ...template.surfaces[0], shell: 'remote:k7', cwd: '/srv/proj', startupCommands: ['npm run dev'] };
 
     const result = instantiateLayout(template) as any;
     expect(result.surfaces[0].id).not.toBe(template.surfaces[0].id);
-    expect(result.surfaces[0].shell).toBe('pwsh.exe');
-    expect(result.surfaces[0].cwd).toBe('C:\\proj');
+    expect(result.surfaces[0].shell).toBe('remote:k7');
+    expect(result.surfaces[0].cwd).toBe('/srv/proj');
     expect(result.surfaces[0].startupCommands).toEqual(['npm run dev']);
   });
 
@@ -581,5 +523,182 @@ describe('dropEphemeralSurfaces', () => {
     } as any);
     expect(out.children[0].surfaces).toHaveLength(1);
     expect(out.children[1].surfaces).toHaveLength(1);
+  });
+});
+
+describe('dropSurfaces', () => {
+  const leaf = (paneId: string, surfaces: any[], activeSurfaceIndex = 0): any => ({
+    type: 'leaf', paneId, surfaces, activeSurfaceIndex,
+  });
+  const isLegacy = (s: { type: string }) => s.type === 'legacy-kind';
+
+  it('removes the matching tab from a leaf and makes the surviving terminal active', () => {
+    const out = dropSurfaces(leaf('pane-1', [
+      { id: 'surf-old', type: 'legacy-kind' },
+      { id: 'surf-term', type: 'terminal' },
+    ], 0), isLegacy);
+    const tree: any = out.tree;
+    expect(tree.surfaces).toEqual([{ id: 'surf-term', type: 'terminal' }]);
+    expect(tree.activeSurfaceIndex).toBe(0);
+    expect(out.dropped).toBe(1);
+  });
+
+  it('keeps the same tab active when a tab before it is removed', () => {
+    const out = dropSurfaces(leaf('pane-1', [
+      { id: 'surf-a', type: 'terminal' },
+      { id: 'surf-old', type: 'legacy-kind' },
+      { id: 'surf-b', type: 'terminal' },
+    ], 2), isLegacy);
+    const tree: any = out.tree;
+    expect(tree.surfaces[tree.activeSurfaceIndex].id).toBe('surf-b');
+  });
+
+  it('collapses a leaf left with no tabs so its sibling fills the space', () => {
+    const sibling = leaf('pane-keep', [{ id: 'surf-term', type: 'terminal' }]);
+    const out = dropSurfaces({
+      type: 'branch', direction: 'horizontal', ratio: 0.5,
+      children: [leaf('pane-gone', [{ id: 'surf-old', type: 'legacy-kind' }]), sibling],
+    } as any, isLegacy);
+    expect(out.tree).toEqual(sibling);
+    expect(out.dropped).toBe(1);
+  });
+
+  it('returns no tree when every tab is removed, counting each one', () => {
+    const out = dropSurfaces({
+      type: 'branch', direction: 'vertical', ratio: 0.5,
+      children: [
+        leaf('pane-a', [{ id: 'surf-1', type: 'legacy-kind' }, { id: 'surf-2', type: 'legacy-kind' }]),
+        leaf('pane-b', [{ id: 'surf-3', type: 'legacy-kind' }]),
+      ],
+    } as any, isLegacy);
+    expect(out.tree).toBeNull();
+    expect(out.dropped).toBe(3);
+  });
+
+  it('hands back the same tree when nothing matches', () => {
+    const tree = {
+      type: 'branch', direction: 'horizontal', ratio: 0.3,
+      children: [leaf('pane-a', [{ id: 'surf-1', type: 'terminal' }]), leaf('pane-b', [{ id: 'surf-2', type: 'markdown' }])],
+    } as any;
+    const out = dropSurfaces(tree, isLegacy);
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+});
+
+describe('dropUnrestorableSurfaces', () => {
+  it('removes a tab whose kind the app does not know and keeps every kind it does', () => {
+    const out = dropUnrestorableSurfaces({
+      type: 'leaf', paneId: 'pane-1', activeSurfaceIndex: 0,
+      surfaces: [
+        { id: 'surf-old', type: 'legacy-kind' },
+        { id: 'surf-term', type: 'terminal' },
+        { id: 'surf-md', type: 'markdown' },
+        { id: 'surf-diff', type: 'diff' },
+        { id: 'surf-code', type: 'code' },
+        { id: 'surf-prompts', type: 'prompts' },
+        { id: 'surf-git', type: 'git' },
+      ],
+    } as any);
+    expect((out.tree as any).surfaces.map((s: any) => s.id)).toEqual([
+      'surf-term', 'surf-md', 'surf-code', 'surf-prompts',
+    ]);
+    expect(out.dropped).toBe(3);
+  });
+});
+
+describe('instantiateLayout with a tab of a kind the app no longer has', () => {
+  it('instantiates the layout without that tab', () => {
+    const result: any = instantiateLayout({
+      type: 'branch', direction: 'horizontal', ratio: 0.5,
+      children: [
+        {
+          type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0,
+          surfaces: [{ id: 'surf-old', type: 'legacy-kind' }, { id: 'surf-term', type: 'terminal', shell: 'remote:k7' }],
+        },
+        { type: 'leaf', paneId: 'pane-b', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-old-2', type: 'legacy-kind' }] },
+      ],
+    } as any);
+    expect(result.type).toBe('leaf');
+    expect(result.surfaces).toHaveLength(1);
+    expect(result.surfaces[0].type).toBe('terminal');
+    expect(result.surfaces[0].shell).toBe('remote:k7');
+    expect(result.activeSurfaceIndex).toBe(0);
+  });
+});
+
+describe('dropUnrestorableSurfaces and terminals saved on this computer', () => {
+  const leaf = (surfaces: any[]): any => ({ type: 'leaf', paneId: 'pane-1', surfaces, activeSurfaceIndex: 0 });
+
+  it('removes a terminal whose saved shell is a local one', () => {
+    const out = dropUnrestorableSurfaces(leaf([
+      { id: 'surf-local', type: 'terminal', shell: 'pwsh.exe', cwd: 'C:\\Users\\x' },
+      { id: 'surf-host', type: 'terminal', shell: 'remote:k7', cwd: '/home/x/repo' },
+    ]));
+    expect((out.tree as any).surfaces).toEqual([{ id: 'surf-host', type: 'terminal', shell: 'remote:k7', cwd: '/home/x/repo' }]);
+    expect(out.dropped).toBe(1);
+  });
+
+  it('removes a terminal with no shell of its own when its workspace was saved with a local shell', () => {
+    const out = dropUnrestorableSurfaces(leaf([{ id: 'surf-1', type: 'terminal', cwd: '/home/x' }]), 'wsl.exe');
+    expect(out.tree).toBeNull();
+    expect(out.dropped).toBe(1);
+  });
+
+  it('removes a terminal that names no shell anywhere and sits in a Windows folder', () => {
+    const out = dropUnrestorableSurfaces(leaf([{ id: 'surf-1', type: 'terminal', cwd: 'C:\\Users\\x\\repo' }]));
+    expect(out.tree).toBeNull();
+    expect(out.dropped).toBe(1);
+  });
+
+  it('hands back the same tree for a host terminal in a host folder', () => {
+    const tree = leaf([{ id: 'surf-1', type: 'terminal', shell: 'remote:k7', cwd: '/home/x/repo' }]);
+    const out = dropUnrestorableSurfaces(tree);
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('keeps a terminal that names no shell and sits in a host folder, or in none', () => {
+    const tree = leaf([{ id: 'surf-1', type: 'terminal', cwd: '/home/x/repo' }, { id: 'surf-2', type: 'terminal' }]);
+    const out = dropUnrestorableSurfaces(tree);
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('keeps a host terminal saved with a Windows folder and clears the folder', () => {
+    const out = dropUnrestorableSurfaces(leaf([
+      { id: 'surf-own', type: 'terminal', shell: 'remote:k7', cwd: 'C:\\Users\\x', startupCommands: ['claude'] },
+    ]));
+    expect((out.tree as any).surfaces).toEqual([{ id: 'surf-own', type: 'terminal', shell: 'remote:k7', startupCommands: ['claude'] }]);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('keeps a terminal that takes its host from the workspace and clears its Windows folder', () => {
+    const out = dropUnrestorableSurfaces(leaf([{ id: 'surf-1', type: 'terminal', cwd: 'D:\\work' }]), 'remote:k7');
+    expect((out.tree as any).surfaces).toEqual([{ id: 'surf-1', type: 'terminal' }]);
+    expect(out.dropped).toBe(0);
+  });
+
+  it('leaves a tab that is not a terminal alone, whatever folder it names', () => {
+    const tree = leaf([{ id: 'surf-md', type: 'markdown', cwd: 'C:\\docs', markdownPath: 'C:\\docs\\a.md' }]);
+    const out = dropUnrestorableSurfaces(tree, 'pwsh.exe');
+    expect(out.tree).toBe(tree);
+    expect(out.dropped).toBe(0);
+  });
+});
+
+describe('instantiateLayout with a pane saved on this computer', () => {
+  it('instantiates the layout without the local terminal', () => {
+    const result: any = instantiateLayout({
+      type: 'branch', direction: 'horizontal', ratio: 0.5,
+      children: [
+        { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-local', type: 'terminal', shell: 'cmd.exe', startupCommands: ['dir'] }] },
+        { type: 'leaf', paneId: 'pane-b', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-host', type: 'terminal', shell: 'remote:k7', cwd: 'C:\\repo' }] },
+      ],
+    } as any);
+    expect(result.type).toBe('leaf');
+    expect(result.surfaces).toHaveLength(1);
+    expect(result.surfaces[0]).toMatchObject({ type: 'terminal', shell: 'remote:k7' });
+    expect(result.surfaces[0].cwd).toBeUndefined();
   });
 });

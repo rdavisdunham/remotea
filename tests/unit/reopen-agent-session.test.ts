@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { createSurfaceSlice, SurfaceSlice } from '../../src/renderer/store/surface-slice';
 import { createLeaf } from '../../src/renderer/store/split-utils';
 import { withClaudeResume, resetResumedSurfaces } from '../../src/renderer/hooks/claude-resume-command';
@@ -13,6 +14,7 @@ function makeStore() {
     ...createWorkspaceSlice(...args),
     ...createSurfaceSlice(...args),
     agentStates: {},
+    ...DEFAULT_HOST,
   }));
 }
 

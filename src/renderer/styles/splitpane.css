@@ -426,23 +426,6 @@ html.remotea-window-inactive .pane-wrapper--focused .surface-tab--active { box-s
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.surface-tab-menu__badge {
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ui-text-muted);
-  border: 1px solid rgba(var(--ui-overlay-rgb),0.14);
-  border-radius: 3px;
-  padding: 0 4px;
-  line-height: 14px;
-}
-
-.surface-tab--agent .surface-tab__icon {
-  color: var(--ui-accent);
-}
-.surface-tab--agent .surface-tab__label {
-  color: rgba(var(--ui-accent-rgb), 0.8);
-}
 
 /* ─── Drag and drop ──────────────────────────────────────────────────────── */
 

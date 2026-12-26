@@ -1,6 +1,6 @@
 # remotea
 
-remotea is a desktop terminal app for running coding agents, on this computer and on remote hosts. It splits terminals into workspaces, panes and tabs, and shows what each agent is doing. A session server (`remote-server/`, modeled on [herdr](https://github.com/herdrdev/herdr)) owns remote terminals so they outlive the app. TypeScript, Electron, React 19, Zustand, xterm.js, node-pty.
+remotea is a desktop terminal app for running coding agents on remote hosts. It splits terminals into workspaces, panes and tabs, and shows what each agent is doing. A session server (`remote-server/`, modeled on [herdr](https://github.com/herdrdev/herdr)) owns remote terminals so they outlive the app. TypeScript, Electron, React 19, Zustand, xterm.js, node-pty.
 
 ## remotea is a hard fork of wmux
 
@@ -17,12 +17,12 @@ remotea started as a fork of [wmux](https://github.com/amirlehmam/wmux) (MIT, by
 |---|---|
 | `remote-server/` | WSL session server. It has its own `package.json` and `node_modules` (node-pty built for Linux Node, not Electron). Run its tests from WSL with `npm --prefix remote-server test`. |
 | `src/shared/remote-host-protocol.ts` | Wire protocol shared by the server and app main. Pure: no Node or DOM imports. |
-| `src/main/terminal-router.ts` | Every terminal operation in main goes through it: local surfaces to `PtyManager` (`pty-manager.ts`), remote ones to that host's `RemoteHostClient`. |
+| `src/main/terminal-router.ts` | Every terminal operation in main goes through it. Terminals open on remote hosts only: `create()` hands a `remote:<host>` shell to that host's `RemoteHostClient` and refuses anything else, so nothing starts a process on this computer. |
 | `src/main/remote-hosts/` | Remote host client: connection state machine, registry mirror, reconcile, placement, pending intents. |
 | `src/renderer/remote-sessions/` | Applies server-driven placement to the store and syncs workspace metadata back. |
 | `docs/remotea/architecture.md` | What each main, renderer and preload file does, the design decisions the code depends on, and the pipe methods. Read it before changing a part you don't know. |
 | `docs/remotea/plan.md` | The session server's design and phasing plan. |
-| `docs/remotea/help.md` | What users can do, and where local and host features differ. |
+| `docs/remotea/help.md` | What users can do in the app and on a host. |
 | `src/renderer/remote/AGENTS.md`, `src/main/remote-console/AGENTS.md` | Rules for the phone Remote Console. Read them before changing anything there. |
 
 Naming: "remote" already means the phone **Remote Console** (`remote-console-*`) and ssh uploads (`remote-insert.ts`). The remote-host feature uses **remote host** and **remote session**. `CONTEXT.md` has the rest of the glossary.
@@ -36,12 +36,12 @@ npm run build:renderer # Vite production build: BOTH entries (desktop index.html
 npm run build          # Full: tsc + vite + electron-builder
 npm run typecheck      # tsc for the renderer and for main/preload/cli
 npm test               # Vitest unit tests
-npx vitest run tests/unit/pty-manager.test.ts  # one file
+npx vitest run tests/unit/remote-hosts.test.ts  # one file
 npm run lint           # ESLint src/
 npm --prefix remote-server test                # session server, from WSL
 ```
 
-`resources/cli/` holds the built CLI that ships with the app. After changing `src/cli/`, run `npm run build:main` and copy `dist/cli/*.js` over it; `npm run verify:resources` checks the copy (only the release workflow runs it, so run it yourself). `resources/shell-integration/` mirrors `src/shell-integration/` byte for byte, so edit both.
+`resources/cli/` holds the built CLI that ships with the app. After changing `src/cli/`, run `npm run build:main` and copy `dist/cli/*.js` over it; `npm run verify:resources` checks the copy (only the release workflow runs it, so run it yourself).
 
 Testing in the real app (from WSL, on the PC that runs the server): `node scripts/desktop-test/harness.mjs up` runs a **test copy** of the app on this PC's Windows side, against a **test server** (port 7719), and drives it over the Chrome DevTools Protocol.
 - `eval`, `shot`, `type`, `key` and `screen` drive the app; `diag` reads its diagnostics; `down` stops both.
@@ -61,4 +61,4 @@ Debugging the real setup: `remotea logs` shows what each app reported (no conten
 
 ## Agent skills
 
-Task procedures live in repo skills, loaded only when a task matches. `.agents/skills/<name>/SKILL.md` is the source of truth, and Codex reads it there. `.claude/skills/` is a generated copy for Claude Code: edit `.agents/skills/`, then run `npm run sync:skills`. `npm test` fails while the two differ, and when a `SKILL.md` uses frontmatter outside the Agent Skills spec (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`), since the same file has to load in both agents.
+The repo has no skills at present. A task procedure that should load only when a task matches goes in a repo skill: `.agents/skills/<name>/SKILL.md` is the source of truth, and Codex reads it there. `.claude/skills/` is a generated copy for Claude Code: edit `.agents/skills/`, then run `npm run sync:skills`. `npm test` fails while the two differ, and when a `SKILL.md` uses frontmatter outside the Agent Skills spec (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`), since the same file has to load in both agents.

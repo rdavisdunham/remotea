@@ -67,16 +67,6 @@ export default function SidebarSettings() {
       </div>
 
       <div className="settings-row">
-        <label className="settings-label">{t('settings.sidebarPanel.showPorts', 'Show ports')}</label>
-        <input
-          type="checkbox"
-          className="settings-toggle"
-          checked={sidebarPrefs.showPorts}
-          onChange={(e) => setSidebarPrefs({ showPorts: e.target.checked })}
-        />
-      </div>
-
-      <div className="settings-row">
         <label className="settings-label">{t('settings.sidebarPanel.showNotificationMessage', 'Show notification message')}</label>
         <input
           type="checkbox"

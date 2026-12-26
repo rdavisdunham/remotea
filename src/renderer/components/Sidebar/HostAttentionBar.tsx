@@ -5,7 +5,7 @@ import { startRemoteHostStatus, useRemoteHosts } from '../../remote-sessions/sta
 import { useRemoteRegistry } from '../../remote-sessions/registry-cache';
 import { hostAttention, type HostAttention } from '../../remote-sessions/host-attention';
 import { buildLocalIndex } from '../../remote-sessions/sync';
-import { requestFocusSurface } from '../Git/open-git';
+import { requestFocusSurface } from '../../utils/focus-surface';
 import type { SurfaceId, WorkspaceId } from '../../../shared/types';
 import '../../styles/remote-hosts.css';
 

@@ -58,7 +58,7 @@ import {
 import { keyFilePath, keyFileSettingOk, mcpStatus, mcpUrlError, mcpUrlFromLink, resolveMcp, writePrivate, type McpStatus } from './eridani-mcp';
 import { TARGET_ID_RE, loadTargets, saveTarget, targetError, type ExecutionTarget, type VerifySpec } from './eridani-targets';
 import { withTemplate } from './target-template';
-import { helloTargets, launchersToProbe, probeKey, type LauncherProbe, type ProbeFn, type ProbeHarness, type SpawnHarness } from './launch-caps';
+import { helloTargets, launchersToProbe, probeKey, SPAWN_HARNESSES, type LauncherProbe, type ProbeFn, type ProbeHarness, type SpawnHarness } from './launch-caps';
 import { hookVersion, loadBuildInfo, readServerInfo } from './build-info';
 import { hooksStatus, installHooks, type HookPaths } from './hooks-install';
 import { readLinkStatus } from './eridani-link';
@@ -103,7 +103,7 @@ export const DEFAULT_VERIFY_TIMEOUT = 7200;
 
 export const SETUP_USAGE = `usage: remotea eridani setup [--url <wss://…|https://…>] [--machine <name>]
          [--mcp-key <key>|-] [--no-probe] [--wait <s>]
-         [--scan <dir>]… [--add-repo [<id>=]<path>]… [--claude] [--codex] [--verify <id>=<command>]… [--verify-timeout <s> (default 7200)]
+         [--scan <dir>]… [--add-repo [<id>=]<path>]… [--claude] [--codex] [--agy] [--verify <id>=<command>]… [--verify-timeout <s> (default 7200)]
          [--user-mcp | --no-user-mcp] [--replace] [--hooks] [--yes] [--dry-run] [--json]
 Run \`remotea login\` first to pair this server with Eridani.`;
 
@@ -135,6 +135,7 @@ export function parseSetupArgs(args: string[]): SetupOptions {
       case '--add-repo': o.addRepo.push(value()); break;
       case '--claude': o.harnesses.push('claude'); break;
       case '--codex': o.harnesses.push('codex'); break;
+      case '--agy': o.harnesses.push('agy'); break;
       case '--verify': o.verify.push(value()); break;
       case '--verify-timeout': {
         o.verifyTimeout = Number(value());
@@ -949,7 +950,7 @@ export async function runSetup(o: SetupOptions, d: SetupDeps): Promise<SetupRepo
   const existing = loadTargets(dir, warn);
   const targets = [...existing];
   for (const t of existing) {
-    const hs = (['claude', 'codex'] as const).filter((h) => t.launch[h]);
+    const hs = SPAWN_HARNESSES.filter((h) => t.launch[h]);
     say(`   = ${t.id}  ${t.repo}  harnesses ${hs.join(', ') || 'none'}  verify ${t.verify.map((v) => v.id).join(', ') || 'none'}`);
   }
   // Bare launchers first: a new target enables the harnesses that answer.
@@ -966,7 +967,7 @@ export async function runSetup(o: SetupOptions, d: SetupDeps): Promise<SetupRepo
     }));
   };
   await probeAll(launchersToProbe([]));
-  const working = (['claude', 'codex'] as const).filter((h) => probes.get(probeKey(h, h))?.ok);
+  const working = SPAWN_HARNESSES.filter((h) => probes.get(probeKey(h, h))?.ok);
   const flagVerify = parseVerifyFlags(o.verify, o.verifyTimeout);
   const covered = (repo: string) => targets.find((t) => path.resolve(t.repo) === path.resolve(repo));
   const taken = new Set(targets.map((t) => t.id));
@@ -991,7 +992,7 @@ export async function runSetup(o: SetupOptions, d: SetupDeps): Promise<SetupRepo
       tid = await p.text('   id', tid);
       base = await p.text('   base branch', base);
       root = path.resolve(await p.text('   worktree root', root));
-      harnesses = (await p.text('   harnesses (claude, codex)', harnesses.join(','))).split(/[\s,]+/).filter((h): h is SpawnHarness => h === 'claude' || h === 'codex');
+      harnesses = (await p.text(`   harnesses (${SPAWN_HARNESSES.join(', ')})`, harnesses.join(','))).split(/[\s,]+/).filter((h): h is SpawnHarness => (SPAWN_HARNESSES as readonly string[]).includes(h));
       // Enter keeps the bracketed default (the detected command, if any); "-" means no verify entry.
       const v = (await p.text(verify.length ? '   verify command (Enter keeps it, - for none)' : '   verify command (Enter for none)', verify[0]?.argv.join(' ') ?? '')).trim();
       verify = v && v !== '-' ? [{ id: verify[0]?.id ?? 'test', argv: v.split(/\s+/).filter(Boolean), timeout: o.verifyTimeout }] : [];

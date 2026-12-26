@@ -1,25 +1,16 @@
-import { useProjectProfiles } from '../../hooks/useProjectProfiles';
-import { useT } from '../../i18n';
-import { decodeLaunch, resolveLaunchDirectory } from '../../../shared/execution-location';
+import { resolveLaunchDirectory } from '../../../shared/execution-location';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { PaneId, SplitNode, SurfaceId, WorkspaceId, QuickLaunchProfile, ShellInfo, engineOf } from '../../../shared/types';
+import { PaneId, SplitNode, SurfaceId, WorkspaceId, QuickLaunchProfile } from '../../../shared/types';
 import { workspaceFallbackCwd } from '../../../shared/paths';
 import { listenAppActions } from '../../utils/app-action';
-import { activeTerminalShell, findLeaf, getAllPaneIds, splitNode } from '../../store/split-utils';
+import { activeTerminalShell, findLeaf } from '../../store/split-utils';
 import KeptAliveTerminal from '../Terminal/KeptAliveTerminal';
-import BrowserPane from '../Browser/BrowserPane';
 import MarkdownPane from '../Markdown/MarkdownPane';
-import DiffPane from '../Diff/DiffPane';
-import { worktreeDiffBase } from '../Diff/diff-base';
 import CodePane from '../Code/CodePane';
 import PromptsPane from '../Terminal/PromptsPane';
-import GitPane from '../Git/GitPane';
-import { gitRootFor } from '../Git/open-git';
 import NotificationRing from '../Terminal/NotificationRing';
 import SurfaceTabBar from './SurfaceTabBar';
 import { useStore } from '../../store';
-import { shouldRememberUrl } from '../../utils/browser-start-page';
-import { activeHistoryUrl } from '../../../shared/browser-history';
 import { keyDismissesAttention } from './attention-dismiss';
 import { dismissTerminalHighlight, useTerminalHighlight } from '../../utils/terminal-highlight';
 import type { SurfaceDragCommitOptions, SurfaceDragPayload, SurfaceDragPreviewTarget } from './drag-preview-types';
@@ -66,7 +57,6 @@ export default function PaneWrapper({
   onFocusPane,
   paneZoom = 1,
 }: PaneWrapperProps) {
-  const t = useT();
   const { surfaces, activeSurfaceIndex, paneId } = leaf;
   const highlightedSurfaceId = useTerminalHighlight((state) => state.surfaceId);
   const activeSurface = surfaces[activeSurfaceIndex];
@@ -81,17 +71,14 @@ export default function PaneWrapper({
   const duplicateSurface = useStore((s) => s.duplicateSurface);
   const closeOtherSurfaces = useStore((s) => s.closeOtherSurfaces);
   const closeSurfacesToRight = useStore((s) => s.closeSurfacesToRight);
-  const browserPrefs = useStore((s) => s.browserPrefs);
   const selectSurface = useStore((s) => s.selectSurface);
   const moveSurface = useStore((s) => s.moveSurface);
   const splitAndMoveSurface = useStore((s) => s.splitAndMoveSurface);
   const reorderSurface = useStore((s) => s.reorderSurface);
   const shortcuts = useStore((s) => s.shortcuts);
   const workspace = useStore((s) => s.workspaces.find(w => w.id === workspaceId));
-  const globalProfiles = useStore((s) => s.quickLaunchProfiles);
+  const quickLaunchProfiles = useStore((s) => s.quickLaunchProfiles);
   const defaultShell = useStore((s) => s.workspacePrefs.defaultShell);
-  const projectProfiles = useProjectProfiles(workspace);
-  const [availableShells, setAvailableShells] = useState<ShellInfo[]>([]);
 
   const surfaceIds = useMemo(() => surfaces.map((s) => s.id), [surfaces]);
 
@@ -270,9 +257,6 @@ export default function PaneWrapper({
 
   const renderAllSurfaces = () =>
     surfaces.map((surface, index) => {
-      const reviewRoot = surface.cwd ?? workspace?.cwd;
-      const hostSource = workspace && !surface.shell && reviewRoot ? getAllPaneIds(workspace.splitTree).flatMap((id) => findLeaf(workspace.splitTree, id)?.surfaces ?? []).find((tab) => tab.type === 'terminal' && (tab.currentCwd || tab.cwd) === reviewRoot && decodeLaunch(tab.shell || tab.resolvedShell || workspace.shell).location.kind === 'remote') : undefined;
-      const reviewIsRemote = decodeLaunch(surface.shell || hostSource?.shell || hostSource?.resolvedShell || workspace?.shell).location.kind === 'remote';
       const isActive = index === activeSurfaceIndex;
       const isVisible = isActive && isWorkspaceActive;
       return (
@@ -300,7 +284,6 @@ export default function PaneWrapper({
               cwd={surface.cwd || workspaceFallbackCwd(surface.shell || workspace?.shell || defaultShell, workspace)}
               colorScheme={surface.colorScheme}
               startupCommands={surface.startupCommands}
-              env={surface.env}
               claudeSessionId={surface.claudeSessionId}
               codexSessionId={surface.codexSessionId}
               opencodeSessionId={surface.opencodeSessionId}
@@ -313,54 +296,6 @@ export default function PaneWrapper({
               onFindBarClose={handleFindBarClose}
               copyModeActive={copyModeActive && isFocused && isActive}
               fontZoom={paneZoom}
-            />
-          )}
-          {surface.type === 'browser' && (
-            <BrowserPane
-              surfaceId={surface.id}
-              workspaceId={workspaceId}
-              // The layer above hides it; BrowserPane needs to know so a pane
-              // an agent drives can keep painting meanwhile.
-              visible={isVisible}
-              onActivate={onActivate}
-              focused={isFocused && isActive}
-              // Remembered page, then the configured Start page, then blank.
-              // The Start page link is new in #232: a browser TAB used to skip
-              // `browserPrefs.defaultUrl` entirely and go straight to
-              // BrowserPane's default, so a user who had set a start page still
-              // got the vendor's GitHub repo in every tab they opened.
-              //
-              // No vendor filtering here, unlike the panel — see
-              // utils/browser-start-page.ts. A tab's url is written directly by
-              // openInRemoteaBrowser when the user clicks a link, so filtering it
-              // would blank a pane opened on remotea's own issue tracker on purpose.
-              {...(surface.url || browserPrefs.defaultUrl
-                ? { initialUrl: surface.url || browserPrefs.defaultUrl }
-                : {})}
-              // Read through engineOf, never off the raw field: the session
-              // file is user-editable, so a corrupt value has to degrade to
-              // `web` here exactly as it does in main (v2-browser) and in the
-              // pipe bridge.
-              engine={engineOf(surface)}
-              onEngineChange={(e) =>
-                updateSurface(workspaceId, paneId, surface.id, { browserEngine: e })}
-              // Persist the live URL into the surface so a split-tree
-              // restructure (which remounts this pane) restores the page the
-              // user was on instead of resetting to the default (issue #40).
-              onUrlChange={(u) => {
-                if (shouldRememberUrl(u)) {
-                  updateSurface(workspaceId, paneId, surface.id, { url: u });
-                }
-              }}
-              // Back/Forward across that same remount, and across a restart
-              // (#315). Same guard as the URL: a stack whose page would not be
-              // remembered is not remembered either.
-              initialHistory={surface.browserHistory}
-              onHistoryChange={(history) => {
-                if (shouldRememberUrl(activeHistoryUrl(history))) {
-                  updateSurface(workspaceId, paneId, surface.id, { browserHistory: history });
-                }
-              }}
             />
           )}
           {surface.type === 'markdown' && (
@@ -401,28 +336,8 @@ export default function PaneWrapper({
                 })}
             />
           )}
-          {/* A tab opened from the explorer is pinned to the explorer's root
-              (#325); one made by Ctrl+Shift+G follows the workspace. A
-              worktree workspace's base applies only inside its worktree. */}
-          {(surface.type === 'diff' || surface.type === 'git') && reviewIsRemote && <p role="status">{t('execution.desktopOnly')}</p>}
-          {surface.type === 'diff' && !reviewIsRemote && (
-            <DiffPane
-              surfaceId={surface.id}
-              cwd={surface.cwd ?? workspace?.cwd}
-              baseRef={worktreeDiffBase(surface.cwd ?? workspace?.cwd, workspace?.worktree)}
-            />
-          )}
           {surface.type === 'code' && <CodePane surfaceId={surface.id} />}
           {surface.type === 'prompts' && <PromptsPane surfaceId={surface.id} />}
-          {/* Pinned to its own folder (#362): it never follows focus. */}
-          {surface.type === 'git' && !reviewIsRemote && (
-            <GitPane
-              surfaceId={surface.id}
-              cwd={surface.cwd ?? workspace?.cwd}
-              surface={surface}
-              onPatch={(patch) => updateSurface(workspaceId, paneId, surface.id, patch)}
-            />
-          )}
         </div>
       );
     });
@@ -433,43 +348,16 @@ export default function PaneWrapper({
     }
   };
 
-  const handleNewSurfaceTyped = (type: 'terminal' | 'browser' | 'markdown' | 'prompts' | 'git') => {
+  const handleNewSurfaceTyped = (type: 'terminal' | 'markdown' | 'prompts') => {
     if (activeWorkspaceId) {
-      // A Git tab pins the folder it opens on (#362) — this pane's terminal.
-      const gitRoot = type === 'git' && workspace ? gitRootFor(workspace, paneId) : undefined;
-      const options = type === 'terminal'
-        ? { shell: activeTerminalShell(leaf) }
-        : gitRoot ? { cwd: gitRoot } : undefined;
-      addSurface(activeWorkspaceId, paneId, type, options);
+      addSurface(activeWorkspaceId, paneId, type, type === 'terminal' ? { shell: activeTerminalShell(leaf) } : undefined);
     }
   };
-
-  // Fetch available shells once on mount for the shell picker dropdown
-  useEffect(() => {
-    window.remotea?.system?.getShells?.()
-      .then((shells: ShellInfo[]) => setAvailableShells(Array.isArray(shells) ? shells : []))
-      .catch(() => {});
-  }, []);
-
-  const handleNewSurfaceShell = (shell: ShellInfo) => {
-    if (activeWorkspaceId) {
-      addSurface(activeWorkspaceId, paneId, 'terminal', { shell: shell.command });
-    }
-  };
-
-  const quickLaunchProfiles = useMemo(
-    () => [
-      ...globalProfiles.map((p) => ({ ...p, source: 'global' as const })),
-      ...projectProfiles.map((p) => ({ ...p, source: 'project' as const })),
-    ],
-    [globalProfiles, projectProfiles],
-  );
 
   const handleNewSurfaceProfile = (profile: QuickLaunchProfile) => {
     if (!activeWorkspaceId) return;
-    // Relative profile cwd (e.g. "./server" in a project .remotea.json) resolves
-    // against the workspace cwd; otherwise node-pty would resolve it against the
-    // app directory. Absolute paths (drive-letter, UNC, or POSIX root) pass through.
+    // A relative profile cwd (e.g. "./server") resolves against the workspace
+    // cwd. Absolute paths pass through.
     const resolveCwd = (cwd?: string) => resolveLaunchDirectory(cwd, workspace?.cwd, profile.shell || workspace?.shell || useStore.getState().workspacePrefs.defaultShell);
     addSurface(activeWorkspaceId, paneId, profile.type, {
       // The profile's name is the tab's DEFAULT, not a rename (#291): a program
@@ -478,7 +366,6 @@ export default function PaneWrapper({
       shell: profile.shell,
       cwd: resolveCwd(profile.cwd),
       startupCommands: profile.startupCommands,
-      url: profile.url,
     });
   };
 
@@ -544,21 +431,14 @@ export default function PaneWrapper({
 
   const splitAndFocus = (direction: 'horizontal' | 'vertical') => {
     if (!activeWorkspaceId) return;
-    const { workspaces, updateSplitTree } = useStore.getState();
-    const ws = workspaces.find(w => w.id === activeWorkspaceId);
-    if (ws) {
-      const newPaneId = `pane-${crypto.randomUUID()}` as PaneId;
-      const newTree = splitNode(ws.splitTree, paneId, newPaneId, 'terminal', direction,
-        activeTerminalShell(findLeaf(ws.splitTree, paneId)));
-      if (newTree === ws.splitTree) return; // pane not in the tree: no split, nothing to focus
-      updateSplitTree(activeWorkspaceId, newTree);
-      // Deferred, not called inline: the button's click goes on to bubble up to
-      // the leaf's onClick in SplitContainer (the layout menu too — portals
-      // bubble through the React tree), which focuses THIS pane. Both updates
-      // land in one batch and the last one wins, so an inline call would hand
-      // focus straight back to the pane that was split.
-      queueMicrotask(() => onFocusPane?.(newPaneId));
-    }
+    const newPaneId = useStore.getState().splitPane(activeWorkspaceId, paneId, direction);
+    if (!newPaneId) return; // no split, nothing to focus
+    // Deferred, not called inline: the button's click goes on to bubble up to
+    // the leaf's onClick in SplitContainer (the layout menu too — portals
+    // bubble through the React tree), which focuses THIS pane. Both updates
+    // land in one batch and the last one wins, so an inline call would hand
+    // focus straight back to the pane that was split.
+    queueMicrotask(() => onFocusPane?.(newPaneId));
   };
 
   const handleSplitRight = () => splitAndFocus('horizontal');
@@ -724,8 +604,6 @@ export default function PaneWrapper({
         onCloseToRight={handleCloseSurfacesToRight}
         onNew={handleNewSurface}
         onNewTyped={handleNewSurfaceTyped}
-        shells={availableShells}
-        onNewShell={handleNewSurfaceShell}
         profiles={quickLaunchProfiles}
         onNewProfile={handleNewSurfaceProfile}
         onClosePane={handleClosePane}

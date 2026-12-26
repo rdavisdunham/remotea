@@ -111,6 +111,20 @@ describe('remotea eridani targets add/list with prepare and limits', () => {
   });
 });
 
+describe('remotea eridani targets add/list: the harnesses a target may launch', () => {
+  it('--agy enables Antigravity, and the list names it', async () => {
+    const dir = tmpDir();
+    const repo = gitRepo();
+    let text = '';
+    const out = { write: (s: string) => ((text += s), true) } as unknown as NodeJS.WriteStream;
+    expect(await eridaniCommand(dir, ['targets', 'add', '--id', 'proj', '--repo', repo, '--worktree-root', `${repo}-wt`, '--agy'], async () => false, out)).toBe(0);
+    expect(readTargets(dir).targets[0].launch).toEqual({ agy: {} });
+    text = '';
+    await eridaniCommand(dir, ['targets', 'list'], async () => false, out);
+    expect(text).toContain('harnesses agy\n');
+  });
+});
+
 describe('templateStatus: the whole template checked before it is advertised', () => {
   it('a sound template is ready with no problems', () => {
     const repo = gitRepo({ 'scripts/prep.sh': '#!/bin/sh\n' });

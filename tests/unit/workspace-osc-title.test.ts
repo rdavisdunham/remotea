@@ -5,6 +5,7 @@ import { getWorkspaceLabel } from '../../src/renderer/components/Sidebar/workspa
 import { getSurfaceLabel } from '../../src/renderer/components/SplitPane/surface-label';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
 import { DEFAULT_TERMINAL_PREFS, DEFAULT_WORKSPACE_PREFS } from '../../src/renderer/store/settings-slice';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A workspace remotea named by default follows the window title its terminal's
@@ -71,9 +72,9 @@ describe('getWorkspaceLabel', () => {
   });
 
   it('ignores a title arriving for a surface that is not a terminal', () => {
-    const browser = s({ type: 'browser' });
-    const ws: Labelled = { title: 'Workspace 1', titleIsDefault: true, splitTree: leaf([browser]) };
-    expect(getWorkspaceLabel(ws, titles({ [browser.id]: 'confused' }))).toBe('Workspace 1');
+    const doc = s({ type: 'markdown' });
+    const ws: Labelled = { title: 'Workspace 1', titleIsDefault: true, splitTree: leaf([doc]) };
+    expect(getWorkspaceLabel(ws, titles({ [doc.id]: 'confused' }))).toBe('Workspace 1');
   });
 
   describe('with a detected agent', () => {
@@ -159,7 +160,7 @@ describe("getWorkspaceLabel — an agent's status glyph", () => {
 
   it('leaves the tab its raw title', () => {
     // Guard: the glyph is the tab's live status, and only the workspace NAME drops it.
-    expect(getSurfaceLabel(s(), undefined, undefined, undefined, '◐ Hello greeting reply')).toBe('◐ Hello greeting reply');
+    expect(getSurfaceLabel(s(), undefined, undefined, '◐ Hello greeting reply')).toBe('◐ Hello greeting reply');
   });
 });
 
@@ -167,7 +168,7 @@ describe('titleIsDefault — which workspace names may follow the window title',
   function store() {
     return create<WorkspaceSlice>()((...args) => ({
       ...createWorkspaceSlice(...args),
-      workspacePrefs: DEFAULT_WORKSPACE_PREFS,
+      workspacePrefs: { ...DEFAULT_WORKSPACE_PREFS, defaultShell: DEFAULT_HOST_SPEC },
       savedLayouts: [{
         id: 'L1', name: 'dev', createdAt: 0,
         splitTree: { type: 'leaf', paneId: 'pane-a', activeSurfaceIndex: 0, surfaces: [{ id: 'surf-a', type: 'terminal' }] },

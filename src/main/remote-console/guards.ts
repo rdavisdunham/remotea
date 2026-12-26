@@ -3,8 +3,7 @@
  *
  * Pure: every function here is a decision over header strings, so the whole
  * table — rebinding Host, `null` Origin, scheme mismatch, IPv6 loopback,
- * traversal — is testable without binding a port, the way cdp-proxy.ts keeps
- * `isAllowedCdpHost` / `cdpRoutePath` pure (#233).
+ * traversal — is testable without binding a port.
  *
  * Two rules carry the security weight, and both are EXACT matches on purpose:
  *

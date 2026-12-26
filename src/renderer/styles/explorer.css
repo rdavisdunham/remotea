@@ -1,5 +1,4 @@
-/* File explorer panel. Sits adjacent to the terminals, before the browser
-   panel in DOM order — see App.tsx's mount comment. */
+/* File explorer panel. Sits adjacent to the terminals. */
 
 .explorer-panel {
   display: flex;
@@ -175,10 +174,7 @@
 }
 
 /* ─── Change counts (the +N/-N column) ───────────────────────────────────────
-   The two colours are lifted verbatim from diff.css's .diff-pane__stat-*, not
-   re-picked: the tree and the diff viewer describe the same changes, and two
-   greens that are nearly the same green read as a rendering bug rather than as
-   a distinction. */
+   Added lines in green, removed lines in red. */
 .explorer-row__diff {
   display: flex;
   gap: 4px;
@@ -189,16 +185,6 @@
   /* Numbers align in a column even at different widths, so the eye can compare
      magnitudes down the tree instead of re-reading each row. */
   letter-spacing: 0.01em;
-}
-
-.explorer-row__diff--link {
-  cursor: pointer;
-  border-radius: 3px;
-  padding: 0 2px;
-}
-.explorer-row__diff--link:hover {
-  background: rgba(var(--ui-overlay-rgb), 0.1);
-  text-decoration: underline;
 }
 
 .explorer-row__diff-add { color: #3fb950; }
@@ -231,21 +217,6 @@
   border-bottom: 1px solid var(--ui-border);
   color: var(--ui-text-muted);
   flex-shrink: 0;
-}
-
-/* The bar is a button since #325: it opens the Diff view. Reset what a
-   <button> brings so it still reads as the caption strip it was. */
-button.explorer-panel__diffbar {
-  width: 100%;
-  border: none;
-  border-bottom: 1px solid var(--ui-border);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-button.explorer-panel__diffbar:hover {
-  color: rgba(var(--ui-overlay-rgb), 0.85);
-  background: rgba(var(--ui-overlay-rgb), 0.06);
 }
 
 .explorer-panel__diffbar-count {

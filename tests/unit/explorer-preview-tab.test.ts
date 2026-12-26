@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { openInPreviewTab } from '../../src/renderer/components/Explorer/open-preview';
 import { splitNode, createLeaf } from '../../src/renderer/store/split-utils';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 // `readFile` is the JAILED markdown read (explorer.readMarkdown) — the one the
 // tree uses and the one that mints a save grant. The unjailed
@@ -19,7 +23,7 @@ const readMarkdownUnjailed = vi.fn();
 
 function setup(): { ws: any; pane: any } {
   // Explicitly one pane — the default is a setting since #212.
-  const ws = useStore.getState().createWorkspace({ title: 'ws', shell: 'pwsh', splitTree: createLeaf() });
+  const ws = useStore.getState().createWorkspace({ title: 'ws', splitTree: createLeaf() });
   const workspace = useStore.getState().workspaces.find((w) => w.id === ws)!;
   const pane = (workspace.splitTree as any).paneId;
   useStore.getState().setFocusedPane?.(pane);

@@ -6,7 +6,7 @@ import WorkspaceRow from '../../src/renderer/components/Sidebar/WorkspaceRow';
 import { useStore } from '../../src/renderer/store';
 import { setLatestRemoteViews } from '../../src/renderer/remote-sessions/registry-cache';
 import { useLocalChatAttention } from '../../src/renderer/remote-sessions/chat-attention';
-import { FOCUS_SURFACE_EVENT } from '../../src/renderer/components/Git/open-git';
+import { FOCUS_SURFACE_EVENT } from '../../src/renderer/utils/focus-surface';
 import type { RemoteRegistryView } from '../../src/shared/remote-hosts-types';
 import type { PaneId, SurfaceId, WorkspaceId } from '../../src/shared/types';
 import { DEFAULT_SIDEBAR_PREFS } from '../../src/renderer/store/settings-slice';
@@ -50,7 +50,7 @@ beforeEach(() => {
       { type: 'leaf', paneId: 'pane-left' as PaneId, activeSurfaceIndex: 0, surfaces: [
         { id: 'surf-working' as SurfaceId, type: 'terminal', customTitle: 'API fix' },
         { id: 'surf-waiting' as SurfaceId, type: 'terminal', customTitle: 'Login fix' },
-        { id: 'surf-browser' as SurfaceId, type: 'browser' },
+        { id: 'surf-markdown' as SurfaceId, type: 'markdown' },
       ] },
       { type: 'leaf', paneId: 'pane-right' as PaneId, activeSurfaceIndex: 0,
         surfaces: [{ id: 'surf-shell' as SurfaceId, type: 'terminal', customTitle: 'Shell' }] },
@@ -214,7 +214,7 @@ describe('workspace terminal dropdown', () => {
     expect(terminal('surf-working').textContent).toContain('API fixWorking on it…');
     expect(terminal('surf-waiting').textContent).toContain('Login fixNeeds you');
     expect(terminal('surf-shell').textContent).toContain('ShellNo harness detected');
-    expect(container.querySelector(".workspace-terminal[data-surface-id='surf-browser']")).toBeNull();
+    expect(container.querySelector(".workspace-terminal[data-surface-id='surf-markdown']")).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
     expect(chatAttention).not.toHaveBeenCalled();
     toggle();
@@ -267,8 +267,8 @@ describe('workspace terminal dropdown', () => {
     });
     render();
     expect(terminal('surf-shell').querySelector('.workspace-terminal__name')?.textContent).toBe('Live shell title');
-    const empty = useStore.getState().createWorkspace({ title: 'Browser', splitTree: { type: 'leaf', paneId: 'pane-browser' as PaneId,
-      activeSurfaceIndex: 0, surfaces: [{ id: 'surf-browser' as SurfaceId, type: 'browser' }] } });
+    const empty = useStore.getState().createWorkspace({ title: 'Notes', splitTree: { type: 'leaf', paneId: 'pane-markdown' as PaneId,
+      activeSurfaceIndex: 0, surfaces: [{ id: 'surf-markdown' as SurfaceId, type: 'markdown' }] } });
     workspaceId = empty; render();
     expect(container.querySelector('.workspace-row__terminal-toggle')).toBeNull();
   });

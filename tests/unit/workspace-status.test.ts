@@ -76,12 +76,12 @@ describe('resolveStatusText — active subagents exclude completed history', () 
       [5, 'Idle'],
     ] as const) {
       agents.forEach((agent, i) => { agent.done = i < finished; });
-      const view = agentsForWorkspace(tree, activity, new Map(), now);
+      const view = agentsForWorkspace(tree, activity, now);
       expect(resolveStatusText(inputs({
         runningAgentCount: view.running, agentCounts: counts({ idle: 1 }),
       }), t)).toBe(expected);
     }
-    expect(agentsForWorkspace(tree, activity, new Map(), now).total).toBe(5);
+    expect(agentsForWorkspace(tree, activity, now).total).toBe(5);
   });
 });
 

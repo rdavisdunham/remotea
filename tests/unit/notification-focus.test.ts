@@ -66,5 +66,4 @@ it.each([
   expect(calls).toEqual([]);
   showToast.mock.calls[0][2]();
   expect(calls).toEqual(expected);
-  expect(send).toHaveBeenCalledWith('notification:focus-surface', 'surf-test');
 });

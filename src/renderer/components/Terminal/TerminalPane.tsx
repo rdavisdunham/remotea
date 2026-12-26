@@ -23,8 +23,6 @@ export interface TerminalPaneProps {
   colorScheme?: string;
   /** Quick-launch profile startup commands (issue #32). */
   startupCommands?: string[];
-  /** Extra shell environment — workspace manifest panes (#284). */
-  env?: Record<string, string>;
   /** Claude Code session to resume on a restored pane (issue #186). */
   claudeSessionId?: string;
   /** Exact Codex conversation to resume, independently of Claude. */
@@ -57,7 +55,6 @@ export default function TerminalPane({
   cwd,
   colorScheme,
   startupCommands,
-  env,
   claudeSessionId,
   codexSessionId,
   opencodeSessionId,
@@ -72,7 +69,7 @@ export default function TerminalPane({
   attachGeneration,
   fontZoom,
 }: TerminalPaneProps) {
-  const { terminalRef, searchAddonRef, xtermRef } = useTerminal({ surfaceId, shell, cwd, visible, focused, attachGeneration, fontZoom, colorScheme, startupCommands, env, claudeSessionId, codexSessionId, opencodeSessionId, agySessionId, qwenSessionId, ompSessionId });
+  const { terminalRef, searchAddonRef, xtermRef } = useTerminal({ surfaceId, shell, cwd, visible, focused, attachGeneration, fontZoom, colorScheme, startupCommands, claudeSessionId, codexSessionId, opencodeSessionId, agySessionId, qwenSessionId, ompSessionId });
 
   // remotea: which remote host backs this pane, if any (same resolution as the spawn).
   const defaultShell = useStore((s) => s.workspacePrefs.defaultShell);

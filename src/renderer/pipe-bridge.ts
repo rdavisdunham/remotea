@@ -13,22 +13,26 @@ import { toRemoteRosterSource } from './utils/remote-roster';
 import { selectWorkspaceLabels } from './components/SplitPane/use-osc-title';
 import { openLinkFromBridge } from './utils/open-link';
 import { readScreenReport } from './utils/screen-report';
-import { grantKeepRendering } from './utils/browser-keep-rendering';
-import { PaneId, SurfaceId, WorkspaceId, SurfaceType, engineOf, type BrowserEngine, type WorkspaceLayout, type WorktreeMetadata } from '../shared/types';
+import { PaneId, SurfaceId, WorkspaceId, SurfaceType, SURFACE_TYPES, type WorkspaceLayout } from '../shared/types';
 import { promptSummary, type PromptEntry, type PromptSource } from './store/prompt-slice';
 import { v4 as uuid } from 'uuid';
-import { buildManifestTree, describeWorkspaceTree, type ManifestWorkspaceSpec } from './store/manifest-tree';
+import { terminalRefusedMessage } from './store/launch-guard';
 import { translate, type TranslationKey } from './i18n/core';
-import { requestFocusSurface } from './components/Git/open-git';
+import { requestFocusSurface } from './utils/focus-surface';
 import { highlightTerminal } from './utils/terminal-highlight';
-import { isPosixPath } from '../shared/paths';
 
 /** Non-hook context (bridges the main process to the store) — reads the current language directly. */
 const bridgeT = (key: TranslationKey, fallback?: string): string =>
   translate(useStore.getState().language, key, fallback);
 
-/** Notices main may ask for by key (`__remotea_paneNoticeKey`). */
-const PANE_NOTICE_KEYS = ['worktree.restoreMissing'] as const;
+/**
+ * The store added nothing because a terminal would have named no host. A pipe
+ * caller has no screen to read that from, so it gets an error.
+ */
+function terminalRefused(): Error {
+  return new Error(terminalRefusedMessage(useStore.getState().workspacePrefs.defaultShell));
+}
+
 
 const WIRE_LAYOUTS: readonly WorkspaceLayout[] = ['grid', 'columns', 'rows', 'left', 'down'];
 
@@ -94,17 +98,17 @@ const publicPrompt = (entry: PromptEntry): PublicPrompt => ({
   summary: promptSummary(entry.text),
 });
 
-async function createWorktreeFor(
-  dir: string | undefined,
-  branch: string,
-  base: string | undefined,
-): Promise<WorktreeMetadata> {
-  if (!dir) throw new Error('Cannot tell which repository to branch from: pass --cwd <dir>');
-  const probe = await window.remotea?.worktree?.probe(dir);
-  if (!probe?.repoRoot) throw new Error(`Directory is not inside a git repository: ${dir}`);
-  const created = await window.remotea?.worktree?.create(probe.repoRoot, branch, base);
-  if (!created?.ok || !created.worktree) throw new Error(created?.error || 'Failed to create worktree');
-  return created.worktree as WorktreeMetadata;
+/**
+ * The tab kind a pipe caller asked for; none means a terminal. A kind the app
+ * does not have is refused here, before anything is added to a split tree: a
+ * script written for an older build would otherwise get a tab nothing can draw.
+ */
+function wireSurfaceType(type: string | undefined): SurfaceType {
+  if (!type) return 'terminal';
+  if (!(SURFACE_TYPES as readonly string[]).includes(type)) {
+    throw new Error(`Unknown surface type '${type}'. Valid types: ${SURFACE_TYPES.join(', ')}.`);
+  }
+  return type as SurfaceType;
 }
 
 export function initPipeBridge(): void {
@@ -114,20 +118,8 @@ export function initPipeBridge(): void {
 
   w.__remotea_createWorkspace = async (params?: {
     title?: string; shell?: string; cwd?: string; panes?: number; layout?: string;
-    worktree?: string; base?: string;
   }) => {
     const store = useStore.getState();
-    let worktreeMeta: WorktreeMetadata | undefined;
-    let targetCwd = params?.cwd;
-
-    // `--worktree` (#366): the repository is the CALLER's directory, which main
-    // has already put in `cwd` (an explicit --cwd, or the calling surface's
-    // reported folder). Never the focused workspace's — that guess is #246.
-    if (params?.worktree) {
-      worktreeMeta = await createWorktreeFor(params.cwd, params.worktree, params.base);
-      targetCwd = worktreeMeta.worktreePath;
-    }
-
     // `--panes` / `--layout` (issue #212) build a tree HERE rather than being
     // passed through to createWorkspace, because a caller-supplied splitTree is
     // exactly what createWorkspace already accepts — and going through
@@ -140,15 +132,14 @@ export function initPipeBridge(): void {
     const shape = resolveWireLayout(params, store.workspacePrefs);
     const splitTree = wants ? buildWorkspaceTree(shape.panes, shape.layout) : undefined;
     const id = store.createWorkspace({
-      title: params?.title ?? worktreeMeta?.branch,
-      // A POSIX folder only exists inside WSL. Since #397 a Windows pane never
-      // takes a POSIX workspace cwd, so a workspace asked for on one (an agent
-      // inside WSL passing $PWD) opens WSL panes unless a shell was named.
-      shell: params?.shell || (targetCwd && isPosixPath(targetCwd) ? 'wsl.exe' : undefined),
-      cwd: targetCwd,
-      worktree: worktreeMeta,
+      title: params?.title,
+      // No shell named: the workspace names none either, so its terminals open
+      // on the default host, in `cwd` when that is a host path.
+      shell: params?.shell || undefined,
+      cwd: params?.cwd,
       ...(splitTree ? { splitTree } : {}),
     }, bridgeT);
+    if (!id) throw terminalRefused();
     return { workspaceId: id };
   };
 
@@ -175,20 +166,6 @@ export function initPipeBridge(): void {
     }));
   };
 
-  // Which workspace owns a given surface? Used by main to route browser commands
-  // to a browser pane in the *caller agent's* workspace (issue #62). Returns the
-  // active workspace id as a fallback when the surface isn't found.
-  w.__remotea_getWorkspaceIdForSurface = (surfaceId: string) => {
-    const store = useStore.getState();
-    for (const ws of store.workspaces) {
-      for (const paneId of getAllPaneIds(ws.splitTree)) {
-        const leaf = findLeaf(ws.splitTree, paneId);
-        if (leaf?.surfaces?.some(s => s.id === surfaceId)) return ws.id;
-      }
-    }
-    return store.activeWorkspaceId ?? null;
-  };
-
   // The caller's OWN workspace, identity included. Main injects the workspace
   // id it resolved from the caller's REMOTEA_SURFACE_ID (callerScoped), so there
   // is deliberately NO fallback to the active workspace here: an agent in a
@@ -200,84 +177,6 @@ export function initPipeBridge(): void {
     const ws = useStore.getState().workspaces.find(x => x.id === workspaceId);
     if (!ws) return null;
     return { id: ws.id, title: ws.title, cwd: ws.cwd, shell: ws.shell, surfaceId: surfaceId || null };
-  };
-
-  // All browser surface ids in a workspace. Main adopts an unbound one for a
-  // caller (or creates a fresh pane) so each agent gets its own browser (#62).
-  w.__remotea_listBrowserSurfaces = (workspaceId: string) => {
-    const store = useStore.getState();
-    const ws = store.workspaces.find(x => x.id === workspaceId);
-    if (!ws) return [];
-    const ids: string[] = [];
-    for (const paneId of getAllPaneIds(ws.splitTree)) {
-      const leaf = findLeaf(ws.splitTree, paneId);
-      for (const s of leaf?.surfaces ?? []) {
-        if (s.type === 'browser') ids.push(s.id);
-      }
-    }
-    return ids;
-  };
-
-  /**
-   * Which engine backs a browser surface — `web` (the Electron <webview>) or
-   * `agent` (vercel-labs agent-browser driving a real Chrome).
-   *
-   * The split tree lives here, in the Zustand store, and main has no copy of
-   * it, so main asks this before routing any `browser.*` verb (see
-   * `engineForSurface` in v2-browser.ts).
-   *
-   * An UNKNOWN surface answers `web`, and that is the safe answer rather than a
-   * lazy one: `web` needs no external binary and can always render, so a stale
-   * id, a surface on another window, or a race against a pane being created can
-   * only ever degrade to today's behaviour. Read through `engineOf` rather than
-   * off the raw field so a corrupt persisted value (the session file is
-   * user-editable) degrades identically here and in main.
-   */
-  w.__remotea_getBrowserEngine = (surfaceId: string): BrowserEngine => {
-    const store = useStore.getState();
-    for (const ws of store.workspaces) {
-      for (const paneId of getAllPaneIds(ws.splitTree)) {
-        const leaf = findLeaf(ws.splitTree, paneId);
-        const surface = leaf?.surfaces?.find(s => s.id === surfaceId);
-        if (surface) return engineOf(surface);
-      }
-    }
-    return 'web';
-  };
-
-  /**
-   * Flip a browser surface's engine. Returns whether it took.
-   *
-   * Refuses a non-browser surface outright instead of writing the field
-   * anyway: `engineOf` would ignore `browserEngine` on a terminal surface, so
-   * the write would persist a value that reads back as `web` forever — a
-   * mutation that "succeeds" while changing nothing, which is the #143 failure
-   * mode.
-   */
-  w.__remotea_setBrowserEngine = (surfaceId: string, engine: BrowserEngine): boolean => {
-    const store = useStore.getState();
-    for (const ws of store.workspaces) {
-      for (const paneId of getAllPaneIds(ws.splitTree)) {
-        const leaf = findLeaf(ws.splitTree, paneId);
-        const surface = leaf?.surfaces?.find(s => s.id === surfaceId);
-        if (!surface) continue;
-        if (surface.type !== 'browser') return false;
-        store.updateSurface(ws.id, paneId, surfaceId as SurfaceId, { browserEngine: engine });
-        return true;
-      }
-    }
-    return false;
-  };
-
-  /**
-   * An agent just drove this browser surface: keep it painting for `ms` even
-   * while it is hidden (utils/browser-keep-rendering.ts). Answers true so main
-   * knows the lease was taken; any id is accepted, because the browser panel's
-   * `browser-<workspace>` surfaces are not in the split tree.
-   */
-  w.__remotea_keepBrowserRendering = (surfaceId: string, ms: number): boolean => {
-    grantKeepRendering(surfaceId, ms);
-    return true;
   };
 
   // ─── Pane ───────────────────────────────────────────────────────────────────
@@ -294,12 +193,12 @@ export function initPipeBridge(): void {
     if (!targetPaneId) return null;
 
     const newPaneId = `pane-${uuid()}` as PaneId;
-    const surfaceType = (params?.type || 'terminal') as SurfaceType;
+    const surfaceType = wireSurfaceType(params?.type);
     const direction = params?.direction === 'down' || params?.direction === 'vertical'
       ? 'vertical' : 'horizontal';
 
     const newTree = splitNode(ws.splitTree, targetPaneId, newPaneId, surfaceType, direction);
-    store.updateSplitTree(wsId, newTree);
+    if (!store.updateSplitTree(wsId, newTree)) throw terminalRefused();
 
     const newLeaf = findLeaf(newTree, newPaneId);
     const surfaceId = newLeaf?.surfaces?.[0]?.id || null;
@@ -365,9 +264,9 @@ export function initPipeBridge(): void {
     if (!anchorPaneId) anchorPaneId = paneIds[0];
     if (!anchorPaneId) return null;
 
-    const surfaceType = (params.type || 'terminal') as SurfaceType;
+    const surfaceType = wireSurfaceType(params.type);
     const { tree: newTree, newPaneIds } = buildGridLayout(ws.splitTree, anchorPaneId, count, surfaceType);
-    store.updateSplitTree(wsId, newTree);
+    if (!store.updateSplitTree(wsId, newTree)) throw terminalRefused();
 
     // Resolve surface IDs for the newly-created panes so callers can target them directly.
     const newPanes = newPaneIds.map(pid => {
@@ -383,6 +282,7 @@ export function initPipeBridge(): void {
 
   w.__remotea_layoutAgents = (params: { count: number; type?: string; coordinatorRatio?: number; anchorSurfaceId?: string; anchorPaneId?: string; workspaceId?: string }) => {
     const store = useStore.getState();
+    const surfaceType = wireSurfaceType(params.type);
     const candidates = params.workspaceId
       ? store.workspaces.filter(w => w.id === params.workspaceId)
       : store.workspaces;
@@ -401,10 +301,10 @@ export function initPipeBridge(): void {
       });
       const result = buildAgentLayout(
         ws.splitTree, anchorPaneId, params.count, size, params.coordinatorRatio,
-        (params.type || 'terminal') as SurfaceType,
+        surfaceType,
       );
       if (!result) return null;
-      store.updateSplitTree(ws.id, result.tree);
+      if (!store.updateSplitTree(ws.id, result.tree)) throw terminalRefused();
 
       const newPanes = result.newPaneIds.map(pid => ({
         paneId: pid,
@@ -449,9 +349,14 @@ export function initPipeBridge(): void {
     }
     if (!paneId) return null;
 
-    const type = (params?.type || 'terminal') as SurfaceType;
+    const type = wireSurfaceType(params?.type);
     const surfaceId = store.addSurface(wsId, paneId, type, { colorScheme: params?.colorScheme });
-    if (!surfaceId) return null;
+    if (!surfaceId) {
+      // The pane is there, so the tab was a terminal the store refused.
+      const ws = store.workspaces.find(w => w.id === wsId);
+      if (ws && findLeaf(ws.splitTree, paneId)) throw terminalRefused();
+      return null;
+    }
     return { surfaceId, paneId };
   };
 
@@ -592,36 +497,12 @@ export function initPipeBridge(): void {
 
   /**
    * A URL an agent or CLI asked remotea to open (`link.open` -> `remotea open`).
-   *
-   * Goes through the same destination rule as a terminal link click, so
-   * `browserPrefs.openLinksExternally` still owns panel-vs-system.
+   * It opens in the system browser, like a clicked terminal link.
    */
   w.__remotea_openLink = openLinkFromBridge;
 
-  // ─── Workspace manifests (#284) ─────────────────────────────────────────────
-  // Main owns the whole open flow (parse, trust, ordering, typing commands);
-  // these only touch the store. No startupCommands cross this boundary — see
-  // store/manifest-tree.ts for why a manifest pane carries none.
-
-  w.__remotea_openManifestWorkspace = (spec: ManifestWorkspaceSpec) => {
-    const store = useStore.getState();
-    const { tree, surfaces } = buildManifestTree(spec);
-    const id = store.createWorkspace({ title: spec.title, cwd: spec.cwd, splitTree: tree }, bridgeT);
-    useStore.getState().selectWorkspace(id);
-    return { workspaceId: id, surfaces };
-  };
-
-  /** Focus a workspace a manifest opened earlier; false once it is gone. */
-  w.__remotea_focusWorkspaceIfOpen = (id: string) => {
-    const store = useStore.getState();
-    if (!store.workspaces.some((ws) => ws.id === id)) return false;
-    store.selectWorkspace(id as WorkspaceId);
-    return true;
-  };
-
   /**
-   * A visible `[remotea] …` line in a terminal — a manifest pane waiting on a
-   * dependency, or one whose wait timed out. Written to xterm, never to the
+   * A visible `[remotea] …` line in a terminal. Written to xterm, never to the
    * PTY: it is remotea talking, not input. False when this window has no such
    * terminal, so main can ask every window.
    */
@@ -629,27 +510,6 @@ export function initPipeBridge(): void {
     if (!w.__remotea_locateSurface(surfaceId)) return false;
     showPaneNotice(surfaceId, String(text).slice(0, 500));
     return true;
-  };
-
-  /**
-   * The same notice, named by i18n KEY so main never writes English into a
-   * pane (#366: a restored worktree workspace whose folder is gone). Only the
-   * keys listed here are accepted; anything else is refused, not echoed.
-   */
-  w.__remotea_paneNoticeKey = (surfaceId: string, key: string) => {
-    if (!(PANE_NOTICE_KEYS as readonly string[]).includes(key)) return false;
-    return w.__remotea_paneNotice(surfaceId, bridgeT(key as TranslationKey));
-  };
-
-  /** The caller's workspace as `remotea workspace save` writes it; null if not here. */
-  w.__remotea_describeWorkspace = (params: { caller?: string; workspaceId?: string }) => {
-    const store = useStore.getState();
-    const located = params?.caller ? w.__remotea_locateSurface(params.caller) : null;
-    const wsId = params?.workspaceId ?? located?.workspaceId;
-    const ws = store.workspaces.find((x) => x.id === wsId);
-    if (!ws) return null;
-    const described = describeWorkspaceTree(ws.splitTree, (pid) => findLeaf(ws.splitTree, pid as PaneId) ?? null);
-    return { title: ws.title, cwd: ws.cwd, ...described };
   };
 
   w.__remotea_getActiveSurfaceId = () => {
@@ -675,7 +535,7 @@ export function initPipeBridge(): void {
     if (!id) return { error: 'No active surface' };
     const terminal = surfaceTerminalRegistry.get(id);
     if (!terminal) {
-      return { error: `no terminal for surface ${id} (markdown/browser pane, another window, or closed)` };
+      return { error: `no terminal for surface ${id} (markdown pane, another window, or closed)` };
     }
     return readScreenReport(terminal, id, { lines: lines ?? 50, events: events === true });
   };

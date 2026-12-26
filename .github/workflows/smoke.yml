@@ -2,12 +2,13 @@ name: Packaged smoke
 
 # Builds the app the way release.yml does (electron-builder, NSIS), then runs the
 # PACKAGED binary's `--smoke` self-test (src/main/smoke.ts): main window opens,
-# the sandboxed preload bridge answers, the renderer's first local terminal gets
-# a PTY, `echo smoke-ok` comes back through the xterm buffer. Twice: the unpacked
-# build, and the NSIS installer installed silently into a temp dir (then
-# uninstalled). Unit tests cannot see any of this — a preload that fails to load
-# in the sandbox, a file missing from the asar, a renderer that throws on first
-# paint all pass `npm test`. README "Releases" describes it.
+# the sandboxed preload bridge answers, the renderer opens its first terminal on
+# a seeded host that refuses connections (no session server runs here) and shows
+# it offline. Twice: the unpacked build, and the NSIS installer installed
+# silently into a temp dir (then uninstalled). Unit tests cannot see any of
+# this — a preload that fails to load in the sandbox, a file missing from the
+# asar, a renderer that throws on first paint all pass `npm test`. README
+# "Releases" describes it.
 on:
   pull_request:
     paths:
@@ -68,10 +69,6 @@ jobs:
             .cache/electron-builder
           key: smoke-electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: smoke-electron-${{ runner.os }}-
-
-      - name: Fix Python distutils for node-gyp
-        if: steps.modules.outputs.cache-hit != 'true'
-        run: pip install setuptools
 
       - name: Install dependencies
         if: steps.modules.outputs.cache-hit != 'true'
@@ -197,8 +194,7 @@ jobs:
         run: npx vite build
 
       # Ad-hoc signed (`identity: "-"` in electron-builder.json): Apple silicon
-      # refuses to run an unsigned binary at all. build/after-pack.cjs makes
-      # node-pty's spawn-helper executable.
+      # refuses to run an unsigned binary at all.
       - name: Package with electron-builder
         run: npx electron-builder --mac dir --publish never
 
@@ -218,8 +214,6 @@ jobs:
             codesign -dv --verbose=4 "$app" > smoke/diagnostics/codesign.txt 2>&1 || true
             file "$app/Contents/MacOS/remotea" > smoke/diagnostics/file.txt 2>&1 || true
             lipo -info "$app/Contents/MacOS/remotea" >> smoke/diagnostics/file.txt 2>&1 || true
-            ls -l "$app"/Contents/Resources/app.asar.unpacked/node_modules/node-pty/prebuilds/darwin-*/ \
-              > smoke/diagnostics/node-pty.txt 2>&1 || true
           fi
           cp ~/Library/Logs/DiagnosticReports/*.ips smoke/diagnostics/ 2>/dev/null || true
           # Logs only: never settings, session or token files.

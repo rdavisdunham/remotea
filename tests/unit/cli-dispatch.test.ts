@@ -4,7 +4,9 @@
  * goes to the next `remotea` on PATH that is not one of this install's shims.
  */
 import { describe, it, expect } from 'vitest';
+import * as fs from 'fs';
 import * as path from 'path';
+import { spawnSync } from 'child_process';
 import { COMMAND_SPECS } from '../../src/cli/remotea';
 import { DESKTOP_VERBS, FORWARDED_ENV, SHIM_MARKER } from '../../src/cli/verbs';
 import { findNextRemotea, forwardUnknownVerb, unknownVerbMessage, type ForwardDeps } from '../../src/cli/forward';
@@ -32,6 +34,39 @@ function deps(files: Record<string, string>, over: Partial<ForwardDeps> = {}): F
 describe('the desktop verb list', () => {
   it('is exactly the desktop CLI\'s command table', () => {
     expect([...DESKTOP_VERBS].sort()).toEqual(Object.keys(COMMAND_SPECS).sort());
+  });
+
+  it('has no browser, ssh, agent or workspace verb: no agent drives a browser through the app, and nothing starts a process on this computer', () => {
+    for (const verb of ['browser', 'ssh', 'agent', 'workspace']) {
+      expect(DESKTOP_VERBS).not.toContain(verb);
+      expect(Object.keys(COMMAND_SPECS)).not.toContain(verb);
+    }
+  });
+
+  it.each([
+    ['browser', ['browser', 'open', 'https://example.com']],
+    ['ssh', ['ssh', 'me@example.com']],
+    ['agent', ['agent', 'spawn', '--cmd', 'claude']],
+    ['workspace', ['workspace', 'open']],
+  ])('answers `remotea %s` with the unknown-command error', (verb, args) => {
+    // The CLI that ships. FORWARDED_ENV stops it looking for a host remotea.
+    const cli = path.join(__dirname, '..', '..', 'resources', 'cli', 'remotea.js');
+    const run = spawnSync(process.execPath, [cli, ...args], {
+      encoding: 'utf-8',
+      env: { ...process.env, [FORWARDED_ENV]: '1' },
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(`Unknown command: ${verb}`);
+  });
+});
+
+describe('the desktop endpoint\'s capabilities', () => {
+  it('advertise no browser feature', () => {
+    const main = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'main', 'index.ts'), 'utf-8');
+    const reply = main.slice(main.indexOf("case 'system.capabilities':"));
+    const features = /features: \[([^\]]*)\]/.exec(reply)![1];
+    expect(features).toContain("'workspaces'");
+    expect(features).not.toContain('browser');
   });
 });
 

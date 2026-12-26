@@ -2,9 +2,11 @@ import { StateCreator } from 'zustand';
 import { v4 as uuid } from 'uuid';
 import { WorkspaceId, WorkspaceInfo, SplitNode, SavedLayout, PaneId, SurfaceId } from '../../shared/types';
 import { isPosixPath } from '../../shared/paths';
-import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, mergeStartupCommands } from './split-utils';
+import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
+import { buildWorkspaceTree, WorkspaceLayout, instantiateLayout, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, dropUnrestorableSurfaces, mergeStartupCommands } from './split-utils';
 import { closeRemoteGroups, forgetSurfaceLocally, hideRemoteSessionHere, killDroppedSurfaces, killSurfacePty, killTreeTerminalPtys } from './pty-teardown';
 import { allSurfaceIds, forEachSurface, isRemoteWorkspace, remoteHostOf, remoteSurfacesOf, type RemoteCloseRequest } from './remote-close';
+import { addsTerminalWithoutHost, defaultShellOf, surfaceIdsOf } from './launch-guard';
 import { latestRemoteViews } from '../remote-sessions/registry-cache';
 import { remoteTargetsAllExited } from '../remote-sessions/close-summary';
 // The one module that owns every tab-label rule. It is pure (no React), so the
@@ -29,9 +31,27 @@ type SettingsReach = {
   setSavedLayouts?: (layouts: SavedLayout[]) => void;
 };
 
-/** The default shell decides whether a tab with no shell of its own is remote. */
-function defaultShellOf(get: () => unknown): string | undefined {
-  return (get() as { workspacePrefs?: { defaultShell?: string } }).workspacePrefs?.defaultShell;
+/**
+ * One notice for a restore that left tabs out: an entry in the notification
+ * list (it needs a workspace to belong to) and a desktop toast, which also
+ * covers a restore that left no workspace at all.
+ */
+function announceDroppedSurfaces(get: () => unknown, count: number, workspaceId: WorkspaceId | null, t: T): void {
+  const title = t('notification.tabsNotRestored.title', 'Saved tabs not restored');
+  const text = t('notification.tabsNotRestored.text', 'Tabs left out: {n}. remotea can no longer open them.')
+    .replace('{n}', String(count));
+  const addNotification = (get() as {
+    addNotification?: (n: { surfaceId: SurfaceId; workspaceId: WorkspaceId; title: string; text: string }) => unknown;
+  }).addNotification;
+  if (workspaceId) addNotification?.({ surfaceId: '' as SurfaceId, workspaceId, title, text });
+  try {
+    const fire = (globalThis as {
+      window?: { remotea?: { notification?: { fire?: (data: { surfaceId: string; text: string; title: string }) => void } } };
+    }).window?.remotea?.notification?.fire;
+    fire?.({ surfaceId: '', text, title });
+  } catch {
+    /* no preload (unit tests): the notification list entry is the notice */
+  }
 }
 
 /** Surface-slice actions the remote close dialog carries out for a tab-level close. */
@@ -115,17 +135,23 @@ export interface WorkspaceSlice {
    */
   pendingLayoutSave: { workspaceId: WorkspaceId; suggestedName: string } | null;
   /**
-   * Workspace pending close-confirmation for a Git Worktree (#7).
-   * Prompt options: Keep branch (default), Discard (delete branch), Cancel.
+   * The connect screen is up: a terminal was asked for while there is no
+   * default host to open it on. It offers adding one. Runtime-only.
    */
-  pendingCloseWorktree: WorkspaceInfo | null;
-  cancelCloseWorktree(): void;
+  connectScreenOpen: boolean;
+  closeConnectScreen(): void;
 
-  createWorkspace(options?: Partial<WorkspaceInfo>, t?: T): WorkspaceId;
+  /**
+   * Returns null, adding nothing, when a terminal in the new workspace would
+   * name no host (see launch-guard.ts); with no default host that also opens
+   * the connect screen.
+   */
+  createWorkspace(options?: Partial<WorkspaceInfo>, t?: T): WorkspaceId | null;
   /**
    * A workspace from one saved layout, titled `{layout name}-{n}`. Returns null
    * when the layout no longer exists (deleted between a menu render and the
-   * click). Does not select the new workspace.
+   * click), or when createWorkspace refuses it. Does not select the new
+   * workspace.
    */
   createWorkspaceFromLayout(layoutId: string, t?: T): WorkspaceId | null;
   closeWorkspace(id: WorkspaceId): void;
@@ -170,7 +196,12 @@ export interface WorkspaceSlice {
   renameWorkspace(id: WorkspaceId, title: string): void;
   reorderWorkspaces(ids: WorkspaceId[]): void;
   updateWorkspaceMetadata(id: WorkspaceId, partial: Partial<WorkspaceInfo>): void;
-  updateSplitTree(id: WorkspaceId, tree: SplitNode): void;
+  /**
+   * Every layout change of an open workspace. False, changing nothing, when
+   * `tree` adds a terminal that names no host (see launch-guard.ts); with no
+   * default host that also opens the connect screen.
+   */
+  updateSplitTree(id: WorkspaceId, tree: SplitNode): boolean;
   replaceAllWorkspaces(workspaces: Array<Partial<WorkspaceInfo>>, activeIndex?: number, t?: T): void;
   /**
    * Snapshot the active workspace's (or `workspaceId`'s) current pane arrangement (geometry, plus
@@ -230,9 +261,21 @@ function removeWorkspaceEntry(set: SliceSet, get: SliceGet, id: WorkspaceId): vo
     return {
       workspaces: next,
       activeWorkspaceId: nextActiveId,
-      pendingCloseWorktree: state.pendingCloseWorktree?.id === id ? null : state.pendingCloseWorktree,
     };
   });
+}
+
+/**
+ * The one check behind every action that adds terminals. True when `tree`
+ * would add one that names no host: the caller then adds nothing. With no
+ * default host the answer is the connect screen; with one, only a shell on
+ * this computer is refused, and the caller reports that.
+ */
+function refusesTerminals(set: SliceSet, get: SliceGet, tree: SplitNode, workspaceShell: string | undefined): boolean {
+  const defaultShell = defaultShellOf(get);
+  if (!addsTerminalWithoutHost(tree, workspaceShell, defaultShell, () => surfaceIdsOf(get().workspaces.map((w) => w.splitTree)))) return false;
+  if (!defaultShell) set({ connectScreenOpen: true });
+  return true;
 }
 
 /** Queue a remote close for the dialog; one request per workspace at a time. */
@@ -255,16 +298,18 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
   pendingCloseWorkspaceIds: [],
   pendingRemoteClose: [],
   pendingLayoutSave: null,
-  pendingCloseWorktree: null,
 
-  cancelCloseWorktree(): void {
-    set({ pendingCloseWorktree: null });
+  connectScreenOpen: false,
+
+  closeConnectScreen(): void {
+    set({ connectScreenOpen: false });
   },
 
-  createWorkspace(options = {}, t = identityT): WorkspaceId {
+  createWorkspace(options = {}, t = identityT): WorkspaceId | null {
     const id: WorkspaceId = `ws-${uuid()}`;
     const resolved = options.splitTree ? { splitTree: options.splitTree } : resolveDefaultLayout(get);
     const splitTree = resolved.splitTree;
+    if (refusesTerminals(set, get, splitTree, options.shell)) return null;
     const workspace: WorkspaceInfo = {
       id,
       // `??`, not `||`: an explicit title — even `--title ""` — is kept as given.
@@ -300,10 +345,8 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       // honoured from ws.prSurfaceId; see pr-metadata.ts). Copying it keeps
       // the PR fields internally consistent regardless.
       prSurfaceId: options.prSurfaceId,
-      ports: options.ports,
       notificationText: options.notificationText,
       shellState: options.shellState,
-      worktree: options.worktree,
       remoteGroups: options.remoteGroups,
       eridaniTask: options.eridaniTask,
     };
@@ -438,10 +481,6 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       enqueueRemoteClose(set, { workspaceId: id, scope: 'workspace', surfaceIds: [] });
       return;
     }
-    if (ws?.worktree) {
-      set({ pendingCloseWorktree: ws });
-      return;
-    }
     // The pref lives in the settings slice; the composed store carries both
     // slices at runtime, but this creator is only typed for its own slice.
     const prefs = (get() as unknown as { workspacePrefs?: { confirmWorkspaceClose?: boolean } })
@@ -500,19 +539,44 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
     }));
   },
 
-  updateSplitTree(id: WorkspaceId, tree: SplitNode): void {
+  updateSplitTree(id: WorkspaceId, tree: SplitNode): boolean {
+    const ws = get().workspaces.find((w) => w.id === id);
+    if (ws && refusesTerminals(set, get, tree, ws.shell)) return false;
     set((state) => ({
       workspaces: state.workspaces.map((w) => (w.id === id ? { ...w, splitTree: tree } : w)),
     }));
+    return true;
   },
 
-  replaceAllWorkspaces(workspaceConfigs: Array<Partial<WorkspaceInfo>>, activeIndex?: number, t = identityT): void {
+  replaceAllWorkspaces(savedConfigs: Array<Partial<WorkspaceInfo>>, savedActiveIndex?: number, t = identityT): void {
+    // Saved state can hold tabs this build cannot open: a kind it no longer
+    // has, or a terminal saved while it ran on this computer. Every restore
+    // comes through here, so this is where they are left out: a workspace with
+    // no tab left is not restored, and the active index follows the workspace
+    // it named.
+    let droppedSurfaces = 0;
+    let activeIndex = savedActiveIndex;
+    const workspaceConfigs: Array<Partial<WorkspaceInfo>> = [];
+    savedConfigs.forEach((config, savedIndex) => {
+      let kept = config;
+      if (config.splitTree) {
+        const pass = dropUnrestorableSurfaces(config.splitTree, config.shell);
+        droppedSurfaces += pass.dropped;
+        if (!pass.tree) return;
+        if (pass.tree !== config.splitTree) kept = { ...config, splitTree: pass.tree };
+      }
+      if (savedIndex === savedActiveIndex) activeIndex = workspaceConfigs.length;
+      workspaceConfigs.push(kept);
+    });
+
     const newWorkspaces: WorkspaceInfo[] = workspaceConfigs.map((config, i) => ({
       id: `ws-${uuid()}` as WorkspaceId,
       title: config.title ?? t('workspace.defaultTitle', 'Workspace {n}').replace('{n}', String(i + 1)),
       titleIsDefault: config.title === undefined ? true : config.titleIsDefault,
       pinned: config.pinned ?? false,
-      shell: config.shell || '',
+      // A shell saved for this computer is not carried over: new tabs in the
+      // workspace inherit it, and they open on the default host instead.
+      shell: isRemoteShellSpec(config.shell) ? config.shell! : '',
       splitTree: config.splitTree ?? resolveDefaultSplitTree(get),
       unreadCount: 0,
       customColor: config.customColor,
@@ -522,15 +586,11 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       // rewritten to C:\Users\<user> by a pwsh pane, so falling back to `cwd`
       // when it is POSIX is the only place the project path can still be found.
       posixCwd: config.posixCwd ?? (config.cwd && isPosixPath(config.cwd) ? config.cwd : undefined),
-      browserUrl: config.browserUrl,
-      browserHistory: config.browserHistory,
-      browserWidth: config.browserWidth,
       explorerOpen: config.explorerOpen,
       explorerDismissed: config.explorerDismissed,
       explorerWidth: config.explorerWidth,
       explorerExpanded: config.explorerExpanded,
       explorerShowHidden: config.explorerShowHidden,
-      worktree: config.worktree,
       remoteGroups: config.remoteGroups,
       eridaniTask: config.eridaniTask,
     }));
@@ -549,10 +609,10 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
     // live terminal through the keep-alive host (#346).
     killDroppedSurfaces(get().workspaces.map((w) => w.splitTree), newWorkspaces.map((w) => w.splitTree));
 
-    set({
-      workspaces: newWorkspaces,
-      activeWorkspaceId: newWorkspaces.length > 0 ? newWorkspaces[clampedIndex].id : null,
-    });
+    const activeWorkspaceId = newWorkspaces.length > 0 ? newWorkspaces[clampedIndex].id : null;
+    set({ workspaces: newWorkspaces, activeWorkspaceId });
+
+    if (droppedSurfaces > 0) announceDroppedSurfaces(get, droppedSurfaces, activeWorkspaceId, t);
   },
 
   requestLayoutSave(suggestedName: string, workspaceId?: WorkspaceId): boolean {

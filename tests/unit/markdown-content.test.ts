@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { createSurfaceSlice, SurfaceSlice } from '../../src/renderer/store/surface-slice';
 import { getAllPaneIds, findLeaf, splitNode } from '../../src/renderer/store/split-utils';
 import { WorkspaceId, PaneId, SurfaceId } from '../../src/shared/types';
@@ -15,6 +16,7 @@ function makeStore() {
   return create<TestStore>()((...args) => ({
     ...createWorkspaceSlice(...args),
     ...createSurfaceSlice(...args),
+    ...DEFAULT_HOST,
   }));
 }
 

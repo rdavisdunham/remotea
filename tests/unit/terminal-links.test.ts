@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { openInRemoteaBrowser } = vi.hoisted(() => ({
-  openInRemoteaBrowser: vi.fn(),
+const { openInSystemBrowser } = vi.hoisted(() => ({
+  openInSystemBrowser: vi.fn(),
 }));
 
 vi.mock('../../src/renderer/utils/open-in-browser', () => ({
-  openInRemoteaBrowser,
+  openInSystemBrowser,
 }));
 
 import {
   activateTerminalLink,
   claimsLinkMouseDown,
   createTerminalLinkActivation,
-  linkClickTarget,
+  linkClickOpens,
   type MouseTrackingMode,
 } from '../../src/renderer/utils/terminal-links';
 
@@ -27,30 +27,22 @@ function mouseEvent(modifiers: Partial<Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 
 
 describe('terminal link handling', () => {
   beforeEach(() => {
-    openInRemoteaBrowser.mockReset();
+    openInSystemBrowser.mockReset();
   });
 
-  // This module reports only WHETHER to invert. Since issue #201 the meaning
-  // of that lives in openInRemoteaBrowser, because it depends on
-  // browserPrefs.openLinksExternally — so an unmodified click is `invert:
-  // false`, not "open in the panel".
-  it('reports an unmodified HTTP(S) click as no inversion', () => {
+  it('opens an unmodified HTTP(S) click in the system browser', () => {
     activateTerminalLink(mouseEvent(), 'https://example.com/path');
 
-    expect(openInRemoteaBrowser).toHaveBeenCalledWith('https://example.com/path', {
-      invert: false,
-    });
+    expect(openInSystemBrowser).toHaveBeenCalledWith('https://example.com/path');
   });
 
   it.each([
     { ctrlKey: true },
     { metaKey: true },
-  ])('reports a modified click as an inversion: %o', modifiers => {
+  ])('opens a modified click the same way: %o', modifiers => {
     activateTerminalLink(mouseEvent(modifiers), 'https://example.com');
 
-    expect(openInRemoteaBrowser).toHaveBeenCalledWith('https://example.com', {
-      invert: true,
-    });
+    expect(openInSystemBrowser).toHaveBeenCalledWith('https://example.com');
   });
 
   it.each([
@@ -61,7 +53,7 @@ describe('terminal link handling', () => {
   ])('rejects unsafe or invalid targets: %s', uri => {
     activateTerminalLink(mouseEvent(), uri);
 
-    expect(openInRemoteaBrowser).not.toHaveBeenCalled();
+    expect(openInSystemBrowser).not.toHaveBeenCalled();
   });
 });
 
@@ -69,40 +61,38 @@ describe('terminal link handling', () => {
 // too meant two browsers for one click.
 describe('a pane whose app has captured the mouse (#280)', () => {
   beforeEach(() => {
-    openInRemoteaBrowser.mockReset();
+    openInSystemBrowser.mockReset();
   });
 
   const TRACKING: MouseTrackingMode[] = ['x10', 'vt200', 'drag', 'any'];
 
   it.each(TRACKING)('a plain click is the app\'s (%s): remotea opens nothing', mode => {
     activateTerminalLink(mouseEvent(), 'https://example.com', mode);
-    expect(openInRemoteaBrowser).not.toHaveBeenCalled();
+    expect(openInSystemBrowser).not.toHaveBeenCalled();
   });
 
-  it.each(TRACKING)('Ctrl+click reaches remotea and opens the DEFAULT destination (%s)', mode => {
-    // Not an inversion: with tracking on, the modifier is the only way to
-    // reach remotea at all, so inverting would make the default destination —
-    // the panel, out of the box — unreachable from every such pane.
+  it.each(TRACKING)('Ctrl+click reaches remotea and opens the link (%s)', mode => {
+    // With tracking on, the modifier is the only way to reach remotea at all.
     activateTerminalLink(mouseEvent({ ctrlKey: true }), 'https://example.com', mode);
-    expect(openInRemoteaBrowser).toHaveBeenCalledWith('https://example.com', { invert: false });
+    expect(openInSystemBrowser).toHaveBeenCalledWith('https://example.com');
   });
 
   it('Cmd counts as the modifier too', () => {
     activateTerminalLink(mouseEvent({ metaKey: true }), 'https://example.com', 'any');
-    expect(openInRemoteaBrowser).toHaveBeenCalledWith('https://example.com', { invert: false });
+    expect(openInSystemBrowser).toHaveBeenCalledWith('https://example.com');
   });
 
   it('the full decision table', () => {
-    expect(linkClickTarget(false, 'none')).toEqual({ invert: false });
-    expect(linkClickTarget(true, 'none')).toEqual({ invert: true });
-    expect(linkClickTarget(false, 'vt200')).toBeNull();
-    expect(linkClickTarget(true, 'vt200')).toEqual({ invert: false });
+    expect(linkClickOpens(false, 'none')).toBe(true);
+    expect(linkClickOpens(true, 'none')).toBe(true);
+    expect(linkClickOpens(false, 'vt200')).toBe(false);
+    expect(linkClickOpens(true, 'vt200')).toBe(true);
   });
 });
 
 describe('createTerminalLinkActivation', () => {
   beforeEach(() => {
-    openInRemoteaBrowser.mockReset();
+    openInSystemBrowser.mockReset();
   });
 
   it('the OSC 8 handler and the WebLinksAddon callback are the same function', () => {
@@ -117,15 +107,15 @@ describe('createTerminalLinkActivation', () => {
     const links = createTerminalLinkActivation(() => mode);
 
     links.activate(mouseEvent(), 'https://a.example');
-    expect(openInRemoteaBrowser).toHaveBeenCalledTimes(1);
+    expect(openInSystemBrowser).toHaveBeenCalledTimes(1);
 
     mode = 'any';
     links.activate(mouseEvent(), 'https://b.example');
-    expect(openInRemoteaBrowser).toHaveBeenCalledTimes(1);
+    expect(openInSystemBrowser).toHaveBeenCalledTimes(1);
 
     mode = 'none';
     links.activate(mouseEvent(), 'https://c.example');
-    expect(openInRemoteaBrowser).toHaveBeenCalledTimes(2);
+    expect(openInSystemBrowser).toHaveBeenCalledTimes(2);
   });
 
   it('the OSC 8 handler and the WebLinksAddon options share one hover state', () => {
@@ -137,10 +127,10 @@ describe('createTerminalLinkActivation', () => {
 
 // #353: with mouse tracking on, xterm reports a Ctrl+click to the app as well
 // as firing the link handler, so an app that opens links on Ctrl+click opened
-// the URL a second time, in the system browser, beside the remotea panel.
+// the URL a second time.
 describe('a Ctrl+click remotea takes is not reported to the app (#353)', () => {
   beforeEach(() => {
-    openInRemoteaBrowser.mockReset();
+    openInSystemBrowser.mockReset();
   });
 
   const URL_A = 'https://example.com/a';
@@ -172,11 +162,11 @@ describe('a Ctrl+click remotea takes is not reported to the app (#353)', () => {
     const links = hoveredLinks('vt200');
 
     expect(links.claimMouseDown(mouseEvent({ ctrlKey: true }))).toBe(true);
-    expect(openInRemoteaBrowser).not.toHaveBeenCalled();
+    expect(openInSystemBrowser).not.toHaveBeenCalled();
 
     expect(links.claimMouseUp(mouseEvent({ ctrlKey: true }))).toBe(true);
-    expect(openInRemoteaBrowser).toHaveBeenCalledTimes(1);
-    expect(openInRemoteaBrowser).toHaveBeenCalledWith(URL_A, { invert: false });
+    expect(openInSystemBrowser).toHaveBeenCalledTimes(1);
+    expect(openInSystemBrowser).toHaveBeenCalledWith(URL_A);
   });
 
   it('claims a release only after a claimed press', () => {
@@ -186,7 +176,7 @@ describe('a Ctrl+click remotea takes is not reported to the app (#353)', () => {
     links.claimMouseDown(mouseEvent({ ctrlKey: true }));
     links.claimMouseUp(mouseEvent({ ctrlKey: true }));
     expect(links.claimMouseUp(mouseEvent({ ctrlKey: true }))).toBe(false);
-    expect(openInRemoteaBrowser).toHaveBeenCalledTimes(1);
+    expect(openInSystemBrowser).toHaveBeenCalledTimes(1);
   });
 
   it('opens nothing when the pointer left the link before the release', () => {
@@ -196,7 +186,7 @@ describe('a Ctrl+click remotea takes is not reported to the app (#353)', () => {
 
     // Still claimed: the app never saw the press, so it must not see a lone release.
     expect(links.claimMouseUp(mouseEvent({ ctrlKey: true }))).toBe(true);
-    expect(openInRemoteaBrowser).not.toHaveBeenCalled();
+    expect(openInSystemBrowser).not.toHaveBeenCalled();
   });
 
   it('leaves a plain click, and any click with tracking off, to xterm', () => {

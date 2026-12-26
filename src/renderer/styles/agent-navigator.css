@@ -208,14 +208,6 @@
   white-space: nowrap;
 }
 
-/* Probed identity is a guess — Windows cannot tell a foreground process from a
-   background one, so this row's kind is corroboration, not testimony. Dashed
-   for the same reason traceState draws no-telemetry dashed rather than solid. */
-.agent-nav__row-kind[data-source='probe'] {
-  border: 1px dashed rgba(var(--ui-overlay-rgb), 0.25);
-  padding: 0 4px;
-}
-
 /* Identified, but saying nothing. Hollow rather than filled: the pane is known
    to hold an agent, and nothing is known about what it is doing. */
 .agent-nav__row[data-state='unknown'] .agent-nav__row-dot {

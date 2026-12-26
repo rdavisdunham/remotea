@@ -16,13 +16,13 @@
 /** Every verb the desktop CLI has. tests/unit/cli-dispatch.test.ts keeps it equal to COMMAND_SPECS. */
 export const DESKTOP_VERBS = [
   'ping', 'identify', 'capabilities', 'list-windows', 'focus-window', 'new-window', 'open', 'bridge', 'token',
-  'remote', 'workspace', 'new-workspace', 'ssh', 'close-workspace', 'select-workspace', 'rename-workspace',
+  'remote', 'new-workspace', 'close-workspace', 'select-workspace', 'rename-workspace',
   'list-workspaces', 'current-workspace', 'whoami', 'new-surface', 'close-surface', 'rename-surface',
   'focus-surface', 'list-surfaces', 'set-color-scheme', 'clear-color-scheme', 'list-themes', 'themes',
   'reload-config', 'config', 'locales', 'split', 'pane', 'close-pane', 'focus-pane', 'zoom-pane', 'list-panes',
-  'tree', 'layout', 'send', 'send-key', 'read-screen', 'prompts', 'trigger-flash', 'browser', 'agent',
+  'tree', 'layout', 'send', 'send-key', 'read-screen', 'prompts', 'trigger-flash',
   'markdown', 'notify', 'list-notifications', 'clear-notifications', 'set-status', 'set-progress', 'log',
-  'sidebar-state', 'crash-report', 'diff', 'hook', 'opencode-tui', 'agent-activity', 'raw-v1', 'report-agent',
+  'sidebar-state', 'crash-report', 'hook', 'opencode-tui', 'agent-activity', 'report-agent',
   'report-metadata', 'report-subagent', 'report-session', 'answer-agent', 'release-agent', 'agent-state',
   'detect',
 ] as const;
@@ -30,5 +30,5 @@ export const DESKTOP_VERBS = [
 /** Set on a call one CLI handed to the other; neither hands it on again. */
 export const FORWARDED_ENV = 'REMOTEA_FORWARDED';
 
-/** A line in the remotea bash shim (src/cli-bin/remotea), so the forwarder never picks one of ours. */
+/** A line in a `remotea` bash shim an older install put on PATH, so the forwarder never picks one of ours. */
 export const SHIM_MARKER = '# remotea CLI shim.';

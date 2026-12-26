@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { cwdReportPatch, isPosixPath, isWslShell, workspaceFallbackCwd } from '../../src/shared/paths';
 import { WorkspaceId } from '../../src/shared/types';
 
@@ -20,7 +21,7 @@ import { WorkspaceId } from '../../src/shared/types';
 // ─────────────────────────────────────────────────────────────────────────────
 
 function makeStore() {
-  return create<WorkspaceSlice>()((...args) => ({ ...createWorkspaceSlice(...args) }));
+  return create<WorkspaceSlice>()((...args) => ({ ...createWorkspaceSlice(...args), ...DEFAULT_HOST }));
 }
 
 function wsById(store: ReturnType<typeof makeStore>, id: WorkspaceId) {
@@ -90,7 +91,7 @@ describe('cwdReportPatch', () => {
 describe('a powershell report_pwd does not clear a recorded posixCwd', () => {
   it('leaves posixCwd intact while cwd follows the latest prompt', () => {
     const store = makeStore();
-    const id = store.getState().createWorkspace({ title: 'ms-playbook-agent2', shell: 'wsl.exe' });
+    const id = store.getState().createWorkspace({ title: 'ms-playbook-agent2' })!;
 
     // The WSL pane reports first…
     store.getState().updateWorkspaceMetadata(id, cwdReportPatch('/home/lsi2abt/agent/ms-playbook-agent2'));
@@ -150,13 +151,13 @@ describe('workspaceFallbackCwd', () => {
 describe('createWorkspace seeds posixCwd', () => {
   it('derives it from a POSIX cwd, so a folder-opened workspace is correct from birth', () => {
     const store = makeStore();
-    const id = store.getState().createWorkspace({ title: 'p', shell: 'wsl.exe', cwd: '/home/u/proj' });
+    const id = store.getState().createWorkspace({ title: 'p', cwd: '/home/u/proj' })!;
     expect(wsById(store, id).posixCwd).toBe('/home/u/proj');
   });
 
   it('leaves it unset for a Win32 cwd', () => {
     const store = makeStore();
-    const id = store.getState().createWorkspace({ title: 'p', shell: 'powershell.exe', cwd: 'C:\\dev\\proj' });
+    const id = store.getState().createWorkspace({ title: 'p', cwd: 'C:\\dev\\proj' })!;
     expect(wsById(store, id).posixCwd).toBeUndefined();
   });
 
@@ -164,7 +165,6 @@ describe('createWorkspace seeds posixCwd', () => {
     const store = makeStore();
     const id = store.getState().createWorkspace({
       title: 'p',
-      shell: 'wsl.exe',
       cwd: 'C:\\dev\\proj',
       posixCwd: '/home/u/proj',
     });

@@ -3,52 +3,20 @@ import './smoke-env';
 import { app, BrowserWindow, ipcMain, powerMonitor, session, shell } from 'electron';
 import { buildSharedTerminals } from './remote-console/shared-terminals';
 import { createHash as hashTerminalIdentity } from 'node:crypto';
-import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, agentManager, ptyManager, remoteHosts, setupAgentPtyForwarding, reapOrphanedPtys, sshDetector, agentIdentity, replayRemoteBindings } from './ipc-handlers';
-import { sequenceFrom, splitSequencedReport } from './ssh-detect';
+import { terminalVisits, localTerminalIdentity, selectSharedTerminal, registerIpcHandlers, ptyManager, remoteHosts, agentIdentity, replayRemoteBindings } from './ipc-handlers';
+import { sequenceFrom, splitSequencedReport } from './agent-identity';
 import { handleDetectionV2 } from './detection-rpc';
-import { isPtyCrashGuardInstalled } from './pty-manager';
 import { logDiagnostic, getDiagnosticsPath } from './crash-diagnostics';
 import { armExitWatchdog } from './exit-watchdog';
-import { planQuit } from './quit-sequence';
-import { handleBrowserV2 } from './v2-browser';
-import { pickBrowserSurface } from './browser-engine-surface';
-import {
-  windowOpenPolicy,
-  willNavigatePolicy,
-  webviewWindowOpenPolicy,
-  needsAppWindowNavigationLock,
-  popupWindowTitle,
-} from './webview-navigation';
-import { decidePermission } from './security-policy';
-import { parseSmokeArgs, runSmoke, shutdownSmoke, type SmokeOptions } from './smoke';
+import { decidePermission, windowOpenPolicy, willNavigatePolicy } from './security-policy';
+import { SMOKE_HOST, SMOKE_PROBE_SCRIPT, parseSmokeArgs, runSmoke, type RendererProbe, type SmokeOptions } from './smoke';
 import { isMoveRun, runMoveMode } from './move-mode';
-import { correctedDashboardHeaders, DASHBOARD_HEADER_FILTER } from './dashboard-content-type';
-import {
-  agentBrowserNeedsTeardown,
-  agentBrowserTeardownDeps,
-  QUIT_TEARDOWN_BUDGET_MS,
-  reconcileOrphanSessions,
-  teardownAgentBrowser,
-  withDeadline,
-} from './agent-browser-runtime';
-import { verifyRestoredWorktrees } from './git-worktree';
+import { withDeadline } from './with-deadline';
 import { handleBridgeV2 } from './v2-bridge';
-import { distributeAgents, PaneLoadInfo } from './agent-manager';
-import {
-  resolveSpawnTarget,
-  resolveSpawnWorkspace,
-  resolveSpawnPaneLoads,
-  SpawnTargetError,
-  type SpawnTargetLookups,
-} from './agent-spawn-target';
 import { PipeServer } from './pipe-server';
-import { PortScanner } from './port-scanner';
-import { CDPProxy } from './cdp-proxy';
-import { IPC_CHANNELS, SurfaceId, BrowserEngine, PaneId, WorkspaceId } from '../shared/types';
+import { IPC_CHANNELS, SurfaceId } from '../shared/types';
 import { getPipePath, getAppDataDir, ensurePipeToken, getAppUserModelId } from '../shared/instance';
-import { isFileEditTool } from '../shared/agent-tools';
 import { resolveUserDataDir } from './chromium-profile';
-import { WORKSPACE_MANIFEST_METHODS, handleWorkspaceManifestV2, pickAndOpenManifest, type ManifestHostDeps } from './workspace-manifest-v2';
 import {
   loadSession,
   saveSession,
@@ -61,21 +29,12 @@ import {
   writeSessionSnapshot,
 } from './session-persistence';
 import { SessionFlushWaiters } from './session-flush';
-import { hardenWebviewPreferences } from './webview-prefs';
-import { ignoreMenuShortcutsInGuest } from './webview-menu-shortcuts';
-import { forwardGuestKeys } from './webview-guest-keys';
-import { applyHistoryRestore, claimHistoryRestore, forgetHistoryRestore, parkHistoryRestore } from './browser-history-restore';
 import { stampAgentSessionIds } from './agent-session-persistence';
 import { noteIconRevision } from './icon-cache';
+import { removeExplorerVerb } from './shell-context-menu';
 import { installGpuWatchdog } from './gpu-watchdog';
-import { getAgentState, currentPromptId, currentPromptView, reportAgentSession, isAnsweringInput, noteHumanInput, onAgentStateBroadcast, onAgentSessionChanged, releaseAgyAtPrompt, listAgentStates, WORKING_TRUST_MS } from './agent-state';
+import { getAgentState, currentPromptId, currentPromptView, reportAgentSession, hookSessionProvider, isAnsweringInput, noteHumanInput, onAgentStateBroadcast, onAgentSessionChanged, releaseAgyAtPrompt, listAgentStates, WORKING_TRUST_MS } from './agent-state';
 import { getAwakeManager, bindAwakeToAgentStates } from './awake-manager';
-import {
-  pruneDeadClaudeSessions,
-  listKnownTranscriptIds,
-} from './claude-resume';
-import { pruneDeadQwenSessions, listKnownQwenSessionIds } from './qwen-resume';
-import { pruneDeadOmpSessions } from './omp-resume';
 import { sessionWindows, MAX_RESTORED_WINDOWS } from './session-windows';
 import { WindowManager, appIconCandidates, getAppIcon } from './window-manager';
 import { AppTray } from './app-tray';
@@ -83,7 +42,6 @@ import { initAutoUpdater, requestUpdateNow, getUpdateState } from './updater';
 import { sweepUpdateLeftovers, UPDATE_SWEEP_DELAY_MS } from './zip-updater';
 import { initUpdateChecker, getLatestUpdate } from './update-checker';
 import { getChangelog } from './changelog';
-import { initAgentIntegration } from './agent-integration';
 import {
   applyExternalActivity, markSubagentStop, markAllAgentsDone, reportSubagent, endDeclaredSubagents,
 } from './claude-observer';
@@ -91,10 +49,6 @@ import { handleAgentStateV2, setAnswerWriter, deliverAnswer } from './agent-stat
 import { applyHookToAgentState, hookEventName, type HookOrigin } from './agent-hook-bridge';
 import { readMarkdownFile } from './markdown-file';
 import { grantFilePath, clearFileGrants } from './file-grants';
-import { directoryFromArgv } from './shell-context-menu';
-import { reportExplorerCwd } from './explorer-roots';
-import { ensurePowerShellShim } from './powershell-shim';
-import { installPageZoom } from './webcontents-zoom';
 import { loadSettings } from './settings-store';
 import { translateKeyName } from './pty-keys';
 import { initRemoteConsole, getRemoteConsole, handleRemoteConsoleV2 } from './remote-console';
@@ -107,216 +61,9 @@ import os from 'os';
 import path from 'path';
 import { RELAYED_RPC_METHODS } from '../shared/remote-host-protocol';
 
-// ─── browser.get_engine / browser.set_engine ────────────────────────────────
-//
-// These are handled here rather than in v2-browser.ts's `handleBrowserV2`
-// (out of scope for this change) even though their names start with
-// `browser.` — `routeSpecialV2` below checks for them BEFORE the generic
-// `browser.*` delegation, or they would fall into `runBrowserCommandForTarget`'s
-// verb switch and be rejected as `Unknown: browser.get_engine`.
-
-/** What resolving a terminal `caller` to ITS bound browser surface found. */
-type CallerBrowserResolution =
-  | { kind: 'found'; surfaceId: string }
-  // No browser surface exists yet in the caller's workspace. Carries the
-  // window + workspaceId so a `set` can create one there; a `get` just
-  // answers 'web' without creating anything (see handleBrowserEngineV2).
-  | { kind: 'none'; win: BrowserWindow; workspaceId: string }
-  | { kind: 'ambiguous' }
-  | { kind: 'unresolved' };
-
-/**
- * Resolve which browser surface a terminal `caller` (e.g. $REMOTEA_SURFACE_ID) is
- * effectively bound to, for `browser.get_engine` / `browser.set_engine`.
- *
- * `remotea browser <verb>` already resolves a caller to ITS OWN browser surface
- * (issue #62) — but that binding (`callerBrowserSurface` in v2-browser.ts) is
- * a private module-level map in a file this change does not touch. So this
- * does NOT read or write that map; it re-derives an answer from the same
- * renderer bridge globals v2-browser.ts's `resolveBrowserWcId` uses
- * (`__remotea_getWorkspaceIdForSurface`, `__remotea_listBrowserSurfaces`,
- * `__remotea_splitPane`) — the ones that actually own the split-tree state.
- *
- * That is safe, not just convenient: a surface this creates is never added to
- * v2-browser.ts's private `boundBrowserSurfaces` set either, so it is still
- * "unowned" and gets adopted normally the first time the same caller runs a
- * REAL browser verb — the two paths agree without sharing state.
- *
- * More than one existing browser surface in the caller's workspace (e.g. two
- * agents that already each own one) is refused rather than guessed at:
- * silently picking one risks flipping the WRONG agent's browser, exactly the
- * cross-talk issue #62 exists to prevent.
- */
-async function resolveCallerBrowserSurface(caller: string): Promise<CallerBrowserResolution> {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    const workspaceId: string | null = await win.webContents.executeJavaScript(
-      `window.__remotea_getWorkspaceIdForSurface?.(${JSON.stringify(caller)}) ?? null`,
-    );
-    if (!workspaceId) continue;
-    const existing: string[] = await win.webContents.executeJavaScript(
-      `window.__remotea_listBrowserSurfaces?.(${JSON.stringify(workspaceId)}) ?? []`,
-    );
-    const picked = pickBrowserSurface(caller, existing);
-    if (picked.kind !== 'none') return picked;
-    return { kind: 'none', win, workspaceId };
-  }
-  return { kind: 'unresolved' };
-}
-
-/** Ask every window whether `surfaceId` is a browser surface, and its engine. */
-async function readBrowserEngine(surfaceId: string): Promise<BrowserEngine> {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    const engine = await win.webContents.executeJavaScript(
-      `window.__remotea_getBrowserEngine?.(${JSON.stringify(surfaceId)}) ?? 'web'`,
-    );
-    if (engine === 'agent') return 'agent';
-  }
-  return 'web';
-}
-
-/** Ask every window to flip `surfaceId`'s engine. True the moment one takes it. */
-async function writeBrowserEngine(surfaceId: string, engine: BrowserEngine): Promise<boolean> {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    const ok = await win.webContents.executeJavaScript(
-      `window.__remotea_setBrowserEngine?.(${JSON.stringify(surfaceId)}, ${JSON.stringify(engine)}) ?? false`,
-    );
-    if (ok) return true;
-  }
-  return false;
-}
-
-/**
- * Failure branches shared by get/set once a `caller` (no explicit
- * `surfaceId`) needs resolving. Split out of the get/set handlers below
- * purely to keep each of THEIR cognitive complexity down — every branch here
- * ends in `respondError` and returns, so the caller only has to check for a
- * truthy return to know whether it already answered.
- */
-function respondResolutionFailure(
-  method: string,
-  caller: string,
-  resolution: Extract<CallerBrowserResolution, { kind: 'ambiguous' | 'unresolved' }>,
-  respondError: (code: number, message: string) => void,
-): void {
-  if (resolution.kind === 'ambiguous') {
-    respondError(-32000, `${method}: surface ${caller} has more than one browser pane in its workspace — pass --surface <id> to pick one`);
-  } else {
-    respondError(-32000, `${method}: no workspace found for surface ${caller} — is it a live terminal surface?`);
-  }
-}
-
-/** `browser.get_engine`. See `handleBrowserEngineV2` for the params contract. */
-async function handleGetEngine(
-  params: any,
-  respond: (result: any) => void,
-  respondError: (code: number, message: string) => void,
-): Promise<void> {
-  let surfaceId: string | undefined = params?.surfaceId;
-  if (!surfaceId) {
-    const caller: string | undefined = params?.caller;
-    if (!caller) {
-      respondError(-32602, 'browser.get_engine: surface required — pass --surface <id>, or run from inside a pane so $REMOTEA_SURFACE_ID is set');
-      return;
-    }
-    const resolution = await resolveCallerBrowserSurface(caller);
-    if (resolution.kind === 'found') {
-      surfaceId = resolution.surfaceId;
-    } else if (resolution.kind === 'none') {
-      // Nothing bound yet: the next REAL browser verb from this caller would
-      // create a 'web' pane by default, so that is the honest answer — no
-      // need to create anything just to answer a query.
-      respond({ engine: 'web' });
-      return;
-    } else {
-      respondResolutionFailure('browser.get_engine', caller, resolution, respondError);
-      return;
-    }
-  }
-  if (!surfaceId) { respondError(-32000, 'browser.get_engine: could not resolve a browser surface'); return; }
-  respond({ engine: await readBrowserEngine(surfaceId) });
-}
-
-/** `browser.set_engine`. See `handleBrowserEngineV2` for the params contract. */
-async function handleSetEngine(
-  params: any,
-  respond: (result: any) => void,
-  respondError: (code: number, message: string) => void,
-): Promise<void> {
-  const engine: BrowserEngine | undefined = params?.engine;
-  if (engine !== 'web' && engine !== 'agent') {
-    respondError(-32602, `browser.set_engine: engine must be "web" or "agent" (got ${JSON.stringify(params?.engine)})`);
-    return;
-  }
-
-  let surfaceId: string | undefined = params?.surfaceId;
-  if (!surfaceId) {
-    const caller: string | undefined = params?.caller;
-    if (!caller) {
-      respondError(-32602, 'browser.set_engine: surface required — pass --surface <id>, or run from inside a pane so $REMOTEA_SURFACE_ID is set');
-      return;
-    }
-    const resolution = await resolveCallerBrowserSurface(caller);
-    if (resolution.kind === 'found') {
-      surfaceId = resolution.surfaceId;
-    } else if (resolution.kind === 'none') {
-      const created = await resolution.win.webContents.executeJavaScript(
-        `window.__remotea_splitPane?.({ direction: 'horizontal', type: 'browser', workspaceId: ${JSON.stringify(resolution.workspaceId)} }) ?? null`,
-      );
-      if (!created?.surfaceId) {
-        respondError(-32000, `browser.set_engine: could not create a browser pane for surface ${caller}`);
-        return;
-      }
-      surfaceId = created.surfaceId;
-    } else {
-      respondResolutionFailure('browser.set_engine', caller, resolution, respondError);
-      return;
-    }
-  }
-  if (!surfaceId) { respondError(-32000, 'browser.set_engine: could not resolve a browser surface'); return; }
-
-  const ok = await writeBrowserEngine(surfaceId, engine);
-  if (!ok) {
-    respondError(-32000, `browser.set_engine: surface ${surfaceId} does not exist or is not a browser surface`);
-    return;
-  }
-  respond({ engine });
-}
-
-/**
- * `browser.get_engine` / `browser.set_engine`.
- *
- * Params carry either an explicit `surfaceId` (a known browser surface —
- * always used as-is) or a `caller` (a terminal surface, the shape every other
- * `browser.*` verb already accepts, forwarded here by `cmdBrowser`'s existing
- * `--surface`/`$REMOTEA_SURFACE_ID` handling with no CLI-side special-casing).
- * Neither present is the one case Part 2 asks for directly: -32602, since
- * there is nothing to resolve.
- */
-function handleBrowserEngineV2(
-  method: string,
-  params: any,
-  respond: (result: any) => void,
-  respondError: (code: number, message: string) => void,
-): void {
-  const task = method === 'browser.set_engine'
-    ? handleSetEngine(params, respond, respondError)
-    : handleGetEngine(params, respond, respondError);
-  task.catch((err: any) => respondError(-32000, err?.message ?? String(err)));
-}
-
-// Route the V2 methods that live in their own modules: browser.* (per-caller
-// isolated routing, issue #62) and the uniform renderer-bridge methods. Returns
+// Route the V2 methods that live in their own modules, among them the uniform
+// renderer-bridge methods. Returns
 // true when the method was handled here so the main switch can be skipped.
-// What workspace manifests (#284) need from main: the one typed-delivery path
-// into a live PTY (#251), and main.log.
-const manifestHost: ManifestHostDeps = {
-  deliver: (surfaceId, commands) => !isQuitting && ptyManager.deliverCommands(surfaceId as SurfaceId, commands),
-  log: (event, fields) => logDiagnostic(event, fields),
-};
-
 function routeSpecialV2(
   request: { method: string; params?: any },
   respond: (result: any) => void,
@@ -326,30 +73,8 @@ function routeSpecialV2(
   // match rather than a prefix: pairing, enabling and revoking deliberately
   // have no pipe method, so no other name may ever route there.
   if (request.method === 'remote.status') { handleRemoteConsoleV2(request.method, request.params, respond, respondError); return true; }
-  // Workspace manifests (#284). Exact names, matched before the bridge table
-  // that owns the other workspace.* methods. None of them can grant trust.
-  if (WORKSPACE_MANIFEST_METHODS.has(request.method)) {
-    handleWorkspaceManifestV2(request.method, request.params, respond, respondError, manifestHost);
-    return true;
-  }
-  // get_engine/set_engine must be caught BEFORE the generic browser.*
-  // delegation just below, or they fall into handleBrowserV2's verb switch
-  // and are rejected as `Unknown: browser.get_engine` (-32601).
-  if (request.method === 'browser.get_engine' || request.method === 'browser.set_engine') {
-    handleBrowserEngineV2(request.method, request.params, respond, respondError);
-    return true;
-  }
-  if (request.method.startsWith('browser.')) {
-    handleBrowserV2(request.method, request.params, respond, respondError);
-    return true;
-  }
   if (request.method.startsWith('window.')) {
     return handleWindowV2(request.method, request.params, respond, respondError);
-  }
-  if (request.method === 'pane.codex_restore_config') {
-    const prefs = loadSettings()['remotea-workspace-prefs'] as { restoreCodexSessions?: boolean } | undefined;
-    respond({ enabled: !isQuitting && ptyManager.has(request.params?.surfaceId) && prefs?.restoreCodexSessions === true });
-    return true;
   }
   // The CLI exiting because remotea is shutting down must not erase recovery IDs.
   // A quitting remotea kills every PTY, and an agent that exits because of it did
@@ -366,102 +91,6 @@ function routeSpecialV2(
   return handleBridgeV2(request.method, request.params, respond, respondError);
 }
 
-// The impure half of agent-spawn-target.ts (#242): every question it asks is a
-// round trip into a renderer, because the split tree lives in the Zustand store
-// and main has no copy of it.
-//
-// Two rules, both the ones `engineForSurface` in v2-browser.ts learned:
-//
-//  - ASK EVERY WINDOW, first real answer wins. A workspace is not a window
-//    (#143), so the first window's store knows nothing about a pane in the
-//    second — and here a miss is not a benign fallback, it is the -32602 the
-//    caller gets told their live pane does not exist.
-//  - `?.` and a `.catch` on every call, so a renderer that is reloading, a
-//    destroyed webContents, or a window that predates these globals degrades to
-//    "this window doesn't have it" instead of failing the whole spawn.
-const spawnTargetLookups: SpawnTargetLookups = {
-  async workspaceForPane(paneId: string): Promise<string | null> {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (win.isDestroyed()) continue;
-      const owner = await win.webContents
-        .executeJavaScript(`window.__remotea_getWorkspaceIdForPane?.(${JSON.stringify(paneId)}) ?? null`)
-        .catch(() => null);
-      if (owner) return owner as string;
-    }
-    return null;
-  },
-  // The caller's own workspace (#246), through the same `__remotea_locateSurface`
-  // resolveCallerTarget uses for layout/pane verbs, so "the caller's workspace"
-  // cannot mean two different things depending on which verb asked.
-  async workspaceForSurface(surfaceId: string): Promise<string | null> {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (win.isDestroyed()) continue;
-      const found = await win.webContents
-        .executeJavaScript(`window.__remotea_locateSurface?.(${JSON.stringify(surfaceId)})?.workspaceId ?? null`)
-        .catch(() => null);
-      if (found) return found as string;
-    }
-    return null;
-  },
-  async activeWorkspaceId(): Promise<string | null> {
-    const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
-    if (!win) return null;
-    return await win.webContents
-      .executeJavaScript('window.__remotea_getActiveWorkspaceId?.() ?? null')
-      .catch(() => null);
-  },
-  async paneLoads(workspaceId: string): Promise<PaneLoadInfo[]> {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (win.isDestroyed()) continue;
-      const loads = await win.webContents
-        .executeJavaScript(`window.__remotea_getPaneLoads?.(${JSON.stringify(workspaceId)}) ?? []`)
-        .catch(() => []);
-      if (Array.isArray(loads) && loads.length > 0) return loads as PaneLoadInfo[];
-    }
-    return [];
-  },
-};
-
-// Pick which pane each agent in a batch lands in, per distribution strategy.
-function resolveAgentAssignments(strategy: string, count: number, paneLoads: any[]): string[] {
-  if (strategy === 'stack') {
-    const sorted = [...paneLoads].sort((a, b) => a.tabCount - b.tabCount);
-    return Array.from({ length: count }, () => sorted[0].paneId);
-  }
-  if (strategy !== 'distribute') {
-    console.warn('[remotea] split strategy not yet implemented, falling back to distribute');
-  }
-  return distributeAgents(count, paneLoads);
-}
-
-// Spawn each agent in a batch into its assigned pane, broadcasting updates.
-// Per-agent failures are captured as { error } so one bad agent can't fail the batch.
-function spawnAgentBatch(
-  agentParams: any[],
-  assignments: string[],
-  workspaceId: any,
-  win: BrowserWindow | undefined,
-): any[] {
-  const results: any[] = [];
-  agentParams.forEach((p, i) => {
-    try {
-      const agentCmd = p.cmd || p.prompt; // accept both 'cmd' and 'prompt'
-      if (!agentCmd) { results.push({ error: `Agent ${i}: missing required field 'cmd'` }); return; }
-      const result = agentManager.spawn({ ...p, cmd: agentCmd, paneId: assignments[i] as any, workspaceId });
-      if (win && !win.isDestroyed()) setupAgentPtyForwarding(result.surfaceId, win);
-      BrowserWindow.getAllWindows().forEach((w) => {
-        if (!w.isDestroyed()) {
-          w.webContents.send(IPC_CHANNELS.AGENT_UPDATE, {
-            type: 'spawned', ...result, paneId: assignments[i], workspaceId, label: p.label,
-          });
-        }
-      });
-      results.push(result);
-    } catch (err: any) { results.push({ error: err.message }); }
-  });
-  return results;
-}
-
 const windowManager = new WindowManager();
 
 // Closing a window should forget its saved workspaces — otherwise the merged
@@ -475,20 +104,6 @@ windowManager.onWindowClosed = (id, webContentsId) => {
   sessionWindows.forget(id);
   saveSession({ version: 1, windows: sessionWindows.toArray() });
 };
-
-// Agent exit → renderer. Without this broadcast, sidebar agent lines would
-// pulse "running" forever: agentMeta is only written at spawn, and the old
-// 3s agent.list poll that used to sync statuses is gone. Mirrors the
-// 'spawned' AGENT_UPDATE emissions above.
-agentManager.setOnAgentExit((info) => {
-  BrowserWindow.getAllWindows().forEach((w) => {
-    if (!w.isDestroyed()) {
-      w.webContents.send(IPC_CHANNELS.AGENT_UPDATE, {
-        type: 'exited', surfaceId: info.surfaceId, exitCode: info.exitCode,
-      });
-    }
-  });
-});
 
 // window.* V2 methods (issue #78) run entirely in the main process against
 // windowManager — no renderer bridge involved. Returns true when handled so
@@ -526,8 +141,6 @@ function handleWindowV2(
 const pipeToken = ensurePipeToken();
 process.env.REMOTEA_PIPE_TOKEN = pipeToken;
 const pipeServer = new PipeServer(getPipePath(), pipeToken);
-const portScanner = new PortScanner();
-const cdpProxy = new CDPProxy();
 
 // Strip MOTW (Mark of the Web) Zone.Identifier ADS from app directory.
 // Windows blocks taskbar pinning and shows security warnings for downloaded files.
@@ -636,7 +249,7 @@ function scheduleAutoSave(): void {
 
 // ─── PTY surface resolution + named-key translation (V2 send_text / send_key) ──
 // When no surfaceId is provided, the active surface from the renderer can point
-// at a pane without a PTY (markdown / browser). Writing into that silently drops
+// at a pane without a PTY (markdown). Writing into that silently drops
 // the input. Return a clear error instead so callers can react.
 async function resolvePtySurface(
   id: string | undefined
@@ -658,7 +271,7 @@ async function resolvePtySurface(
   if (!ptyManager.has(branded)) {
     return {
       ok: false,
-      error: `surface ${surfaceId} has no PTY (pane is markdown/browser, or surface was closed). Pass an explicit surfaceId pointing at a terminal surface.`,
+      error: `surface ${surfaceId} has no PTY (pane is markdown, or surface was closed). Pass an explicit surfaceId pointing at a terminal surface.`,
     };
   }
   return { ok: true, id: branded };
@@ -840,7 +453,7 @@ setAnswerWriter(async (surfaceId, payload) => {
 });
 
 /**
- * A shell-integration V1 report (or one of main's own, shaped the same way),
+ * A V1 report from the pipe (or one of main's own, shaped the same way),
  * forwarded verbatim to every window's metadata listener.
  */
 function broadcastMetadataUpdate(cmd: V1Command): void {
@@ -1032,7 +645,7 @@ app.setAppUserModelId(getAppUserModelId());
 stripMotw();
 
 // Single-instance lock (issue #32). Outside a remotea-spawned shell, `remotea` on PATH
-// resolves to the GUI exe rather than the CLI, so `remotea browser open <url>` (and
+// resolves to the GUI exe rather than the CLI, so `remotea open <url>` (and
 // any stray re-launch) would otherwise spawn a SECOND window and ignore its args.
 // Holding the lock makes the second launch hand off to the running instance,
 // which just focuses its window.
@@ -1058,40 +671,16 @@ const gotInstanceLock = app.requestSingleInstanceLock();
 const moveRun = isMoveRun(process.argv);
 if (moveRun) void runMoveMode(gotInstanceLock);
 
-/**
- * Open a folder as a new workspace, for the Explorer context-menu verb
- * ("Open in remotea" — see shell-context-menu.ts, which registers
- * `"remotea.exe" "%V"`).
- *
- * Routed through the same `__remotea_createWorkspace` bridge the CLI's
- * `new-workspace --cwd` uses, so Explorer, the CLI and the UI all land on one
- * store action rather than a fourth way to make a workspace.
- */
-async function openDirectoryAsWorkspace(dirPath: string): Promise<void> {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (!win || win.isDestroyed()) return;
-  try {
-    await win.webContents.executeJavaScript(
-      `window.__remotea_createWorkspace?.(${JSON.stringify({ title: path.basename(dirPath) || dirPath, cwd: dirPath })})`,
-    );
-  } catch {
-    // Renderer not ready or bridge missing — the window is still up, which is
-    // better than failing the launch outright.
-  }
-}
-
-const isDirectory = (p: string): boolean => fs.statSync(p).isDirectory();
-
 if (moveRun) {
   // move-mode.ts exits on its own.
 } else if (!gotInstanceLock) {
   app.quit();
 } else {
-  // Explorer launches `remotea.exe "C:\folder"`. With the single-instance lock held
-  // that becomes a second-instance event on the RUNNING window, carrying the new
-  // process's argv — so the folder has to be read from the event, not from our
-  // own process.argv, which still holds the original launch.
-  app.on('second-instance', (_event, argv) => {
+  // Launching remotea again, with or without a folder (Explorer's "Open in
+  // remotea" runs `remotea.exe "C:\folder"`), only brings the running window
+  // forward. A folder on this computer is not opened: terminals run on remote
+  // hosts, where that path does not exist.
+  app.on('second-instance', () => {
     // A window hidden to the tray (#442) comes back first; launching remotea
     // again is how most people would look for it.
     const win = BrowserWindow.getAllWindows()[0];
@@ -1099,131 +688,41 @@ if (moveRun) {
       if (win.isMinimized()) win.restore();
       win.focus();
     }
-    const dir = directoryFromArgv(argv, isDirectory);
-    if (dir) void openDirectoryAsWorkspace(dir);
   });
 }
 
-// ─── Webview / navigation hardening (issue #9) ────────────────────────────────
-// The renderer hosts <webview> tags that load arbitrary web content. Lock down
-// the attack surface so a compromised/hostile page can't escalate:
-//  - strip Node integration & preload from attached webviews
-//  - block window.open popups (route http/https to the OS browser instead)
-//  - prevent the top-level app window from navigating away from its own UI
+// ─── Navigation hardening (issue #9) ──────────────────────────────────────────
+// The app embeds no web page (webviewTag is off), and its own windows must stay
+// on their own UI:
+//  - a new-window request never spawns an in-app window (http/https go to the
+//    OS browser, the rest is dropped)
+//  - an app window never navigates away from its own UI
 function hardenWebContents(): void {
   app.on('web-contents-created', (_event, contents) => {
-    const type = contents.getType();
+    // One policy for this and will-navigate below (security-policy.ts), so the
+    // "open http(s) externally" rule can't drift between them.
+    contents.setWindowOpenHandler(({ url }) => {
+      const { openExternal, response } = windowOpenPolicy(url);
+      if (openExternal) shell.openExternal(url).catch(() => {});
+      return response;
+    });
 
-    // Guest pages zoom through Electron's zoom-changed. The desktop already
-    // handles its captured DOM gesture through WINDOW_ZOOM: Electron emits
-    // zoom-changed even when that gesture is prevented, so handling both
-    // would apply two zoom steps to the same wheel input.
-    if (type === 'webview') {
-      installPageZoom(contents);
-      // Electron's default menu would otherwise take keys the page leaves
-      // unhandled: Ctrl+W ran Window → Close and quit remotea. See
-      // webview-menu-shortcuts.ts.
-      ignoreMenuShortcutsInGuest(contents);
-      // ...and the desktop's tab-level shortcuts get them instead (Ctrl+W closes
-      // the browser tab). See webview-guest-keys.ts.
-      forwardGuestKeys(contents);
-    }
-
-    // Enforce safe webview preferences regardless of attributes set in the DOM,
-    // plus Chrome's autoplay rule (#287). The event fires on the HOST — the
-    // remotea window — so it must be registered there; see webview-prefs.ts.
-    if (type === 'window' || type === 'webview') {
-      contents.on('will-attach-webview', (_e, webPreferences, params) => {
-        hardenWebviewPreferences(webPreferences as Record<string, unknown>, params as Record<string, unknown>);
-        // A browser pane mounting on its saved back/forward stack (#315).
-        // Order matters: see browser-history-restore.ts.
-        if (type === 'window') parkHistoryRestore(params as Record<string, unknown>);
-      });
-    }
-    if (type === 'window') {
-      contents.on('did-attach-webview', (_e, guest) => { applyHistoryRestore(guest); });
-    }
-    if (type === 'webview') {
-      claimHistoryRestore(contents.id);
-      contents.once('destroyed', () => forgetHistoryRestore(contents.id));
-    }
-
-    if (type === 'webview') {
-      // The browser panel (#281): a sized popup — popup sign-in — opens as a
-      // real window that keeps its opener; every other http(s) request
-      // navigates the panel in place, as the popup bridge has since #126.
-      // See webviewWindowOpenPolicy for the measured dispositions.
-      contents.setWindowOpenHandler((details) => {
-        const decision = webviewWindowOpenPolicy(details);
-        if (decision.kind === 'navigate-in-place') {
-          contents.loadURL(decision.url).catch(() => {});
-          return { action: 'deny' };
-        }
-        if (decision.kind === 'drop') return { action: 'deny' };
-        const host = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-        return {
-          action: 'allow',
-          overrideBrowserWindowOptions: {
-            // A child of the remotea window: above it, minimised with it, and
-            // never a stray top-level window in the taskbar.
-            ...(host ? { parent: host } : {}),
-            autoHideMenuBar: true,
-            // A popup inherits the opener's webPreferences, which
-            // will-attach-webview has already stripped; stated again rather
-            // than trusted, because this window is outside the webview tag.
-            webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
-          },
-        };
-      });
-      contents.on('did-create-window', (child, { url }) => {
-        child.setMenu(null);
-        // No address bar, so the title says whose page this is.
-        child.setTitle(popupWindowTitle(url, ''));
-        child.webContents.on('page-title-updated', (e, title) => {
-          e.preventDefault();
-          child.setTitle(popupWindowTitle(child.webContents.getURL(), title));
-        });
-        // The popup exists for the page that opened it. When that page's
-        // webview goes — the pane closed, the tab removed — the popup has
-        // nobody left to hand its result to, so it goes too.
-        const closeChild = () => { if (!child.isDestroyed()) child.close(); };
-        contents.once('destroyed', closeChild);
-        child.once('closed', () => contents.removeListener('destroyed', closeChild));
-      });
-    } else {
-      // Open new-window requests externally rather than spawning in-app windows
-      // with full privileges. Only http/https go to the OS browser; deny the rest.
-      // This and will-navigate below share ONE policy (webview-navigation.ts) so
-      // the "open http(s) externally" rule can't drift between them.
-      contents.setWindowOpenHandler(({ url }) => {
-        const { openExternal, response } = windowOpenPolicy(url);
-        if (openExternal) shell.openExternal(url).catch(() => {});
-        return response;
-      });
-    }
-
-    // The main app window (loads localhost in dev, file:// in prod) must never
-    // be navigated to remote content. Webviews host their own contents and are
-    // exempt — their navigation is the whole point — and so is a popup the
-    // panel opened (#281), which has an opener and no remotea UI in it. This
-    // handles same-frame navigations only; new-window requests never reach it
-    // (setWindowOpenHandler above owns those), so a single gesture is launched
-    // by one path, never both.
-    if (needsAppWindowNavigationLock(type, !!contents.opener)) {
-      contents.on('will-navigate', (e, url) => {
-        const { preventDefault, openExternal } = willNavigatePolicy(url);
-        if (preventDefault) e.preventDefault();
-        if (openExternal) shell.openExternal(url).catch(() => {});
-      });
-    }
+    // The app window (loads localhost in dev, file:// in prod) must never be
+    // navigated to remote content. This handles same-frame navigations only;
+    // new-window requests never reach it (setWindowOpenHandler above owns
+    // those), so a single gesture is launched by one path, never both.
+    contents.on('will-navigate', (e, url) => {
+      const { preventDefault, openExternal } = willNavigatePolicy(url);
+      if (preventDefault) e.preventDefault();
+      if (openExternal) shell.openExternal(url).catch(() => {});
+    });
   });
 }
 
 // Permissions (camera, mic, geolocation, notifications, protocol handlers, …).
-// With no handler Electron grants EVERY request, and the browser panel's
-// <webview>s share the default session with the app, so any page the panel
-// loaded got all of them. Deny-by-default; the allowlist and the reasoning are
-// decidePermission in security-policy.ts (and docs/remotea/desktop-security.md).
+// With no handler Electron grants EVERY request. Deny-by-default; the allowlist
+// and the reasoning are decidePermission in security-policy.ts (and
+// docs/remotea/desktop-security.md).
 function restrictPermissions(): void {
   const isAppContents = (wc: Electron.WebContents | null): boolean =>
     !!wc && !wc.isDestroyed() && wc.getType() === 'window' && !wc.opener;
@@ -1240,7 +739,7 @@ function restrictPermissions(): void {
   });
   ses.setPermissionCheckHandler((wc, permission, requestingOrigin) =>
     decidePermission({ permission, isAppContents: isAppContents(wc), requestingUrl: requestingOrigin }));
-  // WebHID / WebUSB / Web Serial: nothing in the app or the panel needs a device.
+  // WebHID / WebUSB / Web Serial: nothing in the app needs a device.
   ses.setDevicePermissionHandler(() => false);
 }
 
@@ -1275,12 +774,11 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
       console.error('[smoke] could not write the result:', err);
     }
     console.log(`[smoke] ${code === 0 ? 'PASS' : 'FAIL'} -> ${outFile}`);
-    shutdownSmoke({
-      ptyCount: () => ptyManager.count(),
-      killAll: () => ptyManager.killAll(),
-      defer: (leave, ms) => { logDiagnostic('smoke-exit-drain', { code, ms }); setTimeout(leave, ms); },
-      exit: (exitCode) => { logDiagnostic('exit', { via: 'app.exit', reason: 'smoke', code: exitCode }); app.exit(exitCode); },
-    }, code);
+    // No terminal runs on this computer and the seeded host never connected
+    // (its create is still waiting in the host's client), so there is nothing
+    // to wait for: leave at once.
+    logDiagnostic('exit', { via: 'app.exit', reason: 'smoke', code });
+    app.exit(code);
   };
   const hardStop = setTimeout(() => finish({ ok: false, error: `smoke run exceeded ${opts.timeoutMs + 15_000} ms` }, 2), opts.timeoutMs + 15_000);
   hardStop.unref?.();
@@ -1298,6 +796,7 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
   wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => { if (isMainFrame) fail(`did-fail-load ${code} ${desc} ${url}`); });
   wc.on('render-process-gone', (_e, d) => fail(`render-process-gone ${d.reason} (exit ${d.exitCode})`));
 
+  const seededHostId = () => remoteHosts.list().find((h) => h.url === SMOKE_HOST.url)?.id ?? null;
   const result = await runSmoke({
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -1307,37 +806,18 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
       if (!wc.isLoading() && wc.getURL()) { resolve(); return; }
       wc.once('did-finish-load', () => resolve());
     }),
-    probeRenderer: async () => {
-      if (loadFailure) throw new Error(loadFailure);
-      const r = await wc.executeJavaScript(
-        `({ bridge: typeof window.remotea === 'object' && typeof window.remotea?.pty?.create === 'function',
-            readScreen: typeof window.__remotea_readScreen === 'function',
-            sandboxed: window.remotea?.system?.sandboxed === true,
-            activeSurfaceId: window.__remotea_getActiveSurfaceId?.() ?? null })`,
-      );
-      return { bridge: !!r?.bridge, readScreen: !!r?.readScreen, sandboxed: r?.sandboxed === true, activeSurfaceId: typeof r?.activeSurfaceId === 'string' ? r.activeSurfaceId : null };
-    },
-    hasPty: (id) => ptyManager.has(id as SurfaceId),
-    writePty: (id, data) => { log(`write ${JSON.stringify(data)} -> ${id}`); ptyManager.write(id as SurfaceId, data); },
-    readScreen: async (id) => {
-      const r = await wc.executeJavaScript(`window.__remotea_readScreen?.(${JSON.stringify(id)}, 200)`);
-      return typeof r?.text === 'string' ? r.text : null;
-    },
+    rendererFailure: () => loadFailure,
+    seededHostId,
+    // A terminal the host's client was asked to open stays unconfirmed for as
+    // long as the host does not answer. Only the create IPC handler, through
+    // TerminalRouter.create, asks a client to open one.
+    hostCreates: () => { const hostId = seededHostId(); return hostId === null ? [] : remoteHosts.client(hostId)?.restoringIds() ?? []; },
+    probeRenderer: () => wc.executeJavaScript(SMOKE_PROBE_SCRIPT) as Promise<RendererProbe>,
   }, { timeoutMs: opts.timeoutMs });
 
   clearTimeout(hardStop);
   for (const s of result.steps) log(`step ${s.name} ${s.ok ? 'ok' : 'FAILED'} ${s.ms}ms${s.detail ? ` ${s.detail}` : ''}`);
   finish({ ...result }, result.ok ? 0 : 1);
-}
-
-// The agent-browser dashboard answers its own deep link as octet-stream, which
-// Chromium turns into a Save dialog over the window (#269). Webviews have no
-// partition, so they share the default session. See dashboard-content-type.ts.
-function fixDashboardContentType(): void {
-  session.defaultSession.webRequest.onHeadersReceived(DASHBOARD_HEADER_FILTER, (details, callback) => {
-    const responseHeaders = correctedDashboardHeaders(details.url, details.resourceType, details.responseHeaders);
-    callback(responseHeaders ? { responseHeaders } : {});
-  });
 }
 
 // Lifecycle truth for sidebar agent lines: hooks, not output parsing, decide
@@ -1431,18 +911,6 @@ function handleSubagentReport(
   respond({ ok: true, tracked });
 }
 
-/** Edit/Write hooks refresh the diff view; delays let the DiffPane mount first. */
-function pushDiffUpdate(file: string): void {
-  // Stagger updates: 500ms for immediate feedback, 2s to catch slower writes.
-  for (const delay of [500, 2000]) {
-    setTimeout(() => {
-      BrowserWindow.getAllWindows().forEach(w => {
-        if (!w.isDestroyed()) w.webContents.send(IPC_CHANNELS.DIFF_UPDATE, { file });
-      });
-    }, delay);
-  }
-}
-
 /** The `hook.event` fields that say which thread and which tool call fired it (#399). */
 function hookOrigin(params: any): HookOrigin {
   return {
@@ -1504,20 +972,11 @@ function handleHookEvent(params: any): void {
   if (params?.surfaceId && params?.sessionId && hookEvent !== 'SessionEnd') {
     reportAgentSession(params.surfaceId as SurfaceId, {
       sessionId: String(params.sessionId),
-      // Codex reports through the same helper when remotea installs it in WSL.
-      provider: params.provider === 'qwen' || params.provider === 'codex' ? params.provider : undefined,
+      // Codex reports through the same helper when remotea installs it in WSL,
+      // and Antigravity through its own plugin.
+      provider: hookSessionProvider(params.provider),
     });
   }
-
-  // Always refresh the diff for Edit/Write, even without a file path — but only
-  // once the write has happened. PreToolUse carries the same tool name and fires
-  // BEFORE it, so refreshing on that would render the diff as it was (issue #151).
-  // Any agent's spelling of an editing tool, not only Claude's (issue #440).
-  const isPost = !params?.event || params.event === 'PostToolUse';
-  // remotea: a replay restates an earlier event for an app that just attached;
-  // the diff it would refresh is long since written.
-  if (params?.replay) return;
-  if (isPost && isFileEditTool(params?.tool)) pushDiffUpdate(params.file || '');
 }
 
 // ─── Claude session restore (issue #186) ─────────────────────────────────────
@@ -1536,100 +995,6 @@ function stampWindowAgentSessions(state: SavedWindow | undefined): void {
   if (!state?.workspaces) return;
   for (const ws of state.workspaces) {
     ws.splitTree = stampAgentSessionIds(ws.splitTree);
-  }
-}
-
-/**
- * Drop ids whose transcript Claude no longer has, before restore turns them
- * into `claude --resume` on a command line.
- *
- * The transcript index is read ONCE for the whole restore rather than per
- * surface: `~/.claude/projects` is one directory per project and the scan is
- * cheap, but doing it inside the walk would re-list every project directory for
- * every pane, and `create()` is already on the synchronous startup path that
- * #176 was about.
- */
-function pruneRestoredClaudeSessions(windows: SavedWindow[]): void {
-  if (windows.length === 0) return;
-  const known = listKnownTranscriptIds();
-  if (!known) return; // Claude not installed / unreadable — keep everything.
-  let dropped = 0;
-  for (const state of windows) {
-    for (const ws of state.workspaces ?? []) {
-      const result = pruneDeadClaudeSessions(ws.splitTree, known);
-      ws.splitTree = result.tree;
-      dropped += result.dropped;
-    }
-  }
-  if (dropped > 0) {
-    console.log(`[claude-resume] dropped ${dropped} session id(s) with no transcript`);
-  }
-}
-function pruneRestoredOmpSessions(windows: SavedWindow[]): void {
-  if (windows.length === 0) return;
-  let dropped = 0;
-  for (const state of windows) {
-    for (const ws of state.workspaces ?? []) {
-      const result = pruneDeadOmpSessions(ws.splitTree);
-      ws.splitTree = result.tree;
-      dropped += result.dropped;
-    }
-  }
-  if (dropped > 0) {
-    console.log(`[omp-resume] dropped ${dropped} session id(s) with no session file`);
-  }
-}
-
-
-/** The same pruning for Qwen Code: a `qwen --resume` of a deleted session exits 1. */
-function pruneRestoredQwenSessions(windows: SavedWindow[]): void {
-  if (windows.length === 0) return;
-  const known = listKnownQwenSessionIds();
-  if (!known) return; // Qwen never ran here / unreadable — keep everything.
-  let dropped = 0;
-  for (const state of windows) {
-    for (const ws of state.workspaces ?? []) {
-      const result = pruneDeadQwenSessions(ws.splitTree, known);
-      ws.splitTree = result.tree;
-      dropped += result.dropped;
-    }
-  }
-  if (dropped > 0) {
-    console.log(`[qwen-resume] dropped ${dropped} session id(s) with no transcript`);
-  }
-}
-
-/**
- * Delivers a translated notice (an i18n KEY, never English text) to a
- * surface's pane across all windows. Attaches a did-finish-load listener if a
- * window is still loading so startup notices are not lost.
- */
-function deliverPaneNotice(surfaceId: string, key: string): void {
-  const script = `window.__remotea_paneNoticeKey?.(${JSON.stringify(surfaceId)}, ${JSON.stringify(key)}) === true`;
-  const deliverToWindow = (win: BrowserWindow) => {
-    if (win.isDestroyed()) return;
-    if (win.webContents.isLoading()) {
-      win.webContents.once('did-finish-load', () => {
-        if (!win.isDestroyed()) {
-          win.webContents.executeJavaScript(script).catch(() => {});
-        }
-      });
-    } else {
-      win.webContents.executeJavaScript(script).catch(() => {});
-    }
-  };
-
-  const windows = BrowserWindow.getAllWindows();
-  if (windows.length === 0) {
-    setImmediate(() => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        deliverToWindow(win);
-      }
-    });
-  } else {
-    for (const win of windows) {
-      deliverToWindow(win);
-    }
   }
 }
 
@@ -1671,24 +1036,14 @@ app.whenReady().then(() => {
   if (!gotInstanceLock || moveRun) return;
 
   // First line of the run, so a crash report can state what this process was
-  // rather than infer it (#150). `guard` in particular: whether the node-pty
-  // exit-callback guard actually attached was a design claim nobody could
-  // check against a process that had already died.
+  // rather than infer it (#150).
   logDiagnostic('start', {
     version: app.getVersion(),
     electron: process.versions.electron,
-    guard: isPtyCrashGuardInstalled(),
   });
 
   hardenWebContents();
   restrictPermissions();
-  fixDashboardContentType();
-
-  // Find out whether PowerShell will run the .ps1 shim before the renderer asks
-  // for its first PTY (issue #154). Unawaited on purpose: the answer only
-  // decides one PATH entry, and a pane that wins the race just gets the old
-  // remotea.cmd behaviour rather than a slower startup for everyone.
-  ensurePowerShellShim().catch(() => {});
 
   // IPC: renderer pushes session state (auto-save response or explicit save).
   // Every window answers the same broadcast, each with a one-entry `windows`
@@ -1731,7 +1086,7 @@ app.whenReady().then(() => {
     if (!isQuitting) scheduleAutoSave();
   });
 
-  registerIpcHandlers(windowManager, cdpProxy);
+  registerIpcHandlers(windowManager);
   // Capture a new conversation promptly, rather than waiting for the 30s tick.
   let sessionSavePending: ReturnType<typeof setTimeout> | undefined;
   onAgentSessionChanged(() => {
@@ -1803,34 +1158,9 @@ app.whenReady().then(() => {
     trustMs: WORKING_TRUST_MS,
   });
 
-  // Tree-kill whatever a previously CRASHED instance left running (issue #139).
-  // `will-quit` — the only thing that calls killAll() — does not run on a crash,
-  // and Windows does not tear down a process tree when its root dies, so every
-  // pane's shell, its agent and that agent's MCP servers survive. Restoring the
-  // session below then spawns a fresh set beside them, so without this a
-  // crash-loop multiplies processes instead of replacing them.
-  //
-  // Runs before the restore for tidiness only: the orphans are unrelated to the
-  // PTYs about to be created, and the reap itself is async and unawaited so
-  // startup never blocks on it.
-  reapOrphanedPtys();
-
-  // The agent-browser half of the same problem. A crashed remotea leaves its
-  // sessions' Chromes resident for exactly the reason its PTY subtrees survive
-  // above, and the in-memory SessionRegistry starts empty, so those survivors
-  // are invisible to this process — ground truth is `agent-browser session
-  // list`. Sessions are ephemeral by design, so every `remotea-` session with no
-  // live surface is garbage; nothing without that prefix is ever touched.
-  //
-  // Unawaited, and it exits immediately when agent-browser is not installed, so
-  // a machine that has never used the feature pays one function call. Ordered
-  // before the restore below for the same tidiness reason the PTY reap is —
-  // and `reconcileOrphanSessions` re-checks the registry immediately before
-  // each close, so a pane restored into agent mode while the list is in flight
-  // cannot be swept up by it.
-  reconcileOrphanSessions(agentBrowserTeardownDeps).catch((err: Error) => {
-    console.warn('[remotea] agent-browser session reconcile failed:', err?.message);
-  });
+  // A build that ran terminals on this computer kept a list of their process
+  // ids here. Nothing reads it any more, so a leftover one is removed.
+  fs.rm(path.join(getAppDataDir(), 'pty-ledger.json'), { force: true }, () => {});
 
   // Clear stale session data on version change (clean start for upgrades/fresh installs)
   const previousVersion = savedVersion();
@@ -1854,10 +1184,8 @@ app.whenReady().then(() => {
   // and PTY id is surface id, so the clone would attach to live PTYs (#143).
   const savedSession = loadSession();
   const savedWindows = (savedSession?.windows ?? []).slice(0, MAX_RESTORED_WINDOWS);
-  pruneRestoredClaudeSessions(savedWindows);
-  pruneRestoredQwenSessions(savedWindows);
-  pruneRestoredOmpSessions(savedWindows);
-  verifyRestoredWorktrees(savedWindows, { showNotice: deliverPaneNotice });
+  // Saved resume ids are restored as they are: their transcripts are on the
+  // host, where nothing on this computer can check them.
   if (savedWindows.length === 0) {
     sessionWindows.markStartup(windowManager.createWindow());
   } else {
@@ -1868,28 +1196,21 @@ app.whenReady().then(() => {
     }
   }
 
-  // Everything written into ~/.claude and ~/.config/opencode runs behind a
-  // stored decision. Nothing asks for one at launch: it is made in Settings →
-  // Agent integration, and until then nothing is written.
-  void initAgentIntegration();
+  // An older build could add "Open in remotea" to the Explorer right-click
+  // menu. It opened a terminal in a folder on this computer, which the app no
+  // longer does, so the entry is removed where it is still registered. After
+  // the windows exist, because it runs reg.exe; a failure only leaves the entry.
+  setImmediate(() => {
+    try {
+      removeExplorerVerb();
+    } catch (err) {
+      logDiagnostic('explorer-verb-remove-failed', { code: (err as NodeJS.ErrnoException)?.code ?? 'UNKNOWN' });
+    }
+  });
 
   // `--smoke` (smoke.ts): drive the window just opened, write a result, exit.
   const smoke = parseSmokeArgs(process.argv, process.env);
   if (smoke) void runSmokeMode(smoke);
-
-  // Cold launch from the Explorer verb: no instance was running, so there is no
-  // second-instance event — the folder is in our own argv. Wait for the renderer
-  // to finish loading, otherwise the __remotea_* bridge is not defined yet and the
-  // folder is silently dropped.
-  const launchDir = directoryFromArgv(process.argv, isDirectory);
-  if (launchDir) {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win && !win.isDestroyed()) {
-      win.webContents.once('did-finish-load', () => {
-        void openDirectoryAsWorkspace(launchDir);
-      });
-    }
-  }
 
   // Initialize auto-updater only when packaged (avoids errors in dev)
   if (app.isPackaged) {
@@ -1932,10 +1253,6 @@ app.whenReady().then(() => {
 
   // Late-mounted windows query the cached latest update info so the badge
   // appears even if the GitHub poll fired before the window's renderer attached.
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_FILE_OPEN, (event) =>
-    pickAndOpenManifest(BrowserWindow.fromWebContents(event.sender), manifestHost).catch((err: unknown) => {
-      logDiagnostic('workspace-manifest-open-failed', { message: err instanceof Error ? err.message : String(err) });
-    }));
   ipcMain.handle(IPC_CHANNELS.UPDATE_GET_LATEST, () => getLatestUpdate());
   // Release notes for the Changelog tab (issue #211). Takes only a refresh
   // flag — no repo, no URL, no token: the renderer names nothing about where
@@ -1959,24 +1276,11 @@ app.whenReady().then(() => {
 
   // Start named pipe server
   pipeServer.start();
-  cdpProxy.start().catch(() => {}); // CDP proxy is optional — don't crash if ports are busy
 
   // Remote Console (#254). After the pipe, so `remote.status` never answers for
   // a runtime that has not been created; off by default, in which case start()
   // loads the config and listens on nothing.
   startRemoteConsole();
-
-  portScanner.onResults((portsByPid) => {
-    BrowserWindow.getAllWindows().forEach(win => {
-      if (!win.isDestroyed()) {
-        win.webContents.send(IPC_CHANNELS.METADATA_UPDATE, {
-          command: 'ports_update',
-          surfaceId: '',
-          args: [JSON.stringify(Object.fromEntries(portsByPid))],
-        });
-      }
-    });
-  });
 
   /**
    * Tell every window which agent a surface is running.
@@ -1994,57 +1298,35 @@ app.whenReady().then(() => {
   }
 
   /**
-   * Apply one shell-integration report to the main-process trackers.
-   *
-   * Split out of the v1 handler because two independent consumers now read the
-   * same two reports — ssh-detect and agent-identity, for the same reason:
-   * Windows has no tty foreground process group, so "what is this pane running"
-   * has to be told to us rather than asked of the OS. `cmd.args` is mutated in
-   * place for the shell-state case, which is why this stays a statement
+   * Apply one shell report to the agent-identity tracker: nothing can ask a
+   * terminal what it is running, so a shell has to say. `cmd.args` is mutated
+   * in place for the shell-state case, which is why this stays a statement
    * sequence rather than becoming a pure function.
    */
   function applySurfaceReport(cmd: { command: string; surfaceId?: string; args: string[] }): void {
     const surfaceId = cmd.surfaceId;
     if (!surfaceId) return;
 
-    // The preexec hook reporting the command the pane just ran. This is what
-    // makes a hand-typed `ssh host` — or `claude` — detectable the instant it
-    // is submitted, rather than one background process sweep later.
+    // The command the pane just ran: what makes a hand-typed `claude`
+    // detectable the instant it is submitted.
     if (cmd.command === 'report_command') {
-      const raw = cmd.args[0] ?? '';
-      sshDetector.reportCommand(surfaceId, raw);
-      // A pane may have just become remote, so make sure the probe is awake to
-      // back the report up (and to notice when that ssh exits).
-      sshDetector.start();
-
-      const { sequence, rest } = splitSequencedReport(raw);
+      const { sequence, rest } = splitSequencedReport(cmd.args[0] ?? '');
       agentIdentity.reportCommand(surfaceId, rest, sequenceFrom(sequence));
       broadcastAgentIdentity(surfaceId);
       return;
     }
 
-    if (cmd.command === 'report_pwd') {
-      sshDetector.reportCwd(surfaceId, cmd.args[0] ?? '');
-      // Second consumer of the same report: the explorer panel's tree root
-      // resolves from the cwd a shell declares, the same one ssh-detect reads.
-      // One report, two readers — not two mechanisms that can disagree about
-      // where a pane is.
-      reportExplorerCwd(surfaceId, cmd.args[0] ?? '');
-      return;
-    }
-
-    // Back at a prompt: whatever was running has exited, so both the ssh
-    // session and the agent the preexec hook reported are over.
+    // Back at a prompt: whatever was running has exited, so the agent the
+    // shell reported is over.
     if (cmd.command === 'report_shell_state') applyShellStateReport(surfaceId, cmd);
   }
 
-  /** `report_shell_state`: back at a prompt, so the ssh session and the agent are over. */
+  /** `report_shell_state`: back at a prompt, so the agent is over. */
   function applyShellStateReport(surfaceId: string, cmd: { args: string[] }): void {
     const sequenced = /^seq=\d+$/.test(cmd.args[0] ?? '');
     const state = cmd.args[sequenced ? 1 : 0] ?? '';
     const rawSequence = sequenced ? cmd.args[0] : undefined;
     if (state !== 'running') {
-      sshDetector.clearReported(surfaceId, rawSequence);
       const ran = agentIdentity.identify(surfaceId);
       // `sequenceFrom`, not `splitSequencedReport`: here the marker is the
       // WHOLE argument (`seq=7`), and splitSequencedReport deliberately reads
@@ -2059,21 +1341,17 @@ app.whenReady().then(() => {
       }
     }
     // The renderer's metadata protocol remains [state]; sequencing is a
-    // main-process implementation detail used only by these two detectors.
+    // main-process implementation detail used only by the identity tracker.
     if (sequenced) cmd.args = [state];
   }
 
   pipeServer.on('v1', (cmd) => {
-    // Trigger port scan when requested from shell integration
-    if (cmd.command === 'ports_kick') {
-      portScanner.kick();
-    }
     if (cmd.surfaceId) applySurfaceReport(cmd);
 
     // Forward metadata updates to all windows.
     //
-    // `report_command` is deliberately NOT forwarded: its consumers are the ssh
-    // detector and the agent-identity tracker, both in THIS process, and its
+    // `report_command` is deliberately NOT forwarded: its consumer is the
+    // agent-identity tracker, in THIS process, and its
     // payload is the full command line of everything the user types — which
     // routinely carries secrets (`curl -H 'Authorization: …'`, a psql URL with
     // a password). No renderer code reads it, so broadcasting it would push
@@ -2093,8 +1371,7 @@ app.whenReady().then(() => {
   });
 
   pipeServer.on('v2', (request, respond, respondError) => {
-    // Browser commands (per-caller isolated routing, #62) and uniform
-    // renderer-bridge methods are handled in their own modules.
+    // Uniform renderer-bridge methods are handled in their own modules.
     if (routeSpecialV2(request, respond, respondError)) return;
 
     switch (request.method) {
@@ -2102,7 +1379,7 @@ app.whenReady().then(() => {
         respond({ name: 'remotea', version: app.getVersion(), platform: 'win32' });
         break;
       case 'system.capabilities':
-        respond({ protocols: ['v1', 'v2'], features: ['workspaces', 'splits', 'notifications', 'windows', 'browser', 'markdown', 'agents', 'status'] });
+        respond({ protocols: ['v1', 'v2'], features: ['workspaces', 'splits', 'notifications', 'windows', 'markdown', 'agents', 'status'] });
         break;
       // workspace.* and pane.split/close handled by handleBridgeV2 (./v2-bridge).
       // window.* handled by handleWindowV2 above.
@@ -2492,93 +1769,6 @@ app.whenReady().then(() => {
         break;
       }
 
-      // browser.* handled by handleBrowserV2 (./v2-browser) — per-caller isolation (#62).
-      case 'agent.spawn': {
-        (async () => {
-          try {
-            const params = request.params;
-            // The pane and the workspace are resolved TOGETHER (#242). They used
-            // to be independent — active workspace here, `params.paneId`
-            // verbatim there — so a pane from a non-active workspace was filed
-            // under the active one and every lookup through that record then
-            // failed on a live, running agent. See agent-spawn-target.ts.
-            let target;
-            try {
-              target = await resolveSpawnTarget(params, spawnTargetLookups);
-            } catch (err) {
-              if (err instanceof SpawnTargetError) { respondError(err.code, err.message); return; }
-              throw err;
-            }
-            const { paneId, workspaceId } = target;
-
-            // Accept both 'cmd' and 'prompt' field names (plugins may use either)
-            const cmd = params.cmd || params.prompt;
-            if (!cmd) { respondError(-32602, 'Missing required field: cmd'); return; }
-            // Cast to the branded ids: both were just CONFIRMED against a live
-            // split tree by resolveSpawnTarget — the pane because a window
-            // claimed it, the workspace because it is either that pane's owner
-            // or a renderer's own active id. That is a stronger guarantee than
-            // the old code had, which passed `params.paneId` through as `any`.
-            const result = agentManager.spawn({
-              cmd, label: params.label, cwd: params.cwd, env: params.env,
-              paneId: paneId as PaneId, workspaceId: workspaceId as WorkspaceId,
-            });
-
-            const win = BrowserWindow.getAllWindows()[0];
-            if (win && !win.isDestroyed()) setupAgentPtyForwarding(result.surfaceId, win);
-
-            BrowserWindow.getAllWindows().forEach(w => {
-              if (!w.isDestroyed()) w.webContents.send(IPC_CHANNELS.AGENT_UPDATE, { type: 'spawned', ...result, paneId, workspaceId, label: params.label, replaceTab: !!params.replaceTab });
-            });
-            respond(result);
-          } catch (err: any) { respondError(-32000, err.message); }
-        })();
-        break;
-      }
-
-      case 'agent.spawn_batch': {
-        (async () => {
-          try {
-            const { agents: agentParams, strategy = 'distribute', workspaceId: wsId, caller } = request.params;
-            // The batch half of #242: the panes must come from the workspace
-            // this batch is being filed under, not from whichever one happens
-            // to be active. `--workspace` used to be honoured for the record
-            // and ignored for the panes. With no --workspace, the CALLER's
-            // workspace comes before the active one (#246), for the loads too.
-            let workspaceId: string;
-            let paneLoads;
-            try {
-              workspaceId = await resolveSpawnWorkspace(wsId, spawnTargetLookups, caller);
-              paneLoads = await resolveSpawnPaneLoads(workspaceId, spawnTargetLookups);
-            } catch (err) {
-              if (err instanceof SpawnTargetError) { respondError(err.code, err.message); return; }
-              throw err;
-            }
-
-            const assignments = resolveAgentAssignments(strategy, agentParams.length, paneLoads);
-            const win = BrowserWindow.getAllWindows()[0];
-            respond({ agents: spawnAgentBatch(agentParams, assignments, workspaceId, win) });
-          } catch (err: any) { respondError(-32000, err.message); }
-        })();
-        break;
-      }
-
-      case 'agent.status': {
-        const info = agentManager.getStatus(request.params.agentId);
-        if (!info) { respondError(-32000, 'Agent not found'); break; }
-        respond(info);
-        break;
-      }
-      case 'agent.list':
-        respond({ agents: agentManager.list(request.params.workspaceId) });
-        break;
-      case 'agent.kill': {
-        const killed = agentManager.kill(request.params.agentId);
-        if (!killed) { respondError(-32000, 'Agent not found'); break; }
-        respond({ ok: true });
-        break;
-      }
-
       case 'hook.event': {
         handleHookEvent(request.params);
         respond({ ok: true });
@@ -2601,15 +1791,6 @@ app.whenReady().then(() => {
       case 'agent.subagent':
         handleSubagentReport(request.params, respond, respondError);
         break;
-
-      case 'diff.refresh': {
-        // CLI can trigger a full diff refresh
-        BrowserWindow.getAllWindows().forEach(w => {
-          if (!w.isDestroyed()) w.webContents.send(IPC_CHANNELS.DIFF_UPDATE, { file: request.params?.file || '' });
-        });
-        respond({ ok: true });
-        break;
-      }
 
       default:
         // Routed families before the not-found: `detect.*` owns its own module,
@@ -2649,23 +1830,7 @@ app.on('before-quit', (event) => {
 
 // Windows is ending the session — logoff, shutdown, or a Windows Update
 // restart (issue #150). This is not cancellable and the OS is already on a
-// deadline, so it is the earliest and last honest chance to take the PTYs down
-// ourselves.
-//
-// Why that matters here specifically. Every PTY has a node-pty
-// ThreadSafeFunction whose exit callback runs on the main thread and does
-// `cb.Call({Napi::Number::New(env, code)})` — two napi calls outside any
-// node-addon-api try/catch. When Windows kills the child processes as part of
-// tearing the session down, those callbacks all fire at once, against an
-// environment that is itself being destroyed. A napi call that fails there
-// throws Napi::Error from a frame with no handler above it, which is
-// UnhandledExceptionFilter and then __fastfail(7) — the exact signature #150
-// has carried since 0.10.
-//
-// Killing here does not stop the callbacks; it makes them fire while the
-// environment is still healthy, instead of racing its teardown. That is a
-// narrower window, not a proof, and it is deliberately described that way:
-// the throw itself is upstream in node-pty and not something remotea can catch.
+// deadline, so the remote sessions are detached here and nothing else waits.
 // `session-end` is a WINDOW event, not an app one, in current Electron — so it
 // is attached centrally here rather than at each creation site, and made
 // one-shot: the OS ends the session once, however many windows are open.
@@ -2707,7 +1872,6 @@ windowManager.onVisibilityChanged = () => {
 windowManager.closeGuard = {
   enabled: () => workspacePrefOn('confirmAppClose'),
   bypass: () => isQuitting || sessionEndHandled,
-  ptyCount: () => ptyManager.count(),
   toTray: () => workspacePrefOn('closeToTray'),
   ensureTray: () => appTray.ensure(),
 };
@@ -2716,106 +1880,36 @@ app.on('browser-window-created', (_event, win) => {
   win.on('session-end', () => {
     if (sessionEndHandled) return;
     sessionEndHandled = true;
-    logDiagnostic('session-end', { ptys: ptyManager.count(), guard: isPtyCrashGuardInstalled() });
+    logDiagnostic('session-end');
     ptyManager.killAll();
   });
 });
 
 /**
- * Whether the agent-browser teardown pass has already been started.
- *
- * `will-quit` is SYNCHRONOUS, and closing an agent-browser session is not: it
- * is a child process per session plus a dashboard stop. The only way to do it
- * at quit is to `preventDefault()` the first pass, run the async teardown, and
- * call `app.quit()` again — so this flag is what keeps the second pass from
- * preventing the quit it was asked to complete. Everything else in the handler
- * is idempotent by inspection (`killAll` on an empty map; every `stop()` here
- * nulls what it closed), so the second pass repeating them is a no-op.
+ * How long a quit may take before the exit watchdog ends the process.
  */
-let agentBrowserTornDown = false;
+const EXIT_WATCHDOG_DEADLINE_MS = 20_000;
 
-/**
- * Whether a `will-quit` pass has already taken charge of finishing the quit.
- *
- * Separate from `agentBrowserTornDown` since #214: the quit is now deferred for
- * PTY draining too, on machines that have never opened an agent-mode pane, so
- * "is a teardown in flight" and "have the browser sessions been closed" stopped
- * being the same question. Conflating them let a second pass — `app.quit()`
- * from `window-all-closed` arriving mid-drain — fall through to the normal exit
- * and end the drain early, which is the race this all exists to close.
- */
-let quitDeferred = false;
-
-app.on('will-quit', (event) => {
+app.on('will-quit', () => {
   terminalVisits.flush();
-  const ptysAtQuit = ptyManager.count();
-  logDiagnostic('will-quit', { ptys: ptysAtQuit, guard: isPtyCrashGuardInstalled() });
+  logDiagnostic('will-quit');
   // A quit that wedges in native teardown never runs JS again (#289: alive 16 h
   // after `exit via=app.exit`). Another process is the only thing that can end
   // it, so arm one now — it leaves on its own as soon as this process is gone.
-  // The deadline is past the longest legitimate quit (teardown budget + the
-  // force-quit margin + the PTY drain) by a wide berth.
   armExitWatchdog({
     pid: process.pid,
     execPath: process.execPath,
-    deadlineMs: QUIT_TEARDOWN_BUDGET_MS + 15_000,
+    deadlineMs: EXIT_WATCHDOG_DEADLINE_MS,
     logPath: getDiagnosticsPath(),
   });
   // Remote Console (#254): synchronous teardown — this handler cannot wait on
-  // anything. Before the PTY drain, so no phone is still being fed (and no tap
-  // still bound) while node-pty's exit callbacks land. Never allowed to throw
-  // past this line: nothing below may be skipped because a socket misbehaved.
+  // anything. Before the terminals are detached, so no phone is still being
+  // fed (and no tap still bound). Never allowed to throw past this line:
+  // nothing below may be skipped because a socket misbehaved.
   try { getRemoteConsole()?.stopNow(); } catch { /* quit must go on */ }
-  // Kill all PTYs before anything else tears down. Without this, node-pty's
-  // libuv async handles (batons) are still pending when the process exits,
-  // triggering the "Assertion failed: remove_pty_baton" MSVC runtime error.
-  //
-  // Deliberately still FIRST, ahead of the deferral below: #150 is about these
-  // callbacks firing while the environment is healthy, so nothing may push
-  // them later than they happen today.
+  // Detach from every remote session; they keep running on their hosts.
   ptyManager.killAll();
   pipeServer.stop();
-  cdpProxy.stop();
-  portScanner.stop();
-  sshDetector.stop();
-
-  // Sessions are ephemeral (agent-browser-session.ts): quit is the moment every
-  // one of them stops being legitimate. Not closing them here leaks a Chrome
-  // per agent pane — on Windows a dead parent does not take its descendants
-  // with it, which is the whole of issue #139.
-  const agentBrowserPending = !agentBrowserTornDown && agentBrowserNeedsTeardown();
-  const plan = planQuit({ ptysAtQuit, agentBrowserPending, alreadyDeferred: quitDeferred });
-
-  if (!plan.defer) return;   // nothing outstanding — let Electron unwind normally
-  event.preventDefault();
-  if (!plan.hardExit) return;  // a sequence is already in flight; do not restart or shorten it
-
-  quitDeferred = true;
-  if (agentBrowserPending) agentBrowserTornDown = true;
-
-  // The one place the process is allowed to leave once quit has been deferred.
-  // `app.exit()` rather than `app.quit()`: quit would re-enter this handler with
-  // nothing left for it to do, and — the point of #214 — unwinding is what lets
-  // node-pty's outstanding ConPTY exit callbacks race the environment teardown
-  // into `__fastfail`. See quit-sequence.ts.
-  const leave = (): void => {
-    logDiagnostic('exit', { via: 'app.exit', reason: plan.reason, drain: plan.drainMs });
-    app.exit(0);
-  };
-
-  // Bounded twice over. `teardownAgentBrowser` caps itself, and this timer caps
-  // IT — because the one outcome worse than leaking a browser is a remotea the
-  // user cannot quit.
-  const forceQuit = setTimeout(leave, QUIT_TEARDOWN_BUDGET_MS + 2_000);
-  const finish = (): void => {
-    clearTimeout(forceQuit);
-    // The drain: the PTYs were killed at the top of this handler, so their exit
-    // callbacks are already on their way. This is the window in which they can
-    // land against a healthy environment instead of a dying one.
-    setTimeout(leave, plan.drainMs);
-  };
-  if (agentBrowserPending) teardownAgentBrowser(agentBrowserTeardownDeps).then(finish, finish);
-  else finish();
 });
 
 app.on('window-all-closed', () => {

@@ -8,7 +8,7 @@
  * without numbering bytes, and every one of them is load-bearing:
  *
  *   1. A surface's PTY_DATA goes from ONE batcher to ONE fixed webContents
- *      (ipc-handlers.ts, both forwarders). The forwarder calls
+ *      (ipc-handlers.ts, the PTY_CREATE forwarder). The forwarder calls
  *      `remoteTaps.deliver(id, data)` right after `webContents.send(PTY_DATA)`
  *      with the same data, so this module sees the renderer's stream in the
  *      renderer's order.

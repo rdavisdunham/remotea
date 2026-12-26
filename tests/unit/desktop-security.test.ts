@@ -11,8 +11,8 @@ import {
   decidePermission,
   isSafeExternalUrl,
   mainWindowWebPreferences,
+  isInternalAppUrl,
 } from '../../src/main/security-policy';
-import { hardenWebviewPreferences } from '../../src/main/webview-prefs';
 import { HOST_INFO_ARG_PREFIX, decodeHostInfoArg, encodeHostInfoArg } from '../../src/shared/host-info';
 import { IPC_CHANNELS } from '../../src/shared/types';
 
@@ -20,7 +20,7 @@ const repo = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => fs.readFileSync(path.join(repo, rel), 'utf8');
 
 describe('main window webPreferences', () => {
-  const prefs = mainWindowWebPreferences('/app/dist/preload/index.js', { homeDir: 'C:\\Users\\me', osRelease: '10.0.26200' });
+  const prefs = mainWindowWebPreferences('/app/dist/preload/index.js', { homeDir: 'C:\\Users\\me' });
 
   it('matches the table in docs/remotea/desktop-security.md', () => {
     expect(prefs).toEqual({
@@ -32,8 +32,8 @@ describe('main window webPreferences', () => {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      webviewTag: true,
-      additionalArguments: [encodeHostInfoArg({ homeDir: 'C:\\Users\\me', osRelease: '10.0.26200' })],
+      webviewTag: false,
+      additionalArguments: [encodeHostInfoArg({ homeDir: 'C:\\Users\\me' })],
     });
   });
 
@@ -57,7 +57,7 @@ describe('main window webPreferences', () => {
 
 describe('host info for the sandboxed preload', () => {
   it('round-trips spaces, unicode and quotes through argv', () => {
-    const info = { homeDir: 'C:\\Users\\Zoë "Q" Smith', osRelease: '10.0.22631' };
+    const info = { homeDir: 'C:\\Users\\Zoë "Q" Smith' };
     const arg = encodeHostInfoArg(info);
     expect(arg.startsWith(HOST_INFO_ARG_PREFIX)).toBe(true);
     expect(arg).not.toMatch(/[\s"]/);
@@ -65,10 +65,29 @@ describe('host info for the sandboxed preload', () => {
   });
 
   it('degrades to empty strings, never throws', () => {
-    expect(decodeHostInfoArg(undefined)).toEqual({ homeDir: '', osRelease: '' });
-    expect(decodeHostInfoArg(['x'])).toEqual({ homeDir: '', osRelease: '' });
-    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}%E0%A4%A`])).toEqual({ homeDir: '', osRelease: '' });
-    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}${encodeURIComponent('{"homeDir":5}')}`])).toEqual({ homeDir: '', osRelease: '' });
+    expect(decodeHostInfoArg(undefined)).toEqual({ homeDir: '' });
+    expect(decodeHostInfoArg(['x'])).toEqual({ homeDir: '' });
+    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}%E0%A4%A`])).toEqual({ homeDir: '' });
+    expect(decodeHostInfoArg([`${HOST_INFO_ARG_PREFIX}${encodeURIComponent('{"homeDir":5}')}`])).toEqual({ homeDir: '' });
+  });
+});
+
+describe('internal app url classification', () => {
+  it('accepts localhost, 127.0.0.1 and file:// only', () => {
+    const INTERNAL = ['http://localhost:5199/', 'http://127.0.0.1:5199/x', 'file:///app/index.html'];
+    for (const u of INTERNAL) expect(isInternalAppUrl(u)).toBe(true);
+    expect(isInternalAppUrl('http://example.com')).toBe(false);
+    expect(isInternalAppUrl('http://localhost.evil.com/')).toBe(false); // no port sep → not us
+    expect(isInternalAppUrl('https://localhost:5199/')).toBe(false); // dev server is http
+    // userinfo spoof: an internal url with a host smuggled in after it, e.g.
+    // `…//localhost:5199@evil.com/` — it keeps the internal PREFIX, but the host
+    // is evil.com and `localhost:5199` is only a username:password.
+    for (const u of INTERNAL.filter(x => !x.startsWith('file:'))) {
+      const spoof = u.replace(/(:\d+)\//, '$1@evil.com/');
+      expect(spoof).toContain('@evil.com/');
+      expect(isInternalAppUrl(spoof)).toBe(false);
+    }
+    expect(isInternalAppUrl('not a url')).toBe(false);
   });
 });
 
@@ -129,7 +148,7 @@ describe('decidePermission', () => {
     }
   });
 
-  it('gives a browser-panel page only what Chrome grants without a prompt', () => {
+  it('gives any other content only what Chrome grants without a prompt', () => {
     expect(decidePermission({ ...site, permission: 'clipboard-sanitized-write' })).toBe(true);
     expect(decidePermission({ ...site, permission: 'fullscreen' })).toBe(true);
     expect(decidePermission({ ...site, permission: 'pointerLock' })).toBe(true);
@@ -167,24 +186,6 @@ describe('decidePermission', () => {
   });
 });
 
-describe('webview hardening', () => {
-  it('forces a sandboxed, isolated, same-origin guest whatever the DOM asked for', () => {
-    const prefs: Record<string, unknown> = {
-      preload: 'C:\\evil.js', preloadURL: 'file:///evil.js', nodeIntegration: true, nodeIntegrationInSubFrames: true,
-      contextIsolation: false, sandbox: false, webSecurity: false, allowRunningInsecureContent: true,
-    };
-    const params: Record<string, unknown> = { nodeintegration: 'true', nodeintegrationinsubframes: 'true', disablewebsecurity: 'true', allowpopups: 'true' };
-    hardenWebviewPreferences(prefs, params);
-    expect(prefs).toMatchObject({
-      nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true,
-      sandbox: true, webSecurity: true, allowRunningInsecureContent: false,
-    });
-    expect(prefs).not.toHaveProperty('preload');
-    expect(prefs).not.toHaveProperty('preloadURL');
-    expect(params).toEqual({ nodeintegration: 'false', allowpopups: 'true' });
-  });
-});
-
 // ─── The preload's IPC surface ───────────────────────────────────────────────
 // The bridge is a fixed set of named functions; none takes a channel from the
 // renderer. These keep it that way: every ipcRenderer call names its channel
@@ -194,15 +195,9 @@ describe('webview hardening', () => {
 /** Channels the preload names as string literals rather than via IPC_CHANNELS. */
 const LITERAL_CHANNELS = new Set([
   'toggle-devtools',
-  'config:getProjectProfiles',
-  'config:importWindowsTerminalProfiles',
-  'config:getUserConfigPath',
-  'notification:focus-surface',
   'notification:play-sound',
   'clipboard:write-text',
   'clipboard:read-text',
-  'integration:get',
-  'integration:set',
   'settings:get-all-sync',
   'settings:set',
   'system:get-preferred-languages-sync',

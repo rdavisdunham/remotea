@@ -7,7 +7,7 @@ import { moveSurfaceToWorkspaceEdge, type SplitPreviewDirection } from '../../st
 import type { SurfaceDragPayload } from './drag-preview-types';
 import SplitPreviewOverlay from './SplitPreviewOverlay';
 
-/** Outer-edge targets complement each leaf's targets: a browser can occupy
+/** Outer-edge targets complement each leaf's targets: a pane can occupy
  * the entire bottom/right of a layout, regardless of its current parent. */
 export default function WorkspaceDropZones({ workspace, drag, onEnd, onClearPreview, onCommit }: {
   workspace: WorkspaceInfo;

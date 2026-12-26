@@ -28,7 +28,7 @@ import { makeT, type Translator, type TranslationKey } from '../i18n/core';
  * Pure, so it can be tested without a window. Each item has a stable `key`
  * so an item the user has seen is not offered again (unless it changes).
  */
-import { agentResumeCommand, type SessionRecord, type WorktreeStateInfo } from '../../shared/remote-host-protocol';
+import { agentResumeCommand, type AgentProvider, type SessionRecord, type WorktreeStateInfo } from '../../shared/remote-host-protocol';
 import type { RemoteRegistryView } from '../../shared/remote-hosts-types';
 
 export type RecoveryKind = 'exited' | 'closed' | 'restored' | 'worktree';
@@ -122,10 +122,13 @@ function clock(at: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** What the sentence calls each agent whose conversation Reopen can resume. */
+const RESUMABLE_AGENT: Partial<Record<AgentProvider, string>> = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
+
 /** Reopen's command and the sentence saying so, for a session whose agent reported its conversation. */
 function resumeOf(rec: SessionRecord | undefined): { resume?: string; note: string } {
   const cmd = rec?.agent ? agentResumeCommand(rec.agent) : null;
-  return cmd ? { resume: cmd, note: ` Reopen resumes its ${rec!.agent!.provider === 'codex' ? 'Codex' : 'Claude'} conversation.` } : { note: '' };
+  return cmd ? { resume: cmd, note: ` Reopen resumes its ${RESUMABLE_AGENT[rec!.agent!.provider] ?? 'agent'} conversation.` } : { note: '' };
 }
 
 function worktreeChoices(s: SessionRecord): RecoveryChoice[] {

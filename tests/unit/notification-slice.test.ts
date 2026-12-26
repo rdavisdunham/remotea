@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { createNotificationSlice, MAX_NOTIFICATIONS, NotificationSlice } from '../../src/renderer/store/notification-slice';
 import { WorkspaceId, SurfaceId } from '../../src/shared/types';
 import { fireNotification } from '../../src/renderer/utils/notifications';
@@ -11,6 +12,7 @@ function makeStore() {
   return create<TestStore>()((...args) => ({
     ...createWorkspaceSlice(...args),
     ...createNotificationSlice(...args),
+    ...DEFAULT_HOST,
   }));
 }
 

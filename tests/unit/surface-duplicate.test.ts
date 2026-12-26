@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { createSurfaceSlice, SurfaceSlice } from '../../src/renderer/store/surface-slice';
 import { createLeaf } from '../../src/renderer/store/split-utils';
 import { WorkspaceId, PaneId, SurfaceId, SplitNode } from '../../src/shared/types';
@@ -11,6 +12,7 @@ function makeStore() {
   return create<TestStore>()((...args) => ({
     ...createWorkspaceSlice(...args),
     ...createSurfaceSlice(...args),
+    ...DEFAULT_HOST,
   }));
 }
 
@@ -40,7 +42,7 @@ describe('duplicateSurface', () => {
   it('adds a new surface copying type, shell and colorScheme', () => {
     const srcId = currentLeaf().surfaces[0].id;
     useStore.getState().updateSurface(workspaceId, paneId, srcId, {
-      shell: 'pwsh',
+      shell: 'remote:desk claude',
       cwd: 'C:/one',
       colorScheme: 'prod',
     });
@@ -52,7 +54,7 @@ describe('duplicateSurface', () => {
     const dup = surfaces.find((s) => s.id === newId)!;
     expect(dup.id).not.toBe(srcId);
     expect(dup.type).toBe('terminal');
-    expect(dup.shell).toBe('pwsh');
+    expect(dup.shell).toBe('remote:desk claude');
     expect(dup.cwd).toBe('C:/one');
     expect(dup.colorScheme).toBe('prod');
   });

@@ -105,6 +105,8 @@ describe('eridani link protocol', () => {
     it('validates spawn: harness, model, branch, env keys, prompt, expiry', () => {
       expect(commandShapeError(spawn)).toBeNull();
       expect(commandShapeError({ ...spawn, harness: 'gemini' })).toBe('unsupported harness');
+      expect(commandShapeError({ ...spawn, harness: 'agy', model: 'gemini-4-neon-high' })).toBeNull();
+      expect(commandShapeError({ ...spawn, harness: 'agy', execution: 'managed' })).toBe('agy has no managed sessions');
       expect(commandShapeError({ ...spawn, model: 'sonnet; rm -rf /' })).toBe('bad model');
       expect(commandShapeError({ ...spawn, target: { id: 'p', branch: '-x' } })).toBe('bad target');
       expect(commandShapeError({ ...spawn, env: { PATH: '/evil' } })).toMatch(/ERIDANI_\* only/);

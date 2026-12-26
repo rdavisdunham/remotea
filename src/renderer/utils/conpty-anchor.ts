@@ -20,7 +20,7 @@ import type { IBuffer, IMarker, Terminal } from '@xterm/xterm';
  * where it was; `_reflowSmaller` answers every row a narrow adds with
  * `ybase++`, pushing a line into scrollback even when there are blank rows under
  * the cursor to absorb it. `windowsPty` fixes the equivalent mismatch for a
- * change of ROWS (see windows-pty.ts) but not for reflow.
+ * change of ROWS but not for reflow.
  *
  * So after a column change the two sides disagree about the cursor's row by the
  * number of rows the reflow added or removed inside the viewport — measured
@@ -47,8 +47,7 @@ import type { IBuffer, IMarker, Terminal } from '@xterm/xterm';
  * through reflow onto the line that now holds that content. After it, move
  * xterm's viewport so that line is on top again, exactly as ConPTY did, unless
  * that would put the cursor below the bottom row (then both sides scroll it into
- * view). Growing and shrinking ROWS already agree under `windowsPty`, and for
- * them this computes a zero shift.
+ * view).
  *
  * It has to reach into xterm's buffer service: there is no public API that pulls
  * scrollback back into the viewport or clears a wrap flag, and writing escape

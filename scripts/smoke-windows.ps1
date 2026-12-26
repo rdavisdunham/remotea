@@ -6,6 +6,8 @@
 #
 # Each run uses its own REMOTEA_INSTANCE, so it never shares a pipe, %APPDATA%
 # folder or single-instance lock with an installed remotea (or another variant).
+# It needs no session server: the app seeds a host that refuses connections and
+# passes when its first terminal shows that host offline.
 param(
   [Parameter(Mandatory = $true)] [string] $Exe,
   [Parameter(Mandatory = $true)] [string] $Out,
@@ -45,7 +47,6 @@ foreach ($s in $result.steps) {
   $mark = if ($s.ok) { 'ok    ' } else { 'FAILED' }
   Write-Host ("  {0} {1,-16} {2,6} ms  {3}" -f $mark, $s.name, $s.ms, $s.detail)
 }
-if ($result.screenTail) { Write-Host "  screen tail:"; $result.screenTail -split "`n" | ForEach-Object { Write-Host "    | $_" } }
 if ($code -ne 0 -or -not $result.ok) {
   Write-Host "::error::smoke failed (exit $code): $($result.error)"
   exit 1

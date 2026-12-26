@@ -642,7 +642,11 @@ export class EridaniRuntime {
     const hello = helloTargets(targets, this.probes, { env: this.deps.verifyEnv }).map((h) => {
       const t = targets.find((x) => x.id === h.id);
       if (!t) return h;
-      if (h.launch) for (const [name, launch] of Object.entries(h.launch)) if (launch) Object.assign(launch, admissionFields(this.admission(name as ManagedHarness, t.launch[name as ManagedHarness]?.bin ?? name)));
+      // Only a harness that has managed sessions carries a conformance result.
+      for (const name of MANAGED_HARNESSES) {
+        const launch = h.launch?.[name];
+        if (launch) Object.assign(launch, admissionFields(this.admission(name, t.launch[name]?.bin ?? name)));
+      }
       // S-N4: whether each verify entry would run sandboxed (verify-sandbox.ts).
       const verify_status = h.verify_status ? withIsolation(h.verify_status, t.verify, this.deps.verifyEnv) : undefined;
       return { ...h, ...(verify_status ? { verify_status } : {}), mcp: mcpStatus(resolveMcp(this.deps.dir, t)) };

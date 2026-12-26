@@ -43,7 +43,7 @@ describe('shortenCwd — `~` means the home directory and nothing else', () => {
 
 describe('sidebarDetails — every toggle is read, and "Hide all" wins', () => {
   it('the defaults show everything', () => {
-    expect(ALL).toEqual({ gitBranch: true, workingDir: true, pr: true, ports: true, notificationMessage: true });
+    expect(ALL).toEqual({ gitBranch: true, workingDir: true, pr: true, notificationMessage: true });
   });
 
   it('hideAllDetails turns every line off whatever the individual toggles say', () => {
@@ -55,7 +55,6 @@ describe('sidebarDetails — every toggle is read, and "Hide all" wins', () => {
     ['showGitBranch', 'gitBranch'],
     ['showWorkingDir', 'workingDir'],
     ['showPR', 'pr'],
-    ['showPorts', 'ports'],
     ['showNotificationMessage', 'notificationMessage'],
   ] as const)('%s off hides only %s', (pref, key) => {
     const d = sidebarDetails({ ...DEFAULT_SIDEBAR_PREFS, [pref]: false });
@@ -65,20 +64,27 @@ describe('sidebarDetails — every toggle is read, and "Hide all" wins', () => {
 });
 
 describe('buildContextLine', () => {
-  const ws = { gitBranch: 'main', gitDirty: true, cwd: 'L:\\repos\\ai', ports: [3000, 5173] };
+  const ws = { gitBranch: 'main', gitDirty: true, cwd: 'L:\\repos\\ai' };
 
-  it('joins branch, cwd and ports', () => {
-    expect(buildContextLine(ws, ALL, HOME)).toBe('main* · L:/repos/ai · :3000 :5173');
+  it('joins branch and cwd', () => {
+    expect(buildContextLine(ws, ALL, HOME)).toBe('main* · L:/repos/ai');
+  });
+
+  // Settings saved by an older build still hold the removed "Show ports"
+  // toggle, and a restored workspace may still hold a port list.
+  it('ignores a saved "Show ports" toggle and a saved port list', () => {
+    const details = sidebarDetails({ ...DEFAULT_SIDEBAR_PREFS, showPorts: true } as typeof DEFAULT_SIDEBAR_PREFS);
+    expect(details).toEqual(ALL);
+    expect(buildContextLine({ ...ws, ports: [3000, 5173] } as typeof ws, details, HOME)).toBe('main* · L:/repos/ai');
   });
 
   it('a toggled-off part is left out', () => {
-    expect(buildContextLine(ws, { ...ALL, gitBranch: false }, HOME)).toBe('L:/repos/ai · :3000 :5173');
-    expect(buildContextLine(ws, { ...ALL, workingDir: false, ports: false }, HOME)).toBe('main*');
+    expect(buildContextLine(ws, { ...ALL, gitBranch: false }, HOME)).toBe('L:/repos/ai');
+    expect(buildContextLine(ws, { ...ALL, workingDir: false }, HOME)).toBe('main*');
   });
 
   it('nothing known or nothing enabled is null, so the row draws no empty line', () => {
     expect(buildContextLine({}, ALL, HOME)).toBeNull();
     expect(buildContextLine(ws, sidebarDetails({ ...DEFAULT_SIDEBAR_PREFS, hideAllDetails: true }), HOME)).toBeNull();
-    expect(buildContextLine({ ports: [] }, ALL, HOME)).toBeNull();
   });
 });

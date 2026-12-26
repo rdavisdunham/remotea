@@ -1,28 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { createSurfaceSlice, SurfaceSlice } from '../../src/renderer/store/surface-slice';
-import { removeLeaf, createLeaf, getAllPaneIds, splitNode } from '../../src/renderer/store/split-utils';
+import { removeLeaf, createLeaf, getAllPaneIds } from '../../src/renderer/store/split-utils';
 import { WorkspaceId, PaneId, SurfaceId } from '../../src/shared/types';
 
-/**
- * Split a workspace's tree in place. There is no `splitPane` store action —
- * splitting is still duplicated between PaneWrapper and pipe-bridge, the same
- * way pane-closing was before this change. Out of scope here; the test drives
- * the tree directly rather than pretending an action exists.
- */
+/** Split a pane the way the split shortcut and the pane menu do. */
 function splitInStore(
   store: ReturnType<typeof makeStore>,
   wsId: WorkspaceId,
   paneId: PaneId,
 ): PaneId {
-  const ws = store.getState().workspaces.find((w) => w.id === wsId)!;
-  const newPaneId = `pane-test-${getAllPaneIds(ws.splitTree).length}` as PaneId;
-  store.getState().updateSplitTree(
-    wsId,
-    splitNode(ws.splitTree, paneId, newPaneId, 'terminal', 'horizontal'),
-  );
-  return newPaneId;
+  return store.getState().splitPane(wsId, paneId, 'horizontal')!;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -48,6 +38,7 @@ function makeStore() {
   return create<TestStore>()((...args) => ({
     ...createWorkspaceSlice(...args),
     ...createSurfaceSlice(...args),
+    ...DEFAULT_HOST,
   }));
 }
 

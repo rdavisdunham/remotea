@@ -8,30 +8,28 @@ The detailed field inventory was reconciled against `b31f92c4a78b064b64f467200da
 
 ## Navigation and finding a setting
 
-Search matches translated labels, compatibility aliases, field names and shortcut names. Existing section IDs and deep links remain valid; Settings still opens Terminal by default.
+Search matches translated labels, compatibility aliases, field names and shortcut names. Existing section IDs and deep links remain valid; Settings still opens Terminal by default. The `Browser` section was removed on 2026-12-26 with the built-in browser (its seven `browserPrefs` fields and the three browser-pane shortcuts went with it); asking for that section ID opens Terminal. The `Agents` section (agent integration on this computer) was removed the same day, and its ID opens Terminal too; the stored `agentIntegration` record is left in settings.json and no longer read.
 
 | Group | Section IDs and contents |
 |---|---|
 | General & appearance | `General`: app appearance and OS actions; `Sidebar`: sidebar and status presentation |
 | Workspaces & launches | `Workspace`: defaults, lifecycle, files and layouts; `Profiles`: named launch profiles |
 | Terminal & input | `Terminal`: font, rendering and input; `Prompts`: prompt history and presentation |
-| Agents & Eridani | `Agents`: desktop integration consent/features, file effects and separate Eridani authority |
+| Agents & Eridani | `Tea`: the Dani assistant's provider, keys and models, stored on the selected host |
 | Connections | `Hosts`: execution host definitions; `Remote`: Phone access, pairing and permissions |
-| Browser & files | `Browser`: desktop browser engines and preferences; file-explorer preferences remain in Workspace and searchable there |
 | Notifications & attention | `Notifications`: attention, sound and badges |
 | Keyboard shortcuts | `Shortcuts`: action bindings and both number-row families |
 | Help & about | `Help`: searchable task help, product links and updates; `Changelog`: release history |
 
-Each section explains ownership and apply time. Renderer sections can show their effective in-memory values. The current load API does not record a per-field source chain: the inspector explicitly reports that it cannot distinguish default, saved setting, TOML override or snapshot provenance. Host credentials, phone pairing and integration files are not dumped into this inspector.
+Each section explains ownership and apply time. Renderer sections can show their effective in-memory values. The current load API does not record a per-field source chain: the inspector explicitly reports that it cannot distinguish default, saved setting, TOML override or snapshot provenance. Host credentials and phone pairing are not dumped into this inspector.
 
 New/changed controls:
 
-- Location and shell are separate choices for workspace defaults and terminal profiles. “This computer” can explicitly choose its system shell even inside a host workspace; the compatibility representation is `local:`. Existing bare shell strings and `remote:<host> [command]` remain supported.
+- A workspace default or a terminal profile names a host and, optionally, a command to run there; the stored form is `remote:<host> [command]`. Stored bare shell strings and `local:` values from earlier versions are dropped on load, because terminals run only on hosts.
 - Profile and layout previews identify missing hosts and host-path incompatibilities. Commands are not rewritten for another operating system. Host list failure means unknown availability, not a deleted host.
-- Font size and scrollback enforce their displayed bounds; duplicate color scheme names cannot overwrite an existing scheme through Add. Browser start URLs validate before persisting.
+- Font size and scrollback enforce their displayed bounds; duplicate color scheme names cannot overwrite an existing scheme through Add.
 - Shortcut Reset All also resets the two number-row shortcut families; the recorder shares the same formatter as live hints.
 - Connections and activity is available from the sidebar and command palette. It shows independent host connection, terminal process, agent activity, verification, hidden sessions and pending changes, with links to configuration and Eridani.
-- Agent integration is its own page. Configuration consent and observed integration files are separate from runtime readiness; the page does not enable native desktop Eridani execution.
 
 
 ### New controls and operational entry points
@@ -42,7 +40,7 @@ These are actions, readouts or alternate editors for existing fields, not new re
 |---|---|
 | Search settings / result navigation | Settings header; translated labels, field names, aliases and shortcut names lead to retained section IDs |
 | Scope, apply time & effective preferences | Each section; expands persistence/precedence help. Renderer-backed sections also offer **Inspect effective preferences in this window**, a read-only JSON snapshot with explicit provenance limits |
-| Execution location / Shell or Command | Workspace defaults and terminal launch profiles; separate editors for the existing shell representation. Profiles additionally offer inheritance. Local suggestions are fixed Windows choices; missing hosts and invalid host directories have compatibility warnings |
+| Host / Command on host | Workspace defaults and terminal launch profiles. The picker lists configured hosts only. Profiles additionally offer inheritance. Missing hosts and invalid host directories have warnings |
 | Layout compatibility readouts | Saved layout entries identify each tab’s location/directory and missing-host/path warnings; commands are preserved |
 | Search help / expandable task topics / Read task guide | Help; filters task descriptions and opens the matching published guide. Separate Remotea issue/documentation/credits links; installed version and updater remain available |
 | Connections and activity | Sidebar action and command palette; separate desktop-local and Phone access summaries, host connection/process/activity/verification readouts, and configuration links |
@@ -69,7 +67,6 @@ Settings are loaded once into each renderer from main's `settings.json`, with le
 | terminalPrefs | `remotea-terminal-prefs` | S:32,687,743 |
 | sidebarPrefs | `remotea-sidebar-prefs` | S:33,421,466 |
 | notificationPrefs | `remotea-notification-prefs` | S:34,760,780 |
-| browserPrefs | `remotea-browser-prefs` | S:35,795,845 |
 | shortcuts | `remotea-shortcuts` | S:36,210 |
 | shortcut-default migration metadata | `remotea-shortcut-defaults` | S:37,353 |
 | quickLaunchProfiles | `remotea-quick-launch-profiles` | S:38,1540 |
@@ -79,7 +76,7 @@ Settings are loaded once into each renderer from main's `settings.json`, with le
 | keyboardPrefs | `remotea-keyboard-prefs` | S:42,1074,1081 |
 | promptPrefs | `remotea-prompt-prefs` | S:43,871,950 |
 
-Additional stores: `agentIntegration` in settings.json (`src/main/agent-integration.ts:94`); `remotea-keep-awake` in settings.json (`src/main/awake-manager.ts:29`); Windows Explorer registry entries rather than an application boolean; custom notification audio under `getAppDataDir()/notification-sounds/custom.<extension>`; TOML and locales in `~/.remotea/`; detection overrides under `getAppDataDir()/agent-detection`; project profiles in `<workspace cwd>/.remotea.json`. Remote hosts and phone access have separate stores documented below.
+Additional stores: `remotea-keep-awake` in settings.json (`src/main/awake-manager.ts:29`); custom notification audio under `getAppDataDir()/notification-sounds/custom.<extension>`; TOML and locales in `~/.remotea/`; detection overrides under `getAppDataDir()/agent-detection`; project profiles in `<workspace cwd>/.remotea.json`. Remote hosts and phone access have separate stores documented below.
 
 `~/.remotea/config.toml` wins for **present supported keys** at startup and `remotea reload-config`; subsequent UI changes win for the running session and also persist to settings.json. UI edits do not rewrite TOML. Deleting a TOML key does not generally undo the persisted value it previously applied. Runtime dev-port additions are reset from defaults on reload. Exact parser/application sources: `src/main/user-config.ts:58–60,162,631`; `src/renderer/App.tsx:93–114,140–180,871`. This precedence needs visible explanation before adding a generic import/export/sync feature.
 
@@ -96,7 +93,6 @@ All rows use appearancePrefs unless another scope is named.
 | Interface language | `language`; detected from browser/OS language, fallback English | Immediate; persisted scalar. Bundled 18 languages plus valid user locales | UI/General:140; S:100; `i18n/core.ts:41–58` |
 | App theme | `uiTheme='dark'`; Follow system (`system`), Dark, Light | App chrome; separate terminal color scheme | UI/General:165 |
 | Dim unfocused panes — N% | `inactivePaneDim=20`; 0–60%, step 1 | Live dim overlay; 0 disables; ignored in Focus mode | UI/General:183; `shared/inactive-pane-dim.ts:12–18` |
-| Add "Open in remotea" to the folder context menu | Registry state, initially read from system; on/off | Not settings.json. Applies/removes Windows shell integration immediately; busy disables control, error shown. UI is not platform-gated | [UI/General:55–100,200](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/GeneralSettings.tsx#L55) |
 | Taskbar still showing the old remotea icon? / Refresh taskbar icons | Action, no preference | Main confirms Explorer restart; busy text “Explorer is restarting…”; not platform-gated in this component | [UI/General:62–73,215](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/GeneralSettings.tsx#L62) |
 | Enable custom background | `customBackgroundEnabled=false` | Shows CSS and preset controls | UI/General:229 |
 | Preset | Convenience action sets `customBackground` CSS; no independent preset key | Only when enabled. Choose a preset…, Lovely, Ember, Deep sea, Aurora, Graphite | UI/General:14–39,241 |
@@ -107,34 +103,6 @@ All rows use appearancePrefs unless another scope is named.
 | Agent office | `hubEnabled=false` | Under “Easter eggs”; off by default since remotea's HUB_DEFAULT_REV 2, which switched every profile off once. On adds the titlebar office button and its live shortcut | UI/General:376–392 |
 
 Language choices: English/en, Français/fr, Español/es, Deutsch/de, Português/pt, Italiano/it, Nederlands/nl, Polski/pl, Türkçe/tr, Русский/ru, Українська/uk, 中文/zh, 繁體中文/zh-TW, 日本語/ja, 한국어/ko, हिन्दी/hi, Svenska/sv, Čeština/cs. User JSON locale registration adds more. English text anchors for General are `src/renderer/i18n/locales/en.ts:36–97,880–884,955–957`.
-
-## Agent integration (Agents)
-
-Main-owned `agentIntegration={decision,features,decidedAt?}`. New installs default `decision='unset'`; all four features default true **but are ineffective until granted**. `decision` choices in storage are unset/granted/declined; Settings master checkbox grants/declines. Nothing asks at launch: `unset` writes and removes nothing until the Settings checkbox is used. `decidedAt` is bookkeeping. Changing settings writes/removes agent configuration files on **this desktop user's home**, not a remote server or Eridani installation (`agent-integration.ts:88–170`). Agent processes may need new sessions to consume changed files; this panel does not restart them.
-
-| Label / compatibility name | Key / default after grant | Disclosure / behavior | Source |
-|---|---|---|---|
-| Configure coding-agent integrations on this computer | `decision`, effective off until granted | Loading/busy disables; details disclose Claude Code, OpenCode, Kiro, omp, pi, Grok, Qwen and Antigravity as supported per feature | UI/AgentIntegration:104 |
-| Agent instructions | `features.instructions=true` | Marked instruction sections in Claude/OpenCode/omp/pi/Qwen docs; Kiro steering and Grok rules | UI/AgentIntegration:35–38 |
-| Status hooks | `features.hooks=true` | Claude, omp, pi, Grok, Antigravity and Qwen; path hints include the omp extension | UI/AgentIntegration:41–44; `agent-integration.ts:126–129,187` |
-| OpenCode status and task plugin | `features.orchestrator=true` | OpenCode plugin only, `~/.config/opencode/plugin/`. The key keeps its old name so a stored `false` stays off | UI/AgentIntegration:47–55 |
-| Connect agent MCP tools to the desktop browser | `features.browserMcp=true` | `~/.claude.json`, `~/.qwen/settings.json`; configures browser panel access | UI/AgentIntegration:58–61 |
-
-All four children remain visible but disabled/unchecked if master not granted; busy disables all. The corresponding component contains the full affected-file path hints. These are filesystem-changing operations presented as preferences and deserve clear ownership scope, not removal for a server-first workflow.
-
-### Integration diagnostics
-
-The diagnostics readout separates saved consent/configuration from observed managed files for each provider. File observations distinguish present, missing, modified and inspection errors; runtime readiness remains **unprobed**. File presence does not establish an installed/authenticated agent or active process, and a host connection does not establish Eridani execution readiness.
-
-| Control / readout | Effect and boundary |
-|---|---|
-| Saved choice: Granted / Declined / Not decided | Reports persisted consent independently of file observations; does not infer runtime availability |
-| Observed integration files on this desktop / provider details | Read-only inspection with per-provider counts and expandable feature/path/state/error-code rows. Present matches the managed content for this build; modified means different, not necessarily broken. Missing can be expected for disabled features or absent provider directories |
-| Refresh file status (read only) / Checking… | Re-reads consent and observes files without applying configuration, starting processes or contacting services; read failure preserves prior observations as potentially stale |
-| Retry applying saved choice | Enabled for saved granted/declined decisions. Reapplies that existing choice (including authorized removals) and refreshes observations; it does not grant consent. A failed consent save prevents home-file writes |
-| Runtime not probed / Checked at | No executable, authentication or process probe is implied. Timestamp describes the observation; desktop-process environment overrides choose the inspected paths |
-| Apply / removal errors and file-read alerts | Provider/operation/stable error code only; no credential values, file contents, environment dumps or raw OS error messages are returned through diagnostics. Failures are observations of the latest apply attempt, separate from saved consent |
-
 
 ## Sidebar
 
@@ -148,7 +116,6 @@ Persisted `sidebarPrefs`, except Sidebar mode in `appearancePrefs`. All apply li
 | Show git branch | `showGitBranch=true` | on/off; workspace tooltip for terminal workspaces | Sidebar:40 |
 | Show working directory | `showWorkingDir=true` | on/off; workspace tooltip for terminal workspaces | Sidebar:50 |
 | Show PR status | `showPR=true` | on/off | Sidebar:60 |
-| Show ports | `showPorts=true` | on/off | Sidebar:70 |
 | Show notification message | `showNotificationMessage=true` | on/off | Sidebar:80 |
 | Hide all details | `hideAllDetails=false` | on/off; other detail toggles remain editable | Sidebar:90 |
 | Sidebar mode | `appearancePrefs.uiMode='trace'` | Classic / TRACE — live circuit | Sidebar:103 |
@@ -168,23 +135,22 @@ Persisted `sidebarPrefs`, except Sidebar mode in `appearancePrefs`. All apply li
 | Confirm before closing a local workspace | `confirmWorkspaceClose=false` | on/off; local-workspace UI/shortcut closes, not CLI. Host workspaces/tabs have a separate mandatory Hide/End decision | Workspace:224–243 |
 | Confirm before closing remotea | `confirmAppClose=false` | on/off; window X / Alt+F4. Updates/restarts/OS shutdown bypass. Local processes end; host views detach without requesting termination. Offline host liveness remains unknown | Workspace:246–258 |
 | Save layout snapshots every | `sessionSnapshotMinutes=5` | Never/5/10/15/30/60 minutes in UI; TOML accepts 0–240. Retains last 3 distinct layouts, not terminal process checkpoint | Workspace:263–282 |
-| Resume Claude Code sessions on restore | `restoreClaudeSessions=false` | Relaunch exact known conversation with claude --resume on local restored panes, skips clean exits/missing conversations | Workspace:287–298 |
-| Resume local Codex conversations when restoring | `restoreCodexSessions=false` | Native Windows Codex, Node.js, PowerShell/Command Prompt; new terminal captures conversation | Workspace:303–312 |
+| Resume Claude Code sessions on restore | `restoreClaudeSessions=false` | Relaunch the exact known conversation with claude --resume in restored tabs; a clean exit is not resumed. A conversation the host no longer has is reported by Claude in the terminal | Workspace |
+| Resume Codex conversations when restoring | `restoreCodexSessions=false` | codex resume in restored tabs; the agent hooks on the terminal's host record the conversation | Workspace |
 | Resume local OpenCode conversations when restoring | `restoreOpencodeSessions=false` | Requires integration plugin; OpenCode 2 capture requires --standalone; deleted session may become new | Workspace:316–325 |
 | Resume local Antigravity conversations when restoring | `restoreAgySessions=false` | agy --conversation; Status hooks + Node.js | Workspace:329–338 |
-| Resume local Qwen Code conversations when restoring | `restoreQwenSessions=false` | qwen --resume; Status hooks + Qwen 0.14+, skips clean/missing | Workspace:342–351 |
-| Resume omp sessions on restore | `restoreOmpSessions=false` | omp --resume path; Status hooks, missing file skips safely | Workspace:355–364 |
+| Resume local Qwen Code conversations when restoring | `restoreQwenSessions=false` | qwen --resume; Status hooks + Qwen 0.14+, skips clean exits | Workspace:342–351 |
+| Resume omp sessions on restore | `restoreOmpSessions=false` | omp --resume path; Status hooks; a clean exit is not reopened | Workspace:355–364 |
 | Read agent screens to infer state | `detectAgentScreens=true` | Local screen matching; rules configurable in app-data/agent-detection. Declared state takes precedence | Workspace:368–379 |
 | Show the file explorer by default | `explorerOpenByDefault=true` | Opens when cwd known, per-workspace closure retained; global off hides all | Workspace:384–395 |
-| Auto-open diff tab on agent edits | `autoOpenDiffTab=true` | Opens diff for edit events | Workspace:400–411 |
 | Keep computer awake | main `remotea-keep-awake.mode='smart'` | Smart (when agents are working) / Always (keep awake while remotea is open) / Off (system defaults). Affects desktop machine; smart working-claim expiry 15min | Workspace:416–430; `awake-manager.ts:29–31` |
 | Keep display awake | main `remotea-keep-awake.preventDisplaySleep=false` | on/off; always editable even mode off, takes effect when keep-awake engages | Workspace:435–446 |
-| Execution location and Shell / Command | `defaultShell=''` | Separate location picker (This computer or a configured host) and free-text local shell / host command. Local suggestions: powershell.exe, pwsh.exe, cmd.exe, bash.exe, wsl.exe. Explicit local system shell uses `local:`; host selection retains `remote:<host> [command]` | Workspace:454–468 |
-| Starting directory | `defaultCwd=''` | Text on selected location; local ~ and %VARIABLES% expansion. Browse… is a local folder picker disabled for host launches. Host paths must begin / or ~/ (or be ~); incompatible saved paths warn and are rejected on launch. Splits/explicit cwd/restores keep own cwd | Workspace:473–489 |
+| Host and Command on host | `defaultShell=''` | Host picker (configured hosts only) and free-text host command; stored as `remote:<host> [command]`. With no host chosen, a new terminal uses the default host, or shows the connect screen when none is set up | Workspace |
+| Starting directory | `defaultCwd=''` | Text; a path on the host. Host paths must begin / or ~/ (or be ~); incompatible saved paths warn and are rejected on launch. Splits/explicit cwd/restores keep own cwd | Workspace |
 | Terminal panes | `newWorkspacePanes=1` | 1–8 rounded/clamped on input. Legacy three-pane grid defaults migrate once to one pane. Saved layouts and subsequent explicit choices apply to new workspaces | Workspace:503–518 |
 | Arrangement | `newWorkspaceLayout='grid'` | Grid (balanced rows) / Columns (side by side) / Rows (stacked) / Main pane left, rest stacked right / Main pane top, rest across the bottom; disabled for <=1 pane | Workspace:524–538 |
 
-Local shell suggestions remain a fixed Windows list rather than runtime discovery, and the text field permits custom commands. Location is now chosen separately. Missing/malformed host specifications fail rather than launching locally; a failed host-list read shows uncertain configuration rather than claiming the host was removed. Native Mac shell discovery remains future work.
+The command field permits any command line the host can run. Missing/malformed host specifications fail rather than launching anywhere else; a failed host-list read shows uncertain configuration rather than claiming the host was removed.
 
 ### Saved layouts (Workspace → Saved Layouts)
 
@@ -273,39 +239,22 @@ Custom scheme persistent fields beyond the three UI colors: `cursorText`, `selec
 
 Audio accepts aac/flac/m4a/mp3/oga/ogg/opus/wav/webm, max10MiB (`main/ipc-handlers.ts:129–153,937`). Custom filename shown but no Settings remove-file action. Taskbar terminology is Windows-specific; native Mac should expose an appropriate app-attention capability rather than discard notification capability.
 
-## Browser
-
-`browserPrefs`; behavior belongs to desktop browser panel and opening links, not Eridani's browser or remote server's localhost.
-
-| Exact label | Field/default | Choices / effect | UI source |
-|---|---|---|---|
-| Default search engine | `searchEngine='google'` | Google / DuckDuckGo / Bing / Brave Search | Browser:13–26 |
-| Open browser panel on startup | `openOnStartup=false` | on/off; startup. Previously saved choices remain in effect | Browser:34 |
-| Start page | `defaultUrl=''` | Draft text with inline validation; only valid trimmed values persist. Empty uses Remotea page; Explicit scheme:// or about: URLs accepted; http(s) additionally requires a hostname. Custom protocols remain supported. New workspace browser before navigation | Browser:45–60 |
-| Auto-open dev servers in the browser panel | `autoOpenDevServer=true` | on/off; detection still shows ports while off | Browser:66–78 |
-| Open links in the system browser | `openLinksExternally=false` | on/off; terminal/markdown clicked links, Ctrl+click inverse; in mouse-owning apps Ctrl+click uses configured preference | Browser:87–106 |
-| DevTools icon | `devToolsIcon='default'` | Default / Compact / Hidden | Browser:114–126 |
-
-File-only `browser.dev-ports` adds detection ports (below). No default browser engine or agent-browser executable-path setting is exposed in this UI or parsed UserConfig; `agentBrowserPath(configured?)` exists as an API but is not proof of a supported user setting. Per-browser-surface web/agent engine is a workspace/session surface state, not this preference block.
-
 ## Profiles
 
 The navigation label is “Launch profiles” (internal `Profiles`); the panel heading remains “Quick-launch profiles”. Store defaults to empty array. New profile defaults generated UUID, name “New profile”, type terminal; optional values absent. Global profiles are local saved tab presets; project profiles are read separately from .remotea.json and not edited here.
 
 | Exact label / placeholder | Stored field / allowed value | Condition / effect | UI source |
 |---|---|---|---|
-| Import from Windows Terminal | Action merges profiles by ID | Appends fresh IDs; not same as Terminal theme import | [QuickLaunch:25–40,54](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L25) |
 | Name | name, unrestricted text | Every profile | [QuickLaunch:67–71](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L67) |
 | icon; title Optional emoji/glyph | icon, optional string, maxlength2 UTF-16 units | Every profile | [QuickLaunch:73–79](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L73) |
-| terminal / browser / markdown | type select | Raw lowercase type names, not translated | [QuickLaunch:7,81–86](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L7) |
+| terminal / markdown | type select | Raw lowercase type names, not translated | [QuickLaunch:7,81–86](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L7) |
 | Remove | Delete profile action | Every profile | [QuickLaunch:88](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L88) |
-| Execution location and Shell / Command | shell optional compatible string | Terminal only: inherit workspace/default, This computer, or a configured host; local shell and host command are edited separately. Explicit local system shell uses `local:` | [QuickLaunch:93–97](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L93) |
-| Working directory (optional) | cwd optional free text | Terminal only in UI; schema also permits browser cwd | QuickLaunch:99–103; `shared/types.ts:426` |
+| Host and Command on host | shell optional `remote:<host> [command]` string | Terminal only: inherit workspace/default, or a configured host; a saved host that is no longer configured stays listed as missing | QuickLaunch |
+| Working directory (optional) | cwd optional free text | Terminal only | QuickLaunch:99–103; `shared/types.ts:426` |
 | Startup commands (one per line) | startupCommands string array | Terminal only; handler splits, trims every line, drops empty lines on every keystroke | [QuickLaunch:105–116](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L105) |
-| URL (e.g. https://localhost:3000) | url optional free text | Browser only | [QuickLaunch:124–128](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L124) |
 | + Add profile | Adds new default row | Action | [QuickLaunch:136](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L136) |
 
-Markdown profiles have no path/content editor. `id` not editable; `source` is provenance (`global`/`project`) not a user preference. Switching type retains irrelevant optional fields in storage because update is a partial merge. The location editor and compatibility preview now make the host/computer choice explicit. There is still no execution test, reorder, duplicate or export action here. Shell configuration remains available for local workflows.
+Markdown profiles have no path/content editor. `id` not editable. Switching type retains irrelevant optional fields in storage because update is a partial merge. There is still no execution test, reorder, duplicate or export action here.
 
 ## Shortcuts
 
@@ -361,9 +310,6 @@ This reference does not inspect or edit your configuration. Values omitted from 
 | workspace.snapshot-minutes | 5; rounds/clamps0–240; no camelCase alias | UI offers only 0/5/10/15/30/60 | 481–491 |
 | workspace.keep-awake.mode | smart; smart/always/off | Main awake manager; table spelling keep-awake only | 504–519 |
 | workspace.keep-awake.prevent-display-sleep (preventDisplaySleep) | false; bool | Keep display awake | 522–526 |
-| browser.dev-ports (devPorts) | Empty extra list; bundled ports 3000,3001,4000,4200,5000,5173,5174,8000,8080,8888 (`renderer/dev-ports.ts:11`); array integers1–65535, bad numeric entries dropped/warned | No UI; merged with bundled defaults, reset extras on reload | 540–552 |
-| browser.auto-open (autoOpen) | true; bool | Auto-open dev servers | 555–556 |
-| browser.default-url (defaultUrl) | ''; string with scheme:// or about:, empty allowed | Start page; Start-page text validates an explicit scheme:// or about: form before saving; http(s) additionally requires a hostname | 564–589 |
 | remote.upload-on-paste (uploadOnPaste) | true; bool | No UI; legacy SSH image/file transfer preference, not remote-host transport or console enablement | 593–610 |
 | remote.upload-on-drop (uploadOnDrop) | true; bool | No UI; legacy SSH dropped-file upload; Shift inverts per-drop | 593–610 |
 | keys."CHORD" | No remaps; text sequence or empty string to swallow | No Settings editor; bytes to terminal, not app action binding | 617–627 |
@@ -380,7 +326,7 @@ TOML `[keys]` accepts `ctrl+shift+key` or vim-style `<C-S-key>`, Ctrl/Control, S
 
 ### Project .remotea.json profiles
 
-`<workspace cwd>/.remotea.json`, `{profiles:[...]}` or raw array. Required nonempty trimmed name; type terminal/browser/markdown, invalid type becomes terminal; optional id (generated `project-index-name` if absent), icon, shell, cwd, startupCommands array of nonempty strings, url. `source='project'` set while loading. Invalid/missing file gives empty list. Appears in tab-add menu, not global Profiles editor (`main/config-loader.ts:263–305`; `renderer/components/SplitPane/PaneWrapper.tsx:416`). Local project file reading must not be described as remote server profile synchronization.
+Project profile files (`<workspace cwd>/.remotea.json`) are no longer read: the workspace directory is on a host, and the desktop reads no project file from this computer. Profiles come from the global Profiles editor only.
 
 ## Hidden metadata and adjacent persisted state
 
@@ -389,8 +335,7 @@ Supported exposed settings are all accounted for above. The following are not ad
 - `appearancePrefs.uiModeDefaultRev=1`, `hubDefaultRev=1`, `promptPrefs.promptDefaultRev=0`, plus `remotea-shortcut-defaults` revision: migration bookkeeping to promote old untouched defaults. Editing them can reapply promotions; do not include in human-facing settings export controls (`S:353,948,1235,1253,1298–1310`).
 - Runtime only: `sidebarVisible=true`, `localeRevision`, `broadcastInputActive=false`, `transparencyNeedsRestart=false`, importStatus/importUndo=null. Import undo survives a Settings tab change, not restart; broadcast is deliberately not persisted (`S:1433–1454,1566–1579`).
 - `remotea-focus-mode` localStorage (`'1'`/`'0'`, defaultoff) toggled outside Settings; affects pane dimming/layout presentation. `remotea-tutorial-seen` localStorage `'1'` records tutorial dismissal (`App.tsx:626–630,778–784`). Their storage differs from stable file-backed preferences and can be origin/path scoped.
-- Saved workspace/session data (selected tab, split tree, explicit titles/colors, pinned state, cwd, shell, browser surface engine, explorer state, remote placements/hidden sessions) is user state and per-workspace overrides, not a global setting. The main analysis and connection sections distinguish remote placement and server scope. Do not conflate “restore settings”, “restore layout”, “resume local agent conversation”, “reattach remote session”, and “restart exited remote process”.
-- Agent-browser API accepts an optional configured binary path, but no current parsed config setting or Browser Settings field supplies one; do not document a nonexistent path preference merely from comments in `agent-browser-cli.ts`.
+- Saved workspace/session data (selected tab, split tree, explicit titles/colors, pinned state, cwd, shell, explorer state, remote placements/hidden sessions) is user state and per-workspace overrides, not a global setting. The main analysis and connection sections distinguish remote placement and server scope. Do not conflate “restore settings”, “restore layout”, “resume local agent conversation”, “reattach remote session”, and “restart exited remote process”.
 
 ## Alignment delivered and remaining follow-ups
 
@@ -403,7 +348,7 @@ The following remain separate follow-ups rather than claims of implemented featu
 - The snapshot TOML interval accepts intermediate values absent from the UI select. The profile command editor still trims lines and drops empty lines as typed. Full editing/import/export of those formats is not added here.
 - Shortcut conflict warnings remain advisory; no conflict-resolution workflow or new Mac Command support is introduced. Terminal byte remaps remain separate from app actions.
 - Per-field default/settings.json/TOML/snapshot provenance requires additional load metadata. The current inspector does not infer a source chain it cannot prove.
-- Full host Git/worktree parity and remote OS-open adapters remain unavailable; source-bound remote file editing and change statistics are preserved.
+- There is no Git view, Diff view or worktree workspace, and no remote OS-open adapter; source-bound remote file editing and change statistics are preserved.
 
 No installed user settings, live host sessions or paired devices were changed to produce this reference. Source inspection and automated tests do not certify a user's live runtime readiness.
 
@@ -420,7 +365,7 @@ Host records live in `getAppDataDir()/remote-hosts.json`, separate from `setting
 | Token / `token` | Empty draft; password field. Empty edit keeps existing token; nonempty input is trimmed/encrypted on save | Write-only. Shows whether stored; no ordinary “show token” control. Main API can clear with explicit empty token, but this form omits empty input, so that is not a visible clear-token action | **Host access token**; obtain it using the server CLI on the execution host |
 | Enabled / `enabled` | On for new host | Applied on Save; enables/disables the connection, not the server or its sessions | **Connect to this host** |
 | I understand this connection is unencrypted on this network / `acknowledgeUnencrypted` | Off in new draft | Only for plain ws outside approved loopback/Tailscale classification. Test and Save disabled until acknowledged. Stored as acknowledgment of this exact URL, not a universal trust preference | Preserve explicit transport acknowledgment |
-| New terminals open here by default | Off unless `workspacePrefs.defaultShell` names this host; global default initially empty/system shell | Immediate change to `remotea-workspace-prefs.defaultShell = remote:<id>`; unchecking clears to system default, not the previously selected local shell. Existing tabs do not move | **Default execution location for new terminals** once location/shell are separated |
+| New terminals open here by default | Off unless `workspacePrefs.defaultShell` names this host; global default initially empty | Immediate change to `remotea-workspace-prefs.defaultShell = remote:<id>`; unchecking clears it, and new terminals then use the remaining default host or the connect screen. Existing tabs do not move | **Default host for new terminals** |
 | Group Eridani runs by repository / `workspacePrefs.groupEridaniRuns` | On | Repository headings inside the separate Eridani runs section. Off displays a flat list inside that section | Display preference |
 | Skip the recovery dialog when everything restores cleanly / `workspacePrefs.recoverySkipClean` | On | Affects startup/reconnect recovery presentation; exceptions still need attention | **Show recovery only when a decision is needed** |
 
@@ -441,7 +386,7 @@ Sources: [form/defaults/actions](https://github.com/rdavisdunham/remotea/blob/b3
 | Hidden on this device / Show here | Unhides a session view for this device | **Show on this device**; not a new task/run |
 | End session on this host | Confirms requesting process termination for every attached device | Does not verify or accept the associated Eridani task |
 | Retry now (terminal overlay) | Wakes/retries host connections from outside Settings | Connection recovery, not rerunning the terminal command |
-| Agent status on {host}: Install | After host reports missing hooks, asks server to install status hooks there | **Install status hooks on {host}**; distinct from local agent integration consent |
+| Agent status on {host}: Install | After host reports missing hooks, asks server to install status hooks there | **Install status hooks on {host}** |
 | Agent status prompt: Not now | Suppresses this run's prompt | Transient choice; does not set permanent refusal |
 | Agent status prompt: Don't ask again | Persists `hooksPromptDeclined` on this host | Host-specific suppression; no dedicated reset switch in this tab |
 
@@ -553,7 +498,6 @@ Same storage, scope and recorder behavior for every row: `remotea-shortcuts`, th
 | Workspaces | New window | `newWindow` | Ctrl+Shift+N | [S:212](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L212) |
 | Workspaces | Close workspace | `closeWorkspace` | Ctrl+Shift+W | [S:213](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L213) |
 | Workspaces | Close window | `closeWindow` | Alt+F4 | [S:214](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L214) |
-| Workspaces | Open folder | `openFolder` | Ctrl+O | [S:215](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L215) |
 | View | Toggle sidebar | `toggleSidebar` | Ctrl+B | [S:216](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L216) |
 | Workspaces | Go to next workspace | `nextWorkspace` | Ctrl+Page Down | [S:217](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L217) |
 | Workspaces | Go to previous workspace | `prevWorkspace` | Ctrl+Page Up | [S:218](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L218) |
@@ -561,8 +505,6 @@ Same storage, scope and recorder behavior for every row: `remotea-shortcuts`, th
 | Workspaces | Rename workspace | `renameWorkspace` | Ctrl+Shift+F2 | [S:220](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L220) |
 | Panes | Split pane right | `splitRight` | Ctrl+D | [S:221](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L221) |
 | Panes | Split pane down | `splitDown` | Ctrl+Shift+D | [S:222](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L222) |
-| Panes | Split browser right | `splitBrowserRight` | Ctrl+Alt+D | [S:223](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L223) |
-| Panes | Split browser down | `splitBrowserDown` | Ctrl+Alt+Shift+D | [S:224](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L224) |
 | Panes | Toggle pane zoom | `toggleZoom` | Ctrl+Shift+Enter | [S:225](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L225) |
 | Panes | Focus pane left | `focusLeft` | Ctrl+Alt+Left | [S:226](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L226) |
 | Panes | Focus pane right | `focusRight` | Ctrl+Alt+Right | [S:227](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L227) |
@@ -575,7 +517,6 @@ Same storage, scope and recorder behavior for every row: `remotea-shortcuts`, th
 | Workspaces | Go to latest unread | `jumpToUnread` | Ctrl+Shift+U | [S:238](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L238) |
 | View | Show notifications | `showNotifications` | Ctrl+Alt+N | [S:239](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L239) |
 | View | Flash focused pane | `flashFocused` | Ctrl+Alt+F | [S:240](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L240) |
-| View | Toggle browser panel | `openBrowser` | Ctrl+Shift+I | [S:241](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L241) |
 | View | Toggle browser DevTools | `browserDevTools` | Ctrl+F12 | [S:242](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L242) |
 | View | Toggle browser console | `browserConsole` | Ctrl+Shift+J | [S:243](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L243) |
 | Terminal | Find | `find` | Ctrl+F | [S:244](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L244) |
@@ -588,8 +529,6 @@ Same storage, scope and recorder behavior for every row: `remotea-shortcuts`, th
 | View | Open settings | `openSettings` | Ctrl+, | [S:251](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L251) |
 | View | Open command palette | `commandPalette` | Ctrl+Shift+P | [S:252](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L252) |
 | Tabs | New markdown tab | `openMarkdownPanel` | Ctrl+Shift+M | [S:253](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L253) |
-| Tabs | Open diff view | `openDiffPanel` | Ctrl+Shift+G | [S:254](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L254) |
-| Tabs | Open Git view | `openGitPanel` | Ctrl+Alt+G | [S:258](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L258) |
 | Tabs | Reopen closed tab | `reopenClosedSurface` | Ctrl+Shift+T | [S:263](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L263) |
 | Terminal | Find next | `findNext` | F3 | [S:264](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L264) |
 | Terminal | Find previous | `findPrevious` | Shift+F3 | [S:265](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L265) |
@@ -622,16 +561,13 @@ Automated validation belongs to the alignment PRs: typechecks, behavior tests, s
 - [S: settings types/defaults/persistence](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts)
 - [English labels](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/i18n/locales/en.ts)
 - [General controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/GeneralSettings.tsx)
-- [Agent integration](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/AgentIntegrationSettings.tsx)
 - [Sidebar controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/SidebarSettings.tsx)
 - [Workspace/layout controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/WorkspaceSettings.tsx)
 - [Terminal controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/TerminalSettings.tsx)
 - [Prompt history controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/PromptSettings.tsx)
 - [Notification controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/NotificationSettings.tsx)
-- [Browser controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/BrowserSettings.tsx)
 - [Profiles](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx)
 - [Keyboard controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/KeyboardSettings.tsx)
 - [Advanced TOML parser](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/main/user-config.ts)
 - [User locales](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/main/user-locales.ts)
 - [Detection manifest validation](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/main/user-manifests.ts)
-- [Project profiles](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/main/config-loader.ts)

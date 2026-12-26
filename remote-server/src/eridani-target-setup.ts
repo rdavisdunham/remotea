@@ -5,7 +5,7 @@
  * `saveTarget` that `targets add` uses.
  *
  *   targets setup <repo-path> [--id <id>] [--worktree-root <path>]
- *                 [--harness claude|codex] [--model <name>] [--no-harness] [--claude] [--codex]
+ *                 [--harness claude|codex] [--model <name>] [--no-harness] [--claude] [--codex] [--agy]
  *                 [--no-check] [--check-timeout <s>] [--keep-failing]
  *                 [--verify-timeout <s>] [--prepare-timeout <s>]
  *                 [--yes] [--json]
@@ -127,7 +127,7 @@ import path from 'path';
 import { BRANCH_RE, type HelloTemplate } from '../../src/shared/eridani-link-protocol';
 import { DEFAULT_VERIFY_TIMEOUT, detectBase, detectVerify, noPrompter, serviceEnv, targetId, type Prompter } from './eridani-setup';
 import { PREPARE_MAX_STEPS, TARGET_ID_RE, loadTargets, saveTarget, targetError, type ExecutionTarget, type PrepareSpec, type VerifySpec } from './eridani-targets';
-import { defaultProbe, probeKey, type LauncherProbe, type ProbeFn, type SpawnHarness } from './launch-caps';
+import { defaultProbe, probeKey, SPAWN_HARNESSES, type LauncherProbe, type ProbeFn, type SpawnHarness } from './launch-caps';
 import { buildEnv, loginShell, shellArgs } from './pty-spawn';
 import { templateStatus } from './target-template';
 import { runVerify, type VerifyOutcome } from './verify-runner';
@@ -139,11 +139,11 @@ export interface TargetSetupOptions {
   id?: string;
   worktreeRoot?: string;
   /** The only harness to ask; absent: each installed one in turn, Claude Code first. */
-  harness?: SpawnHarness;
+  harness?: InspectHarness;
   /** The model the harness is asked with; absent: `opus` for Claude Code, the configured one for Codex. */
   model?: string;
   noHarness: boolean;
-  /** The harnesses the target may launch (`--claude`, `--codex`); empty: the installed ones. */
+  /** The harnesses the target may launch (`--claude`, `--codex`, `--agy`); empty: the installed ones. */
   launch: SpawnHarness[];
   noCheck: boolean;
   /** Seconds a trial check may run here. */
@@ -165,7 +165,7 @@ export interface TargetSetupOptions {
 }
 
 export const TARGET_SETUP_USAGE = `usage: remotea eridani targets setup <repo-path> [--id <id>] [--worktree-root <path>] [--harness claude|codex] [--model <name>] [--no-harness]
-                                     [--claude] [--codex] [--no-check] [--check-timeout <s>] [--keep-failing]
+                                     [--claude] [--codex] [--agy] [--no-check] [--check-timeout <s>] [--keep-failing]
                                      [--verify-timeout <s>] [--prepare-timeout <s>] [--yes] [--json]
 
 Proposes an execution target for the repository (base branch, dependency
@@ -176,7 +176,7 @@ network) only after you say yes, or with --yes. Then asks once and saves.
   --harness claude|codex   which installed harness reads the repository (default: claude, then codex)
   --model <name>           the model it reads with (default: opus for claude, codex's configured model)
   --no-harness             do not ask a harness: propose from the files alone
-  --claude, --codex        the harnesses the target may launch (default: the installed ones)
+  --claude, --codex, --agy the harnesses the target may launch (default: the installed ones)
   --no-check               do not try the proposed check
   --check-timeout <s>      how long a trial check may run (default 600)
   --keep-failing           keep a check that failed or could not be run
@@ -191,7 +191,7 @@ const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:[\]-]{0,99}$/;
 export const CLAUDE_INSPECT_MODEL = 'opus';
 
 const VALUE_FLAGS = new Set(['--id', '--worktree-root', '--harness', '--model', '--check-timeout', '--verify-timeout', '--prepare-timeout']);
-const BOOL_FLAGS = new Set(['--no-harness', '--claude', '--codex', '--no-check', '--keep-failing', '--yes', '--json']);
+const BOOL_FLAGS = new Set(['--no-harness', '--claude', '--codex', '--agy', '--no-check', '--keep-failing', '--yes', '--json']);
 
 export function parseTargetSetupArgs(args: string[]): TargetSetupOptions {
   const values = new Map<string, string>();
@@ -216,6 +216,7 @@ export function parseTargetSetupArgs(args: string[]): TargetSetupOptions {
     return n;
   };
   const harness = values.get('--harness');
+  if (harness === 'agy') throw new Error('--harness agy: agy cannot inspect a repository yet (--harness takes claude or codex)');
   if (harness !== undefined && harness !== 'claude' && harness !== 'codex') throw new Error('--harness takes claude or codex');
   if (harness && bools.has('--no-harness')) throw new Error('--harness and --no-harness do not go together');
   const model = values.get('--model');
@@ -229,7 +230,7 @@ export function parseTargetSetupArgs(args: string[]): TargetSetupOptions {
     ...(harness ? { harness } : {}),
     ...(model ? { model } : {}),
     noHarness: bools.has('--no-harness'),
-    launch: (['claude', 'codex'] as const).filter((h) => bools.has(`--${h}`)),
+    launch: SPAWN_HARNESSES.filter((h) => bools.has(`--${h}`)),
     noCheck: bools.has('--no-check'),
     checkTimeout: seconds('--check-timeout', 600, 6 * 3600),
     keepFailing: bools.has('--keep-failing'),
@@ -378,8 +379,12 @@ Answer with exactly one JSON object and nothing else, no code fence, no prose:
 // ── Asking the harness ─────────────────────────────────────────────────────
 
 export type InspectResult = { ok: true; text: string } | { ok: false; error: string };
+/** The harnesses that can read a repository for a proposal. Antigravity launches on a target but is not asked: it has no read-only, no-session print mode to ask it in. */
+export type InspectHarness = 'claude' | 'codex';
+const INSPECT_HARNESSES: readonly InspectHarness[] = ['claude', 'codex'];
+
 /** Runs the harness headless and read-only in `repo` with `prompt` and `model` (null: its configured one); resolves with its final answer as text. */
-export type InspectFn = (harness: SpawnHarness, bin: string, repo: string, prompt: string, model: string | null) => Promise<InspectResult>;
+export type InspectFn = (harness: InspectHarness, bin: string, repo: string, prompt: string, model: string | null) => Promise<InspectResult>;
 
 const INSPECT_MARKER = '__remotea_target_setup_5b2d__';
 const INSPECT_MS = 5 * 60_000;
@@ -397,14 +402,14 @@ const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
  *           message written to `outFile`; `-m` only when a model is named.
  * The prompt comes on stdin for both.
  */
-export function inspectArgs(harness: SpawnHarness, outFile: string, model: string | null): string[] {
+export function inspectArgs(harness: InspectHarness, outFile: string, model: string | null): string[] {
   return harness === 'claude'
     ? ['-p', '--output-format', 'json', '--model', model ?? CLAUDE_INSPECT_MODEL, '--restricted', '--tools', 'Read,Grep,Glob', '--allowedTools', 'Read,Grep,Glob', '--strict-mcp-config', '--no-session-persistence']
     : ['exec', ...(model ? ['-m', model] : []), '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--color', 'never', '-o', outFile, '-'];
 }
 
 /** The model a harness is asked with: `--model`, else opus for Claude Code, else null (Codex's configured model). */
-export function inspectModel(harness: SpawnHarness, model: string | undefined): string | null {
+export function inspectModel(harness: InspectHarness, model: string | undefined): string | null {
   return model ?? (harness === 'claude' ? CLAUDE_INSPECT_MODEL : null);
 }
 
@@ -587,7 +592,7 @@ export interface TargetSetupResult {
   saved: boolean;
   /** `confirmed`: a proposal a person already saw (Eridani's confirm), not read again. */
   source: 'harness' | 'heuristics' | 'confirmed';
-  harness: { asked: SpawnHarness | null; version: string | null; model: string | null; fallback_reason?: string };
+  harness: { asked: InspectHarness | null; version: string | null; model: string | null; fallback_reason?: string };
   target: ExecutionTarget;
   replaces: string | null;
   checks: CheckResult[];
@@ -672,7 +677,7 @@ export function fmtTargetSetup(r: TargetSetupResult, o: { preview?: boolean; che
   lines.push(`  repository     ${t.repo}`);
   lines.push(`  worktree root  ${t.worktreeRoot}`);
   lines.push(`  base branch    ${t.base}`);
-  lines.push(`  harnesses      ${(['claude', 'codex'] as const).filter((h) => t.launch[h]).join(', ') || 'none'}`);
+  lines.push(`  harnesses      ${SPAWN_HARNESSES.filter((h) => t.launch[h]).join(', ') || 'none'}`);
   if (t.prepare?.length) for (const p of t.prepare) lines.push(`  prepare ${p.id.padEnd(7)} ${fmtCmd(p)}   (not run here; runs in each new worktree, ${p.timeout} s limit)`);
   else lines.push('  prepare        none');
   fmtChecks(r, lines, !!o.preview);
@@ -737,13 +742,14 @@ export async function runTargetSetup(o: TargetSetupOptions, d: TargetSetupDeps):
 
   // Which harnesses are installed: for the inspection, and for the target's `launch`.
   const probes = new Map<string, LauncherProbe>();
-  await Promise.all((['claude', 'codex'] as const).map(async (h) => probes.set(probeKey(h, h), await probe(h, h))));
-  const installed = (['claude', 'codex'] as const).filter((h) => probes.get(probeKey(h, h))?.ok);
+  await Promise.all(SPAWN_HARNESSES.map(async (h) => probes.set(probeKey(h, h), await probe(h, h))));
+  const installed = SPAWN_HARNESSES.filter((h) => probes.get(probeKey(h, h))?.ok);
+  const readers = INSPECT_HARNESSES.filter((h) => installed.includes(h));
 
   // 1. The proposal.
   const notes: string[] = [];
   let source: TargetSetupResult['source'] = 'heuristics';
-  let asked: SpawnHarness | null = null;
+  let asked: InspectHarness | null = null;
   let fallback: string | undefined;
   let proposal: Proposal | null = null;
   if (o.confirmed) {
@@ -751,11 +757,11 @@ export async function runTargetSetup(o: TargetSetupOptions, d: TargetSetupDeps):
     source = 'confirmed';
   } else if (o.noHarness) fallback = '--no-harness';
   else if (o.harness && !installed.includes(o.harness)) fallback = `${o.harness} is not installed: ${printable(probes.get(probeKey(o.harness, o.harness))?.error ?? 'not found', 200)}`;
-  else if (!installed.length) fallback = 'neither claude nor codex is installed';
+  else if (!readers.length) fallback = 'neither claude nor codex is installed';
   else {
     // The named harness only; else each installed one in turn, until one gives a usable answer.
     const failures: string[] = [];
-    for (const want of o.harness ? [o.harness] : installed) {
+    for (const want of o.harness ? [o.harness] : readers) {
       asked = want;
       const m = inspectModel(want, o.model);
       progress(`asking ${want}${m ? ` (${m})` : ''} to read ${repo} (read-only; this can take a minute or two)…`);

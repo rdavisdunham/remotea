@@ -248,6 +248,56 @@ describe('Hub', () => {
     expect(b.json('sessionUpdated').at(-1)!.session).toMatchObject({ state: 'live', groupId: 'grp-w' });
   });
 
+  it('an Antigravity turn records its conversation on the session, and a lost session respawns into it', () => {
+    const AGY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const first = setup(Registry.load({ file: null, bootId: 'boot-1' }));
+    const a1 = first.connect(DEV_A);
+    send(first.hub, a1, { t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, create: { cwd: '/proj' } });
+    first.hub.relayRpc('surf-1', 'hook.event', { surfaceId: 'surf-1', event: 'UserPromptSubmit', provider: 'agy', sessionId: AGY, prompt: 'go', at: 1 });
+    expect(first.registry.session('surf-1')?.agent).toMatchObject({ provider: 'agy', sessionId: AGY });
+    expect(a1.json('meta').filter((m) => m.agent).at(-1)).toMatchObject({ id: 'surf-1', agent: { provider: 'agy', sessionId: AGY } });
+    expect(a1.json('meta').filter((m) => m.agentState).at(-1)).toMatchObject({ agentState: { state: 'working' } });
+    first.hub.relayRpc('surf-1', 'hook.event', { surfaceId: 'surf-1', event: 'Stop', provider: 'agy', sessionId: AGY, at: 2 });
+    expect(a1.json('meta').filter((m) => m.agentState).at(-1)).toMatchObject({ agentState: { state: 'idle' } });
+    first.hub.shutdown();
+
+    const reloaded = Registry.load({ file: null, bootId: 'boot-2' });
+    Object.assign(reloaded.data, JSON.parse(JSON.stringify(first.registry.data)));
+    for (const s of Object.values(reloaded.data.sessions)) if (s.bootId !== 'boot-2' && s.state === 'live') s.state = 'lost';
+    const second = setup(reloaded, 'boot-2');
+    const a = second.connect(DEV_A);
+    send(second.hub, a, { t: 'open', rid: 2, id: 'surf-1', cols: 80, rows: 24, create: {} });
+    second.timers.advance(6000);
+    expect(second.sp.last().written.join('')).toContain(`agy --conversation ${AGY}\r`);
+    expect(a.json('opened')[0]).toMatchObject({ wasLost: true });
+  });
+
+  it('a hook event from a provider with no conversation to resume records no agent', () => {
+    const { hub, registry, connect } = setup();
+    const a = connect(DEV_A);
+    send(hub, a, { t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, create: {} });
+    hub.relayRpc('surf-1', 'hook.event', { surfaceId: 'surf-1', event: 'Stop', provider: 'qwen', sessionId: 'q-1' });
+    expect(registry.session('surf-1')?.agent).toBeUndefined();
+    hub.relayRpc('surf-1', 'hook.event', { surfaceId: 'surf-1', event: 'SessionStart', sessionId: '0f8fad5b-d9cb-469f-a165-70867728950e' });
+    expect(registry.session('surf-1')?.agent).toMatchObject({ provider: 'claude', sessionId: '0f8fad5b-d9cb-469f-a165-70867728950e' });
+  });
+
+  it('names an Antigravity conversation to Eridani as no provider at all, in the snapshot and in status', () => {
+    const AGY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const { hub, connect } = setup();
+    const status: any[] = [];
+    hub.setSink({ status: (s) => status.push(s), turn: () => {}, exit: () => {} });
+    const a = connect(DEV_A);
+    send(hub, a, { t: 'open', rid: 1, id: 'surf-1', cols: 80, rows: 24, create: {} });
+    send(hub, a, { t: 'open', rid: 2, id: 'surf-2', cols: 80, rows: 24, create: {} });
+    hub.relayRpc('surf-1', 'hook.event', { surfaceId: 'surf-1', event: 'UserPromptSubmit', provider: 'agy', sessionId: AGY, prompt: 'go', at: 1 });
+    hub.relayRpc('surf-2', 'hook.event', { surfaceId: 'surf-2', event: 'UserPromptSubmit', sessionId: '0f8fad5b-d9cb-469f-a165-70867728950e', prompt: 'go', at: 1 });
+    const snap = Object.fromEntries(hub.snapshot().map((x) => [x.surf, x]));
+    expect(snap['surf-1']).toMatchObject({ agent_state: 'working', provider: null, provider_session_id: null });
+    expect(snap['surf-2']).toMatchObject({ provider: 'claude', provider_session_id: '0f8fad5b-d9cb-469f-a165-70867728950e' });
+    expect(status.map((x) => [x.surf, x.provider])).toEqual([['surf-2', 'claude']]);
+  });
+
   it.each([
     { source: 'claude:conversation', sessionId: 'conversation', keep: true },
     { source: 'claude:previous', sessionId: 'conversation', keep: false },

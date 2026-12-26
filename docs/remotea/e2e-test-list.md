@@ -12,14 +12,13 @@ Do these first, in this order. Quit remotea from the tray before starting.
 2. On each host: `git pull`, `npm run build` in `remote-server`, then `remotea upgrade` and `remotea move`. The upgrade restarts the host server, which can end that host's running terminals.
 3. Start remotea. Confirm your hosts, workspaces, layouts, launch profiles and shortcuts survived, and that no "old names" notice shows.
 4. Reopen every host terminal that was open before the move. In each, start an agent and confirm it shows status (working, needs you, done).
-5. Rename any `.wmux.json`, `wmux.workspace.json` or `.wmux/workspace.json` in your own repositories by hand (`.remotea.json`, `remotea.workspace.json`, `.remotea/workspace.json`). Open those projects and confirm the workspace loads.
+5. Rename any `.wmux.json` in your own repositories by hand (`.remotea.json`). Open those projects and confirm the workspace loads.
 6. From now on run only builds made after the move. An older build reads the old names.
 
 ## 2. Commands and hooks
 
 1. On a host, run `remotea` inside a remotea terminal and in a plain SSH shell. Both show help. Inside the terminal, `remotea identify` answers too.
-2. On a Windows machine that also has wmux installed, turn on Settings → Agent integration. Confirm wmux's own entries in `%USERPROFILE%\.claude\settings.json` are unchanged and remotea's sit beside them. Turn it off again: only remotea's entries go.
-3. Agents report status from every integration you use: Claude Code, Codex, OpenCode, pi, Grok, Qwen, agy.
+2. Agents report status from every integration you use: Claude Code, Codex, OpenCode, pi, Grok, Qwen, agy.
 
 ## 3. First launch (clean profile)
 
@@ -73,11 +72,6 @@ Do these first, in this order. Quit remotea from the tray before starting.
 3. The Git view on a repository with several worktrees, a conflict and a long history: Branch compare, "Go to terminal", and a narrow split.
 4. Light theme: the Git view and the Diff tab.
 
-## 11. Browser panel
-
-1. Open the browser panel. It starts on your Start page or a blank page, never on the wmux GitHub page.
-2. Drag a browser tab to another pane.
-
 ## Dropped from this list
 
-The legacy orchestrator was removed, so nothing here tests it.
+The legacy orchestrator was removed, so nothing here tests it. The built-in browser panel was removed too; links open in the system browser.

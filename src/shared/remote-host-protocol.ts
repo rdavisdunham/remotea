@@ -75,19 +75,33 @@ export interface AgentHandle {
   seenAt: number;
 }
 
+/** An Antigravity conversation id, the name of its file under ~/.gemini/antigravity-cli/conversations. */
+export const AGY_CONVERSATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * The command that reopens an agent conversation (`claude --resume <id>`,
- * `codex resume <id>`), or null when the provider has none or the id is not
- * plain. Shared by the server (a lost session respawns with it, hub.ts) and
- * the desktop (Reopen in the recovery inventory starts the new tab with it).
+ * `codex resume <id>`, `agy --conversation <id>`), or null when the provider
+ * has none or the id is not plain. Shared by the server (a lost session
+ * respawns with it, hub.ts) and the desktop (Reopen in the recovery inventory
+ * starts the new tab with it).
  */
 export function agentResumeCommand(agent: Pick<AgentHandle, 'provider' | 'sessionId'>): string | null {
   if (!/^[A-Za-z0-9._:-]{1,128}$/.test(agent.sessionId)) return null;
   switch (agent.provider) {
     case 'claude': return `claude --resume ${agent.sessionId}`;
     case 'codex': return `codex resume ${agent.sessionId}`;
+    case 'agy': return AGY_CONVERSATION_ID_RE.test(agent.sessionId) ? `agy --conversation ${agent.sessionId}` : null;
     default: return null;
   }
+}
+
+/**
+ * The provider a hook event's conversation id belongs to: Codex and
+ * Antigravity name themselves, Claude's hooks send no provider, and any other
+ * named provider has no conversation the server tracks (null).
+ */
+export function conversationProvider(provider: unknown): 'claude' | 'codex' | 'agy' | null {
+  return provider === 'codex' ? 'codex' : provider === 'agy' ? 'agy' : provider ? null : 'claude';
 }
 
 export interface GroupRecord {
@@ -209,7 +223,7 @@ export interface EridaniBinding {
   taskId: string | null;
   /** The execution target id (eridani.json targets[]). */
   target: string;
-  harness: 'claude' | 'codex';
+  harness: 'claude' | 'codex' | 'agy';
   model: string;
   /** Managed runs expose a transcript until the owner explicitly takes over. */
   execution?: 'managed';

@@ -4,7 +4,8 @@
  * The protocol in agent-state.ts is agent-agnostic: anything that can write a
  * line of JSON to the remotea pipe can drive it. But Claude Code is what most remotea
  * panes actually run, and remotea ALREADY configures four of its hooks in
- * ~/.claude/settings.json (see ensureClaudeHooks in claude-context.ts):
+ * ~/.claude/settings.json (see applyRemoteaHooks in src/shared/claude-hooks.ts,
+ * which the session server writes on a host):
  *
  *   PostToolUse   — a tool just finished running
  *   Notification  — Claude Code wants the user's attention

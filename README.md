@@ -1,21 +1,20 @@
 # remotea
 
 Remotea organizes terminals, coding agents and project tools in one Windows desktop
-app. Work locally without a host, or connect to a Linux/WSL Remotea host for
-server-owned terminals. A supported host can optionally link to Eridani for task
-and run coordination. [Task-based help](docs/remotea/help.md) explains lifecycle,
+app. Terminals run on a Linux/WSL Remotea host, which owns them; the app is the
+client for one or more hosts and starts no terminal on the Windows machine itself.
+A supported host can optionally link to Eridani for task and run coordination. [Task-based help](docs/remotea/help.md) explains lifecycle,
 capabilities, phone access and CLI endpoint discovery. The [settings reference](docs/remotea/settings-reference.md) catalogues every preference, and the [alignment contract](docs/remotea/alignment.md) records preserved behavior and acceptance checks.
 
-**Process ownership matters:** local terminals end with their owning desktop
-window. Host terminals detach when the desktop closes and can continue while the
-host and service stay available. A disconnected client cannot verify their status.
+**Process ownership matters:** host terminals detach when the desktop closes and
+can continue while the host and service stay available. A disconnected client cannot verify their status.
 WSL on the same physical PC is still a host; PC sleep/shutdown can stop it.
 Workspace snapshots save this window's arrangements and terminal preferences,
 not process memory. Native Windows Eridani execution and macOS support are future
 work, not enabled by this UI.
 
 
-**Optional persistent host terminals.** The WSL session server owns host processes while the desktop provides their views; continuation requires the host and service to remain available.
+**Persistent host terminals.** The WSL session server owns host processes while the desktop provides their views; continuation requires the host and service to remain available.
 
 > remotea = the **wmux** desktop app + a **herdr**-style session server. See [CREDITS.md](CREDITS.md).
 
@@ -34,7 +33,7 @@ Laptop (Windows)                          Desktop
 
 SSH-ing into the desktop from a laptop works until the laptop sleeps. Then the session dies, and you have to find it and restart it. herdr fixes the persistence but is a TUI. wmux has a rich Windows GUI but only runs local terminals. remotea combines them.
 
-- **Host terminals live on the server.** Closing the desktop or losing its connection *detaches host terminals*. They can continue while the host and service stay available; offline status is unknown. Local desktop terminals end with their owning window.
+- **Host terminals live on the server.** Closing the desktop or losing its connection *detaches host terminals*. They can continue while the host and service stay available; offline status is unknown.
 - **Automatic reconnect.** On wake (`powerMonitor` resume), after a dropped connection (heartbeat), or on relaunch, host panes reattach. Short gaps replay only the bytes you missed; long ones get a full screen and scrollback snapshot.
 - **Shared sessions, per-device layout.**
   - Sessions and workspaces (name and color) are shared by every device: a terminal opened on the desktop shows up on the laptop in the same workspace.
@@ -77,7 +76,7 @@ remotea token             # the token the app needs
   - Not affected: agent status hooks on `127.0.0.1:7718` (per-session tokens from a separate secret), the outbound Eridani link (its own key), and server-side `remotea` commands, which read the file.
 - Keep WSL from idling out, or the sessions die with it. In `%UserProfile%\.wslconfig`, set `vmIdleTimeout=-1` under `[wsl2]`.
 - Logs: `journalctl --user -u remotea -f`
-- Restart: `systemctl --user restart remotea`. A restart ends running processes. The apps respawn them, and Claude Code and Codex sessions are resumed.
+- Restart: `systemctl --user restart remotea`. A restart ends running processes. The apps respawn them, and Claude Code, Codex and Antigravity sessions are resumed.
 - **Upgrades without ending sessions (opt-in).** Set `"ptyKeeper": true` in `~/.config/remotea/config.json` and restart once (that restart still ends the sessions it had). From then on new sessions run in a small PTY keeper process, its own transient unit `remotea-pty.service`, which outlives the server. After rebuilding, run `remotea upgrade`: it drains (Eridani's new commands are held for the next server, nothing half-typed is cut off), restarts `remotea.service` only, and checks that every session came back, live, with the same process. The apps just reattach: no restore notice, no respawn. `install.sh` uses it when the keeper is on. `remotea status` and `remotea doctor` show the keeper. Stopping the keeper (`systemctl --user stop remotea-pty`) ends its sessions; it exits by itself after `ptyKeeperIdleMinutes` (10) with no server and no session. Details: [docs/remotea/upgrade.md](docs/remotea/upgrade.md).
 
 **Eridani quick start (optional).** To let [Eridani](docs/remotea/eridani-link.md) start agents here, run `remotea eridani setup` in WSL and paste the setup code Eridani shows after **Enable** (Settings → Connections); it is read without echo. The wizard writes the link key and URL, offers the git repositories it finds as execution targets (with a launch config and a detected verify command), saves the MCP bot key that spawned agents use (`~/.config/remotea/eridani-mcp-token`, 0600, never the link key), offers a user-level `eridani` MCP entry for each installed harness (Claude Code, Codex, OpenCode; an existing entry is only replaced with `--replace`), reports whether the hooks are current, and ends with a per-target readiness table and a list of what it changed and what it skipped. It is safe to run again: a second run changes nothing. Every answer has a flag for scripts (`remotea eridani setup --help`), and `remotea eridani status` shows the same wiring and readiness later. Details: [Setup](docs/remotea/eridani-link.md#setup).
@@ -95,7 +94,7 @@ npm run dev               # development run (Vite + Electron)
 # npm run build           # installer, in release\
 ```
 
-`node-pty` ships Windows prebuilds, so no compiler is needed.
+The app has no native module, so no compiler is needed.
 
 The app's Node requirement is separate from the server's on purpose. Node here only runs the build tools (Vite, TypeScript, electron-builder, Vitest), and their floor is what the root `engines` states. CI and the release build use Node 20. The app itself runs on the Node that Electron bundles, and it never loads `node:sqlite`, so the server's 22.13 floor does not apply to it.
 
@@ -113,13 +112,13 @@ remotea uses its own named pipe and app-data folder (`%APPDATA%\remotea`), so it
 
 ## Using it
 
-- **Opening terminals.** New terminals open on the host (when it's the default). A shell spec of `remote:<host>` or `remote:<host> claude` works anywhere a shell can be chosen: profiles, workspace shells, `wmux`-style CLI commands.
-- **Host connection loss and desktop exit.** Disconnected host panes show stale output and try to reconnect; terminal liveness remains unknown until the host answers. Input typed while disconnected is not queued for replay. Quitting the desktop detaches host views without requesting termination; reopening can reattach if the host and service are available. Local terminal processes end with their owning window. Same-PC WSL also depends on that PC staying available.
+- **Opening terminals.** New terminals open on the default host (Settings → Workspace → Default launch). A spec of `remote:<host>` or `remote:<host> claude` picks another host or a command wherever a launch can be chosen: profiles, saved layouts, `wmux`-style CLI commands. While no host is set up, asking for a terminal shows a connect screen instead.
+- **Host connection loss and desktop exit.** Disconnected host panes show stale output and try to reconnect; terminal liveness remains unknown until the host answers. Input typed while disconnected is not queued for replay. Quitting the desktop detaches host views without requesting termination; reopening can reattach if the host and service are available. Same-PC WSL also depends on that PC staying available.
 - **A second device.** Every session shows up there in the same workspace (name and colour are shared). Arrange it however suits that screen; layouts are never synced.
 - **Closing.** Closing a remote tab, pane or workspace (×, Ctrl+W, Ctrl+Shift+W, the context menu) always asks, whatever the local-workspace close confirmation preference says. The dialog offers two commands:
   - **Hide on this device** removes it from this device only. This does not request process termination; host sessions remain available while the host and service run. Offline process status is unknown. Bring hidden views back from Settings → Remote hosts → Hidden on this device. Also on the tab and workspace right-click menus.
   - **End sessions on this host** stops them on every device. For a workspace that means its whole shared group, including sessions hidden on this device and Eridani agent runs. The dialog lists the host, how many sessions are active, how many are hidden here, and the Eridani tasks and runs among them. When the host is offline, it says the counts may be stale.
-  - CLI and agent close commands do not use this desktop dialog. Quitting the desktop detaches host views without requesting host-session termination; local terminal processes end with their owning window.
+  - CLI and agent close commands do not use this desktop dialog. Quitting the desktop detaches host views without requesting host-session termination.
 - **Pasting and dropping files.** A screenshot pasted into a remote pane, or files dropped on it, are uploaded to the host and their paths there are typed in, so the agent in that pane can open them. They land in a private `/tmp/remotea-drop-…/` folder (200 MiB per file). All of them together are held to a budget, `uploadBudgetMiB` in `config.json` (default 2048, i.e. 2 GiB), and an age, `uploadMaxAgeDays` (default 7): the server removes expired files and then the oldest until a new upload fits, but never one of a live session's most recent drops (they also keep 10 minutes of grace after the upload and after the session ends). When the budget is held by such files, the upload is refused with "upload budget full …". `remotea status` shows the usage (`uploads {bytes, files, budget, …}` in `--json`, also written to `~/.config/remotea/uploads-status.json`), with a degraded note when the temp filesystem is under 5% free. A changed setting applies on the next server start.
 - **Terminal size.** The device you're typing on, or whose window is focused on that pane, controls the size of a shared terminal.
 
@@ -155,15 +154,16 @@ The running server computes the same report every 5 minutes (and after a reconfi
 
 ### Agent status (hooks)
 
-Agents in remotea terminals report their state (working, needs you, done) the same way they do in local panes: through remotea's hook helper and plugins: Claude Code, Codex, OpenCode, pi, omp, Grok, Qwen Code and Antigravity, whichever are installed in WSL. In WSL the helper can't reach the app's named pipe, so it reports to the server instead, on `127.0.0.1:7718` (`hookPort` in `config.json`). The server relays it to every app showing that session and replays the latest state to an app that connects later, for example a laptop waking up after the turn ended.
+Agents in remotea terminals report their state (working, needs you, done) through remotea's hook helper and plugins: Claude Code, Codex, OpenCode, pi, omp, Grok, Qwen Code and Antigravity, whichever are installed in WSL. In WSL the helper can't reach the app's named pipe, so it reports to the server instead, on `127.0.0.1:7718` (`hookPort` in `config.json`). The server relays it to every app showing that session and replays the latest state to an app that connects later, for example a laptop waking up after the turn ended.
 
 - `install.sh` offers to install the hooks (yes/no; `--hooks` or `--no-hooks` to decide up front). `remotea hooks install` adds these entries next to any other hooks you have, and `remotea hooks remove` takes only its own back out. The first change to each file keeps a `.remotea-backup` copy.
 - Each session gets its own token (`REMOTEA_REMOTE_TOKEN`), which can only report status for that session. The main token never enters a session's environment.
 - Outside a remotea terminal the helper exits immediately.
+- Antigravity (`agy`) reports working and idle, and a lost session comes back with `agy --conversation <id>`. It cannot report "needs you": at a permission prompt, or after an interrupt, the session can keep showing working. After an upgrade, run `remotea hooks install` again so its plugin is replaced (`remotea doctor` says when it is stale).
 
 ### Eridani (optional)
 
-The server can link to [Eridani](docs/remotea/eridani-link.md), which then starts Claude Code and Codex runs in managed worktrees here. `remotea eridani setup` does all of the below in one go (see the quick start under Install); the steps by hand: `remotea eridani connect` sets up the link key (`~/.config/remotea/eridani-token`). A run's agent reports its plan and steps through Eridani's MCP tools (`submit_plan`, `task_step`, `task_interview`, `session_link`), so it needs a **second** key, used only for MCP:
+The server can link to [Eridani](docs/remotea/eridani-link.md), which then starts Claude Code and Codex runs in managed worktrees here (and Antigravity runs on a target that enables `agy`, as plain terminal sessions; see the [capability matrix](docs/remotea/eridani-link.md#harness-capability-matrix) for what it lacks). `remotea eridani setup` does all of the below in one go (see the quick start under Install); the steps by hand: `remotea eridani connect` sets up the link key (`~/.config/remotea/eridani-token`). A run's agent reports its plan and steps through Eridani's MCP tools (`submit_plan`, `task_step`, `task_interview`, `session_link`), so it needs a **second** key, used only for MCP:
 
 1. In Eridani, open Settings → Connections → Bot keys and create a bot key with the scopes **agents:session**, **tasks** (read/write) and **notes** (read/write). The owner does this once per machine.
 2. Save it on this machine: `install -m 600 /dev/null ~/.config/remotea/eridani-mcp-token`, then paste the key into that file (one line, `eri_bot_…`). Do not reuse the link key; remotea refuses it.
@@ -182,17 +182,18 @@ The packaged smoke workflow (`.github/workflows/smoke.yml`) runs on that tag too
 
 - opens the main window
 - checks that the sandboxed preload bridge loaded
-- waits for the renderer's first local terminal to get a PTY
-- types `echo smoke-ok`
-- reads `smoke-ok` back out of the terminal's screen buffer
+- waits for the first pane to show the connecting state for a host that is seeded for the run and cannot be reached
+- checks that a terminal is mounted in that pane and that its create request reached the host's client
 
-A `--smoke` run uses its own instance (`%APPDATA%\remotea-smoke…`) and skips agent integration and the updater. The results and app logs are uploaded as the `windows-smoke` artifact. To run it by hand on Windows, after `npm run build`:
+No session server is involved, so the run does not prove that a terminal connects or prints.
+
+A `--smoke` run uses its own instance (`%APPDATA%\remotea-smoke…`) and skips the updater. The results and app logs are uploaded as the `windows-smoke` artifact. To run it by hand on Windows, after `npm run build`:
 
 ```powershell
 pwsh scripts/smoke-windows.ps1 -Exe release\win-unpacked\remotea.exe -Out smoke\result.json
 ```
 
-The same workflow's `smoke-macos` job builds an ad-hoc signed Apple silicon app (`npx electron-builder --mac dir`) on a `macos-15` runner and runs the same self-test on its binary with `scripts/smoke-mac.sh`. The result, the app's logs and any crash reports are uploaded as the `macos-smoke` artifact. This checks only that the app starts and a terminal answers on a Mac; there is no installable Mac build yet.
+The same workflow's `smoke-macos` job builds an ad-hoc signed Apple silicon app (`npx electron-builder --mac dir`) on a `macos-15` runner and runs the same self-test on its binary with `scripts/smoke-mac.sh`. The result, the app's logs and any crash reports are uploaded as the `macos-smoke` artifact. This checks only that the app starts and asks for a terminal on a Mac; there is no installable Mac build yet.
 
 The window's privileges (sandbox, CSP, permissions, `openExternal`) are audited in [docs/remotea/desktop-security.md](docs/remotea/desktop-security.md).
 

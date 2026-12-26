@@ -7,10 +7,14 @@ import type { PaneId } from '../../src/shared/types';
 import { useTerminal } from '../../src/renderer/hooks/useTerminal';
 import { useKeyboardShortcuts } from '../../src/renderer/hooks/useKeyboardShortcuts';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { createLeaf } from '../../src/renderer/store/split-utils';
 import { DEFAULT_SHORTCUTS } from '../../src/renderer/store/settings-slice';
 import CommandPalette from '../../src/renderer/components/CommandPalette/CommandPalette';
 import { __resetPromptLog, handlePromptMark } from '../../src/renderer/utils/prompt-log';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -59,7 +63,7 @@ beforeEach(async () => {
   const leaf = createLeaf();
   paneId = leaf.paneId;
   surfaceId = leaf.surfaces[0].id;
-  useStore.getState().createWorkspace({ title: 'ws', shell: 'pwsh', splitTree: leaf });
+  useStore.getState().createWorkspace({ title: 'ws', splitTree: leaf });
   terminal = new Terminal({ cols: 40, rows: 4, allowProposedApi: true });
   // Wired the way useTerminal wires a live terminal (issue #207's OSC 133 handler).
   terminal.parser.registerOscHandler(133, (data) => handlePromptMark(terminal, surfaceId, data));
@@ -131,7 +135,7 @@ describe('Clear terminal buffer', () => {
     })); });
     act(() => {
       const state = useStore.getState();
-      state.addSurface(state.activeWorkspaceId!, paneId, 'browser');
+      state.addSurface(state.activeWorkspaceId!, paneId, 'markdown');
       useStore.setState({ shortcuts: {
         ...DEFAULT_SHORTCUTS, clearTerminalBuffer: { key: 'k', ctrl: true, alt: true },
       } });
@@ -156,31 +160,13 @@ describe('Clear terminal buffer', () => {
     expect(bufferText(terminal)).toContain('later output');
   });
 
-  // #434 review F1: a frontend-only clear desyncs from ConPTY (see pty-manager.test.ts).
-  it("clears the pane's ConPTY before xterm, and only that pane's", () => {
-    const seen: string[] = [];
-    const clearPty = vi.fn(() => { seen.push(bufferText(terminal)); });
-    Object.defineProperty(window, 'remotea', { configurable: true, value: { pty: { clear: clearPty } } });
-    ptyRefs.get(surfaceId)!.current = surfaceId;
-    ptyRefs.get('surf-other')!.current = 'surf-other';
-
-    clear();
-
-    expect(clearPty).toHaveBeenCalledExactlyOnceWith(surfaceId);
-    expect(seen[0]).toContain('old output');
-    expect(bufferText(terminal)).toBe('PS> typed command');
-  });
-
   // #434 review F3: the alternate screen has no scrollback and belongs to the program on it.
   it('does nothing on the alternate screen', async () => {
-    const clearPty = vi.fn();
-    Object.defineProperty(window, 'remotea', { configurable: true, value: { pty: { clear: clearPty } } });
     ptyRefs.get(surfaceId)!.current = surfaceId;
     await write(terminal, `${ESC}[?1049h${ESC}[HTUI TOP\r\nTUI MIDDLE\r\nTUI BOTTOM`);
 
     clear();
 
-    expect(clearPty).not.toHaveBeenCalled();
     expect(bufferText(terminal)).toBe('TUI TOP\nTUI MIDDLE\nTUI BOTTOM');
     await write(terminal, `${ESC}[?1049l`);
     expect(bufferText(terminal)).toContain('old output');

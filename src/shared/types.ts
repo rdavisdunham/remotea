@@ -1,4 +1,3 @@
-import type { BrowserHistory } from './browser-history';
 // ID types
 export type WorkspaceId = `ws-${string}`;
 export type PaneId = `pane-${string}`;
@@ -20,51 +19,21 @@ export type SplitNode =
  * actually requires. Both drive the same per-surface prompt log, so neither is a
  * second implementation of anything.
  */
-export type SurfaceType = 'terminal' | 'browser' | 'markdown' | 'diff' | 'code' | 'prompts' | 'git';
+/**
+ * Every kind of tab the app can show. `SurfaceType` is derived from this list,
+ * so the two cannot drift: taking a kind out of the list both removes it from
+ * the type and makes saved state that still holds it load without those tabs
+ * (`dropUnrestorableSurfaces` in the renderer's split-utils).
+ */
+export const SURFACE_TYPES = ['terminal', 'markdown', 'code', 'prompts'] as const;
+export type SurfaceType = (typeof SURFACE_TYPES)[number];
 
 /**
- * Which engine backs a `browser` surface.
- *
- * `web`   — the Electron <webview>. The default, always, and what every
- *           browser surface was before agent-browser existed.
- * `agent` — vercel-labs/agent-browser: a real Chrome driven by the CLI, shown
- *           through its own dashboard.
- *
- * Absent means `web`, so an older saved session restores correctly with no
- * migration (session-persistence.ts superset rule, #145).
+ * The kinds a quick-launch profile may open. A stored profile of any other
+ * kind is dropped at load, never turned into a terminal: that would run the
+ * profile's saved commands in a shell its author never asked for.
  */
-export type BrowserEngine = 'web' | 'agent';
-
-export interface WorktreeMetadata {
-  repoRoot: string;      // the MAIN checkout, not this one
-  branch: string;
-  baseBranch: string;
-  baseSha: string;       // D6 — the name moves, the SHA does not
-  worktreePath: string;  // always under the remotea root; nothing else is removable
-}
-
-/**
- * How the close dialog ends a worktree workspace (#366). `keep` removes the
- * checkout only when git status (ignored files included) lists nothing and
- * never touches the branch; `discard` force-removes it and deletes the branch
- * main recorded. Anything else leaves the directory on disk.
- */
-export type WorktreeCloseMode = 'keep' | 'discard';
-
-export interface WorktreeRemoveResult {
-  outcome: 'removed' | 'has-work' | 'not-ours' | 'absent' | 'left-behind' | 'error';
-  /** Entries git status listed, for `has-work`. */
-  count?: number;
-  /** Discard only: whether `git branch -D` succeeded. */
-  branchDeleted?: boolean;
-  message?: string;
-}
-
-export interface WorktreeInspectResult {
-  outcome: 'clean' | 'has-work' | 'not-ours' | 'absent' | 'error';
-  count?: number;
-  message?: string;
-}
+export const QUICK_LAUNCH_SURFACE_TYPES: readonly SurfaceType[] = ['terminal', 'markdown'];
 
 export interface SurfaceRef {
   id: SurfaceId;
@@ -109,13 +78,6 @@ export interface SurfaceRef {
   /** Commands run once after the terminal PTY spawns (quick-launch profiles — issue #32). */
   startupCommands?: string[];
   /**
-   * Extra environment for this terminal's shell (workspace manifests, #284).
-   * Persisted as WRITTEN: a `${env:NAME}` reference stays a reference and is
-   * resolved by PtyManager when the PTY spawns, so a value pulled from remotea's
-   * own environment (a token, say) never lands in session.json.
-   */
-  env?: Record<string, string>;
-  /**
    * Claude Code session this terminal was running when the session was saved
    * (issue #186). Written only into the PERSISTED copy of the tree, by
    * `stampClaudeSessionIds` in the main process — a live surface never carries
@@ -150,16 +112,6 @@ export interface SurfaceRef {
    * `workspacePrefs.restoreOmpSessions` is on.
    */
   ompSessionId?: string;
-  /** Initial URL for a browser surface created from a quick-launch profile (issue #32). */
-  url?: string;
-  /** A browser surface's back/forward stack, restored on mount (#315). See shared/browser-history.ts. */
-  browserHistory?: BrowserHistory;
-  /**
-   * Which engine backs this browser surface. Absent ⇒ 'web'. Read through
-   * `engineOf()` rather than directly, so an absent or corrupt value can only
-   * ever degrade to the safe engine.
-   */
-  browserEngine?: BrowserEngine;
   /** Rendered markdown content for a `markdown` surface (issue #54). Persisted so
    *  the content survives split-tree restructures that remount the pane. */
   markdownContent?: string;
@@ -178,18 +130,6 @@ export interface SurfaceRef {
    *  split-tree restructures remount the pane and would otherwise reset it. */
   markdownViewMode?: 'preview' | 'source';
 
-  // ─── Project Git view (#362) ───────────────────────────────────────────────
-  // The repository itself is `cwd` (pinned when the tab opens, like a Diff tab
-  // opened from the explorer). These are the review CONTEXT, persisted so a
-  // split-tree remount or a restart keeps it — and, the point of the request,
-  // so focusing another agent's pane never moves it.
-
-  /** Worktree under review (path as `git worktree list` prints it). */
-  gitWorktree?: string;
-  /** Base of the branch review (`develop`, `origin/main`, …). */
-  gitBase?: string;
-  gitMode?: 'working' | 'branch' | 'graph';
-  gitGraphScope?: 'all' | 'local' | 'worktree';
   /** mtime of the backing file as of the last successful load or save (F3).
    *  Compared before overwriting so an agent rewriting the file under the pane
    *  is caught instead of silently losing to whoever saves last. */
@@ -294,8 +234,8 @@ export interface ExplorerListOk {
    * — Git Bash reports `/c/Users/...`, and a PowerShell cwd can be a junction,
    * an 8.3 short name, or differently cased. Main normalizes and realpaths all
    * of those on the way in, so enumeration works either way, but a path the
-   * renderer concatenates from the REPORTED cwd is a path `markdown.readFile`,
-   * `markdown.reveal`, `markdown.openInApp` and the clipboard all choke on.
+   * renderer concatenates from the REPORTED cwd is a path `markdown.readFile`
+   * and the clipboard both choke on.
    */
   root: string;
   /** The listed directory relative to `root`, POSIX separators, '' for the root. */
@@ -327,12 +267,6 @@ export type ExplorerErrorCode =
 export interface ExplorerListError { error: string; code: ExplorerErrorCode }
 
 export type ExplorerListResult = ExplorerListOk | ExplorerListError;
-
-export type TerminalFileLinkTarget =
-  | { kind: 'jailed'; relPath: string; absPath: string; name: string; viewable: boolean }
-  | { kind: 'markdown'; absPath: string; name: string };
-
-export type TerminalFileLinkResult = TerminalFileLinkTarget | ExplorerListError;
 
 /**
  * One changed file, as the explorer's +N/-N column consumes it.
@@ -381,24 +315,6 @@ export type ExplorerDiffResult = ExplorerDiffOk | ExplorerListError;
  */
 export type WorkspaceLayout = 'grid' | 'columns' | 'rows' | 'left' | 'down';
 
-/** One pane of a workspace manifest, as main hands it to the renderer (#284). */
-export interface ManifestPaneSpec {
-  /** The manifest's pane id; the key main gets a surface id back under. */
-  key: string;
-  title: string;
-  cwd: string;
-  env: Record<string, string>;
-}
-
-/** What main asks a window to build for a workspace manifest (#284). No commands: main types those. */
-export interface ManifestWorkspaceSpec {
-  title: string;
-  cwd: string;
-  layout?: WorkspaceLayout;
-  panes: ManifestPaneSpec[];
-  browser?: { tabs: string[]; active: number };
-}
-
 /**
  * A user-saved pane layout: geometry plus whatever each pane's surface was
  * already running (shell/cwd/startupCommands) at the moment it was captured
@@ -420,7 +336,7 @@ export interface SavedLayout {
 /**
  * Quick-launch profile (issue #32): a one-click tab preset surfaced in the `+`
  * caret dropdown. Lets a user open a terminal that auto-`cd`s and runs startup
- * commands, picks a specific shell, or opens a browser tab at a fixed URL.
+ * commands or picks a specific shell.
  * Two scopes: `global` (user settings) and `project` (committed `.remotea.json`).
  */
 export interface QuickLaunchProfile {
@@ -431,14 +347,10 @@ export interface QuickLaunchProfile {
   type: SurfaceType;
   /** Terminal: shell executable override (falls back to the workspace shell). */
   shell?: string;
-  /** Terminal/browser: working directory. Relative paths resolve against the workspace cwd. */
+  /** Terminal: working directory. Relative paths resolve against the workspace cwd. */
   cwd?: string;
   /** Terminal: commands run once after the PTY spawns. */
   startupCommands?: string[];
-  /** Browser: initial URL to open. */
-  url?: string;
-  /** Provenance, set at load time (not persisted in config). */
-  source?: 'global' | 'project';
 }
 
 // Workspace
@@ -461,12 +373,6 @@ export interface WorkspaceInfo {
   gitDirty?: boolean;
   cwd?: string;
   /**
-   * Git worktree metadata if this workspace is an isolated worktree.
-   * Note: this is NOT cwd: cwd is rewritten by report_pwd on every prompt (§5.3),
-   * so an agent running cd .. moves it.
-   */
-  worktree?: WorktreeMetadata;
-  /**
    * The WSL fallback survives a neighbouring Windows pane's cwd report. May be
    * POSIX, a drive path or WSL UNC: wsl.exe --cd accepts all three spellings.
    */
@@ -481,17 +387,12 @@ export interface WorkspaceInfo {
   // Gates `clear_pr` in `applyPrCommand` (pr-metadata.ts) and the badge's
   // teardown-on-close in `surface-slice.ts`.
   prSurfaceId?: SurfaceId;
-  ports?: number[];
   notificationText?: string;
   shellState?: 'idle' | 'running' | 'interrupted';
   // Manual pin of the sidebar status indicator (issue #81). When set it wins
   // over all detection (shell integration, Claude observer/hooks); cleared
   // (undefined) means automatic.
   statusOverride?: 'running' | 'idle';
-  browserUrl?: string;
-  /** The side panel's back/forward stack (#315), kept beside browserUrl. */
-  browserHistory?: BrowserHistory;
-  browserWidth?: number;
   explorerOpen?: boolean;
   /**
    * The user closed the explorer while `explorerOpenByDefault` was on (#320).
@@ -583,70 +484,6 @@ export interface NotificationInfo {
   read: boolean;
 }
 
-// Agent system
-export type AgentId = `agent-${string}`;
-
-export interface AgentInfo {
-  agentId: AgentId;
-  surfaceId: SurfaceId;
-  paneId: PaneId;
-  workspaceId: WorkspaceId;
-  label: string;
-  cmd: string;
-  status: 'spawning' | 'running' | 'exited';
-  exitCode?: number;
-  pid?: number;
-  spawnTime: number;
-}
-
-export interface AgentSpawnParams {
-  cmd: string;
-  label: string;
-  cwd?: string;
-  env?: Record<string, string>;
-  paneId?: PaneId;
-  workspaceId?: WorkspaceId;
-  /** Replace the target pane's sole idle default terminal tab instead of appending. */
-  replaceTab?: boolean;
-}
-
-export interface AgentBatchParams {
-  agents: AgentSpawnParams[];
-  strategy: 'distribute' | 'stack' | 'split';
-  workspaceId?: WorkspaceId;
-}
-
-// CDP Browser API
-export interface CDPSnapshot {
-  tree: string;
-  refCount: number;
-}
-
-// Shell
-export interface ShellInfo {
-  name: string;
-  command: string;
-  args: string[];
-  available: boolean;
-}
-
-// Sidebar metadata
-export interface SidebarMetadata {
-  gitBranch?: string;
-  gitDirty?: boolean;
-  cwd?: string;
-  prNumber?: number;
-  prStatus?: string;
-  prLabel?: string;
-  prSurfaceId?: SurfaceId;
-  ports?: number[];
-  notificationText?: string;
-  shellState?: 'idle' | 'running' | 'interrupted';
-  statusEntries?: Record<string, string>;
-  progress?: { value: number; label?: string };
-  logs?: Array<{ level: string; message: string; timestamp: number }>;
-}
-
 // Saved session (user-named layout snapshot)
 export interface SavedSession {
   name: string;
@@ -663,13 +500,8 @@ export interface SavedSession {
     // existed recover via the isPosixPath(cwd) seed in replaceAllWorkspaces.
     posixCwd?: string;
     splitTree: SplitNode;
-    browserUrl?: string;
-    browserHistory?: BrowserHistory;
-    // Both written since 0.4x; declared here as of #145, which was caused by a
-    // save path quietly dropping fields the type never mentioned.
-    browserWidth?: number;
-    // Declared here for the same reason browserWidth is: #145 was a save path
-    // quietly dropping fields the type never mentioned.
+    // Declared here because #145 was a save path quietly dropping fields the
+    // type never mentioned.
     explorerOpen?: boolean;
     explorerDismissed?: boolean;
     explorerWidth?: number;
@@ -719,12 +551,10 @@ export interface InsertionResult {
 // IPC channel names
 export const IPC_CHANNELS = {
   WINDOW_ZOOM: 'window:zoom',
-  INTEGRATION_STATUS: 'integration:status',
   // PTY
   PTY_CREATE: 'pty:create',
   PTY_WRITE: 'pty:write',
   PTY_RESIZE: 'pty:resize',
-  PTY_CLEAR: 'pty:clear',
   PTY_KILL: 'pty:kill',
   PTY_HAS: 'pty:has',
   PTY_DATA: 'pty:data',
@@ -774,34 +604,8 @@ export const IPC_CHANNELS = {
   // Remote file upload (ssh panes) — main resolves the whole paste/drop
   REMOTE_RESOLVE_PASTE: 'remote:resolve-paste',
   REMOTE_RESOLVE_DROP: 'remote:resolve-drop',
-  // Workspace
-  WORKSPACE_CREATE: 'workspace:create',
-  WORKSPACE_CLOSE: 'workspace:close',
-  WORKSPACE_SELECT: 'workspace:select',
-  WORKSPACE_RENAME: 'workspace:rename',
-  WORKSPACE_LIST: 'workspace:list',
-  WORKSPACE_REORDER: 'workspace:reorder',
-  WORKSPACE_MOVE_TO_WINDOW: 'workspace:moveToWindow',
-  // Surface
-  SURFACE_CREATE: 'surface:create',
-  SURFACE_CLOSE: 'surface:close',
-  SURFACE_FOCUS: 'surface:focus',
-  SURFACE_LIST: 'surface:list',
-  SURFACE_READ_TEXT: 'surface:readText',
-  SURFACE_SEND_TEXT: 'surface:sendText',
-  SURFACE_SEND_KEY: 'surface:sendKey',
-  SURFACE_TRIGGER_FLASH: 'surface:triggerFlash',
-  // Pane
-  PANE_SPLIT: 'pane:split',
-  PANE_CLOSE: 'pane:close',
-  PANE_FOCUS: 'pane:focus',
-  PANE_ZOOM: 'pane:zoom',
-  PANE_LIST: 'pane:list',
   // Notification
   NOTIFICATION_FIRE: 'notification:fire',
-  NOTIFICATION_LIST: 'notification:list',
-  NOTIFICATION_CLEAR: 'notification:clear',
-  NOTIFICATION_JUMP: 'notification:jump',
   NOTIFICATION_SOUND_PICK: 'notification:sound-pick',
   NOTIFICATION_SOUND_GET: 'notification:sound-get',
   // Settings
@@ -826,9 +630,7 @@ export const IPC_CHANNELS = {
   AGENT_DETECTION: 'agent:detection',
   /** Main → renderer: bundled manifests with user overrides applied. */
   AGENT_DETECTION_MANIFESTS: 'agent:detection-manifests',
-  SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
-  SETTINGS_CHANGED: 'settings:changed',
   // Keep Awake
   AWAKE_GET_STATE: 'awake:getState',
   AWAKE_SET_MODE: 'awake:setMode',
@@ -845,9 +647,7 @@ export const IPC_CHANNELS = {
   /** Seed for WINDOW_FOCUS_CHANGED, which only reports changes. */
   WINDOW_IS_FOCUSED: 'window:isFocused',
   /**
-   * Main → renderer: the OS window gained or lost focus. From main because the
-   * renderer's own `blur` also fires when focus moves into a browser pane's
-   * `<webview>`, which is still this window.
+   * Main → renderer: the OS window gained or lost focus.
    */
   WINDOW_FOCUS_CHANGED: 'window:focusChanged',
   WINDOW_SET_PROGRESS: 'window:setProgress',
@@ -864,16 +664,11 @@ export const IPC_CHANNELS = {
   CONFIG_IMPORT_WT: 'config:importWindowsTerminal',
   CONFIG_IMPORT_GHOSTTY: 'config:importGhostty',
   CONFIG_GET_USER_CONFIG: 'config:getUserConfig',
-  CONFIG_RELOAD_USER_CONFIG: 'config:reloadUserConfig',
   CONFIG_USER_CONFIG_UPDATED: 'config:userConfigUpdated',
   // System
-  SYSTEM_GET_SHELLS: 'system:getShells',
   SYSTEM_GET_FONTS: 'system:getFonts',
   SYSTEM_OPEN_EXTERNAL: 'system:openExternal',
   SYSTEM_GET_VERSION: 'system:getVersion',
-  SYSTEM_PICK_FOLDER: 'system:pickFolder',
-  SYSTEM_GET_CONTEXT_MENU: 'system:getContextMenu',
-  SYSTEM_SET_CONTEXT_MENU: 'system:setContextMenu',
   SYSTEM_GET_SHOULD_USE_DARK_COLORS: 'system:getShouldUseDarkColors',
   // Windows shell icon cache (issues #137/#226): the Explorer restart behind a
   // native confirm, and the once-per-update "your taskbar may lag" notice.
@@ -889,63 +684,6 @@ export const IPC_CHANNELS = {
   GPU_STALL: 'gpu:stall',
   GPU_RESTARTED: 'gpu:restarted',
   // Agent
-  AGENT_SPAWN: 'agent:spawn',
-  AGENT_SPAWN_BATCH: 'agent:spawn-batch',
-  AGENT_STATUS: 'agent:status',
-  AGENT_LIST: 'agent:list',
-  AGENT_KILL: 'agent:kill',
-  AGENT_UPDATE: 'agent:update',
-  // CDP (browser.* pipe methods map to these internal IPC channels)
-  CDP_ATTACH: 'cdp:attach',
-  CDP_DETACH: 'cdp:detach',
-  BROWSER_FOCUS_DEVTOOLS: 'browser:focus-devtools',
-  CDP_NAVIGATE: 'cdp:navigate',
-  CDP_SNAPSHOT: 'cdp:snapshot',
-  CDP_CLICK: 'cdp:click',
-  CDP_TYPE: 'cdp:type',
-  CDP_FILL: 'cdp:fill',
-  CDP_SCREENSHOT: 'cdp:screenshot',
-  CDP_GET_TEXT: 'cdp:get-text',
-  CDP_EVAL: 'cdp:eval',
-  CDP_WAIT: 'cdp:wait',
-  /**
-   * agent-browser engine control for ONE browser surface (renderer → main).
-   *
-   * Distinct from the `browser.*`/CDP channels above, which run a verb against
-   * whichever engine a surface already has: these change WHICH engine it has,
-   * plus the install flow that makes `agent` reachable at all. The renderer
-   * cannot do any of it itself — the binary, the session registry and the
-   * dashboard refcount all live in main.
-   *
-   * `CURRENT_URL` and `OPEN` are the two exceptions to that framing, and they
-   * exist because the pane's address bar was lying. In agent mode the bar can
-   * only show the last URL the PANE asked for, while the agent navigates the
-   * real Chrome independently — so the two drift and the bar reports a page
-   * nobody is on. `CURRENT_URL` reads where the session actually is.
-   * `OPEN` is its counterpart: the pane used to reuse `ENABLE` to mean
-   * "navigate", which re-acquired the dashboard and re-bound the stream on
-   * every address-bar Enter.
-   */
-  AGENT_BROWSER_ENABLE: 'agent-browser:enable',
-  AGENT_BROWSER_DISABLE: 'agent-browser:disable',
-  AGENT_BROWSER_STATUS: 'agent-browser:status',
-  AGENT_BROWSER_INSTALL: 'agent-browser:install',
-  AGENT_BROWSER_CURRENT_URL: 'agent-browser:current-url',
-  AGENT_BROWSER_OPEN: 'agent-browser:open',
-  /**
-   * The back/forward stack of a browser pane's webview, read so it can be
-   * persisted (#315). Takes the guest's webContentsId and answers only for a
-   * guest hosted by the window that asks.
-   */
-  BROWSER_GET_HISTORY: 'browser:get-history',
-  /**
-   * A shortcut-shaped key pressed inside a browser pane's page (main → the
-   * window hosting that guest). The page keeps the key; the desktop decides
-   * whether one of its tab-level actions answers it. See webview-guest-keys.ts.
-   */
-  BROWSER_GUEST_KEY: 'browser:guest-key',
-  // Active workspace query (renderer → main)
-  GET_ACTIVE_WORKSPACE: 'get-active-workspace',
   // Hook events (Claude Code hooks → main → renderer)
   HOOK_EVENT: 'hook:event',
   // Claude Code activity (parsed from PTY output → renderer)
@@ -956,25 +694,14 @@ export const IPC_CHANNELS = {
   SESSION_SAVE_NAMED: 'session:save-named',
   SESSION_LOAD_NAMED: 'session:load-named',
   SESSION_LIST_NAMED: 'session:list-named',
-  /** Pick a remotea.workspace.json and open it (#284). Main does all of it. */
-  WORKSPACE_FILE_OPEN: 'workspace-file:open',
   SESSION_DELETE_NAMED: 'session:delete-named',
   // Auto-saved session (the rolling 30s snapshot the main process writes)
   SESSION_LOAD_AUTO: 'session:load-auto',
-  // Diff viewer
-  DIFF_GET_FILES: 'diff:get-files',
-  DIFF_GET_DIFF: 'diff:get-diff',
-  DIFF_UPDATE: 'diff:update',
-  // The project Git view (#362): one tagged, read-only request per call.
-  GIT_VIEW: 'git:view',
   // Markdown viewer (issue #54) — file picker for the manual "open markdown" UI
   MARKDOWN_OPEN_FILE: 'markdown:open-file',
   // Markdown viewer (issue #116) — path-aware surfaces: re-read a known file
-  // (reload / drag-and-drop) plus the two read-only shell actions. All three go
-  // through the guards in main/markdown-file.ts.
+  // (reload / drag-and-drop), through the guards in main/markdown-file.ts.
   MARKDOWN_READ_FILE: 'markdown:read-file',
-  MARKDOWN_REVEAL: 'markdown:reveal',
-  MARKDOWN_OPEN_IN_APP: 'markdown:open-in-app',
   // F3 (issue #116) — the first renderer→disk writes in this surface. Both go
   // through the grant set in ./markdown-grants; save-as is also what mints a
   // grant for a surface that had no backing file.
@@ -984,10 +711,7 @@ export const IPC_CHANNELS = {
   // File explorer: directory enumeration, jailed to the surface's root in main.
   EXPLORER_LIST_DIR: 'explorer:list-dir',
   // Per-file change counts for the tree's +N/-N column. Takes a surfaceId and
-  // NOT a cwd: `diff:get-files` above answers the same question from an
-  // absolute path the renderer supplies, which predates the explorer's jail and
-  // is exactly the pattern it exists to reject. Both call the same
-  // diff-provider, so the two views can never disagree about what changed.
+  // NOT a cwd: the pane's host counts them under that pane's own root.
   EXPLORER_DIFF_STATS: 'explorer:diff-stats',
   // Code viewer: read one text file, jailed to the same root list-dir uses.
   CODE_READ_FILE: 'code:read-file',
@@ -998,12 +722,6 @@ export const IPC_CHANNELS = {
   // Distinct from MARKDOWN_READ_FILE, which takes a renderer-supplied absolute
   // path and mints nothing.
   EXPLORER_READ_MARKDOWN: 'explorer:read-markdown',
-  // Shell actions on a listed entry, jailed the same way. Their own channels
-  // rather than the markdown ones, whose extension whitelist silently rejects
-  // every ordinary source file the tree now offers.
-  EXPLORER_REVEAL: 'explorer:reveal',
-  EXPLORER_OPEN_IN_APP: 'explorer:open-in-app',
-  TERMINAL_RESOLVE_FILE_LINK: 'terminal:resolve-file-link',
   // OSC 7 cwd report from a terminal's own output (#378). Takes the RAW
   // payload: main parses and gates it, so the allow-list sits on the trusted
   // side. Answers the accepted Windows path, or null.
@@ -1038,11 +756,6 @@ export const IPC_CHANNELS = {
   // receives the surface's PTY_DATA so the snapshot is ordered against it.
   REMOTE_RENDERER_REQUEST: 'remote-console:renderer-request',
   REMOTE_RENDERER_REPLY: 'remote-console:renderer-reply',
-  // Git worktree
-  GIT_WORKTREE_CREATE: 'git-worktree:create',
-  GIT_WORKTREE_REMOVE: 'git-worktree:remove',
-  GIT_WORKTREE_PROBE: 'git-worktree:probe',
-  GIT_WORKTREE_INSPECT: 'git-worktree:inspect',
 } as const;
 
 /**
@@ -1067,17 +780,6 @@ export type NotificationSoundPickResult =
   | { canceled: true }
   | { error: 'unsupported_type' | 'unreadable' | 'too_large' }
   | { dataUrl: string; extension: string; name: string };
-
-/**
- * The engine a surface actually runs on. Never trust the raw field: it is
- * persisted to a user-editable session file, and every unknown value must
- * degrade to `web` — the engine that needs no external binary and so can
- * always be rendered.
- */
-export function engineOf(surface: { type: SurfaceType; browserEngine?: BrowserEngine }): BrowserEngine {
-  if (surface.type !== 'browser') return 'web';
-  return surface.browserEngine === 'agent' ? 'agent' : 'web';
-}
 
 /** Keep Windows awake (issue #363). Owned and persisted by main's awake-manager.ts. */
 export type KeepAwakeMode = 'smart' | 'always' | 'off';

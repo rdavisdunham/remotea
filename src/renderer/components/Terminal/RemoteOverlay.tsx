@@ -10,6 +10,9 @@ import '../../styles/remote-hosts.css';
  * underneath (host process status is unknown; the displayed output is stale).
  * Nothing is typed while it shows — main drops input for a host
  * that is not connected rather than replaying it later.
+ *
+ * `data-state` (the host's connection state, or `missing`) and `data-host-id`
+ * are read by the packaged app's `--smoke` check (src/main/smoke.ts).
  */
 export default function RemoteOverlay({ hostId }: { hostId: string }) {
   const t = useT();
@@ -31,6 +34,8 @@ export default function RemoteOverlay({ hostId }: { hostId: string }) {
   let text: string;
   let action: 'retry' | null = null;
   let tone: 'info' | 'error' = 'info';
+  // What the banner is saying, for a script to read without matching translated text.
+  const state = host ? status?.state : 'missing';
   if (!host) {
     text = t('remote.overlay.missing').replace('{host}', hostId);
     tone = 'error';
@@ -73,7 +78,7 @@ export default function RemoteOverlay({ hostId }: { hostId: string }) {
     }
   }
   return (
-    <div className={`remote-overlay remote-overlay--${tone}`} role="status">
+    <div className={`remote-overlay remote-overlay--${tone}`} role="status" data-state={state} data-host-id={hostId}>
       <span className="remote-overlay__dot" />
       <span className="remote-overlay__text">{text}</span>
       {action === 'retry' && (

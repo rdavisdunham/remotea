@@ -35,7 +35,7 @@ export type AgentPresenceState = 'blocked' | 'question' | 'working' | 'idle' | '
 /** Which agent is running, and how confident we are about that. */
 export interface AgentIdentitySnapshot {
   kind: string | null;
-  source: 'shell-spec' | 'command' | 'probe' | null;
+  source: 'shell-spec' | 'command' | null;
 }
 
 /**

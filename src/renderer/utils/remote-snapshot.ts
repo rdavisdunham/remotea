@@ -35,11 +35,11 @@ import { surfaceSerializerRegistry, surfaceTerminalRegistry } from '../hooks/use
  * Written through xterm's queue to find out when the pre-request bytes have been
  * parsed. The spec allowed `''` only if an empty write's callback is ordered
  * behind earlier writes, with `'\x1b]6973;\x07'` (an OSC xterm ignores) as the
- * fallback. tests/harness/remote-fence.html measured it against real
+ * fallback. A browser test page measured it against real
  * @xterm/xterm 6.0.0 + @xterm/addon-serialize 0.14.0 in Chromium on 2026-09-29:
  * 8/8 cases passed for BOTH fences — a 20 000-line chunk, 50 small writes, and
  * nothing queued ahead — so the empty write is ordered and nothing is injected
- * into the desktop terminal's stream. Re-run the harness before an xterm bump.
+ * into the desktop terminal's stream. Measure it again before an xterm bump.
  */
 export const SNAPSHOT_FENCE = '';
 

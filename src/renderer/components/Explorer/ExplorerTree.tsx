@@ -16,11 +16,6 @@ interface ExplorerTreeProps {
   diffStats: DiffStatMap;
   /** Paths an agent's Edit/Write touched this session. Empty = no dots. */
   touched: ReadonlySet<string>;
-  /** Clicking a row's +N/-N cell opens the Diff view on it (#325). Absent =
-   *  the cell stays a plain label. */
-  onViewChanges?: (row: ExplorerRow) => void;
-  /** Tooltip for that click, already translated. */
-  viewChangesLabel?: string;
 }
 
 /**
@@ -32,21 +27,12 @@ interface ExplorerTreeProps {
  * unchanged row, which is what keeps a tree of 200 files from becoming a wall
  * of zeroes.
  */
-function DiffCell({ stat, onClick, label }: {
+function DiffCell({ stat }: {
   stat: { additions: number; deletions: number } | null;
-  onClick?: () => void;
-  label?: string;
 }): React.JSX.Element | null {
   if (!stat || (stat.additions === 0 && stat.deletions === 0)) return null;
   return (
-    <span
-      className={`explorer-row__diff${onClick ? ' explorer-row__diff--link' : ''}`}
-      title={onClick ? label : undefined}
-      // Its own click, never the row's: a click on the NAME still opens the
-      // file, and only the numbers mean "show me what changed" (#325).
-      onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
-      onDoubleClick={onClick ? (e) => e.stopPropagation() : undefined}
-    >
+    <span className="explorer-row__diff">
       {stat.additions > 0 && (
         <span className="explorer-row__diff-add">+{stat.additions}</span>
       )}
@@ -82,7 +68,7 @@ function describeRow(
 
 export function ExplorerTree({
   rows, selectedRelPath, onToggleDir, onSelect, onActivate, onContextMenu,
-  diffStats, touched, onViewChanges, viewChangesLabel,
+  diffStats, touched,
 }: ExplorerTreeProps): React.JSX.Element {
   // Roving tabIndex (ARIA tree pattern): exactly one row is a tab stop at a
   // time, everything else is -1. This is deliberately separate from
@@ -254,11 +240,7 @@ export function ExplorerTree({
               <span className="explorer-row__agent-dot" aria-hidden="true">●</span>
             )}
             <span className="explorer-row__name">{row.entry.name}</span>
-            <DiffCell
-              stat={stat}
-              onClick={onViewChanges ? () => onViewChanges(row) : undefined}
-              label={viewChangesLabel}
-            />
+            <DiffCell stat={stat} />
           </div>
         );
       })}

@@ -2,13 +2,8 @@
  * remote-insert.ts — decide what text a paste or a drop puts into a terminal.
  *
  * Lives in main because every input to the decision does: the clipboard, the
- * ssh detector, the filesystem, scp, and the user config. The renderer used to
- * drive this and paid up to four IPC round trips per Ctrl+V transcribing main's
- * own data back to it — including one on every plain text paste that could
- * never succeed. It now asks one question and types the answer.
- *
- * The ssh session is passed in rather than looked up here, so this module never
- * has to import the detector that `ipc-handlers` owns.
+ * filesystem, the host connection, and the user config. The renderer asks one
+ * question and types the answer.
  */
 
 import { clipboard, type NativeImage } from 'electron';
@@ -16,9 +11,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { windowsTerminalQuote, posixShellQuote } from './shell-quote';
-import { uploadFiles } from './remote-upload';
 import { encodeBgraPng, fitImageSize } from './clipboard-image';
-import type { DetectedSsh } from './ssh-argv';
 import type { InsertionResult } from '../shared/types';
 
 // Re-exported so callers and tests can name the contract from the module
@@ -114,12 +107,12 @@ export class SurfaceInsertionQueue {
 }
 
 
-/** Text for local paths — the behaviour a non-ssh pane has always had. */
+/** Text for paths on this computer. */
 export function localInsertionText(paths: string[]): string {
   return paths.map(windowsTerminalQuote).join(' ');
 }
 
-/** Text for paths on the far side of an ssh connection. */
+/** Text for paths on a pane's host. */
 export function remoteInsertionText(paths: string[]): string {
   return paths.map(posixShellQuote).join(' ');
 }
@@ -233,7 +226,7 @@ function trimTrailingNuls(value: string): string {
 }
 
 /**
- * Only regular files are uploadable — a directory is not something to hand scp,
+ * Only regular files are uploadable — a directory is not something to send,
  * and a clipboard entry can outlive the file it names. Anything else falls back
  * to inserting the local path, which is what cmux's `plan()` does too.
  */
@@ -246,19 +239,15 @@ function isRegularFile(candidate: string): boolean {
 }
 
 /**
- * Resolve the text to type.
- *
- * `session` is null for a local pane, which is also what a failed detection
- * looks like — either way the answer is the local path, which is merely the
- * old behaviour rather than something wrong.
+ * Resolve the text to type for a gesture whose files stay on this computer:
+ * clipboard text as-is, and files as their local paths. A pane's files go to
+ * its host through `RemoteHosts.insertionForFiles` instead.
  *
  * Pure: the clipboard read and the config lookup happen in the caller, which
  * is what lets the whole branch table be tested without an Electron window.
  */
 export async function resolveInsertion(
   source: PasteSource,
-  session: DetectedSsh | null,
-  mayUpload: boolean,
   signal?: AbortSignal,
 ): Promise<InsertionResult> {
   if (signal?.aborted) return { text: null };
@@ -268,24 +257,5 @@ export async function resolveInsertion(
 
   const localPaths = source.localPaths;
   if (localPaths.length === 0) return { text: null };
-
-  // `mayUpload` already folds in the config toggle for this gesture and the
-  // Shift modifier: both mean "give me the local path", and nothing here can
-  // tell them apart or needs to. Anything that is not a regular file is not
-  // uploadable either.
-  if (!mayUpload || !session || !localPaths.every(isRegularFile)) {
-    return { text: localInsertionText(localPaths) };
-  }
-
-  const outcome = await uploadFiles(session, localPaths, signal);
-  if (signal?.aborted) return { text: null };
-  if (!outcome.ok || outcome.remotePaths.length !== localPaths.length) {
-    // Inserting the local path here would read as success while handing the
-    // remote shell a path it cannot open.
-    return {
-      text: null,
-      failure: { destination: session.destination, detail: outcome.error ?? 'unknown error' },
-    };
-  }
-  return { text: remoteInsertionText(outcome.remotePaths) };
+  return { text: localInsertionText(localPaths) };
 }

@@ -121,8 +121,7 @@ export interface Manifest {
    * Matchers that establish this agent is on screen at all.
    *
    * A fourth identity source, weaker than a command line but available where
-   * no command line is: a pane with no shell integration whose process probe
-   * has parked. Any one hit is enough.
+   * no command line is. Any one hit is enough.
    */
   signatures: Matcher[];
   /** Evaluated highest-priority-first. */

@@ -2,8 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { MOVE_MARKER_FILE, oldProjectFileHints, oldStateNeedsMove } from '../../src/main/old-state-notice';
-import { noManifestErrors } from '../../src/main/workspace-open';
+import { MOVE_MARKER_FILE, oldStateNeedsMove } from '../../src/main/old-state-notice';
 
 const dirs: string[] = [];
 function tmp(): string {
@@ -52,33 +51,5 @@ describe('oldStateNeedsMove', () => {
     fs.mkdirSync(path.join(p.home, '.wmux'));
     fs.writeFileSync(path.join(p.home, '.wmux', 'config.toml'), '[terminal]\n');
     expect(oldStateNeedsMove(p)).toBe(false);
-  });
-});
-
-describe('old project file hints', () => {
-  it('names each old-only project file and its new name', () => {
-    const d = tmp();
-    fs.writeFileSync(path.join(d, '.wmux.json'), 'not read');
-    fs.mkdirSync(path.join(d, '.wmux'));
-    fs.writeFileSync(path.join(d, '.wmux', 'workspace.json'), 'not read');
-    const hints = oldProjectFileHints(d);
-    expect(hints).toHaveLength(2);
-    expect(hints[0]).toContain('.remotea.json');
-    expect(hints[1]).toContain('.remotea/workspace.json');
-  });
-
-  it('says nothing when the new file is there too', () => {
-    const d = tmp();
-    fs.writeFileSync(path.join(d, 'wmux.workspace.json'), '{}');
-    fs.writeFileSync(path.join(d, 'remotea.workspace.json'), '{}');
-    expect(oldProjectFileHints(d)).toEqual([]);
-  });
-
-  it('adds the hint to the no-manifest error for a folder with only an old manifest', () => {
-    const d = tmp();
-    fs.writeFileSync(path.join(d, 'wmux.workspace.json'), '{}');
-    const errors = noManifestErrors(d);
-    expect(errors[0]).toContain('no workspace manifest');
-    expect(errors[1]).toContain('rename it to remotea.workspace.json');
   });
 });

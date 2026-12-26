@@ -50,7 +50,7 @@ export function togglePromptOutlineFor(
 /**
  * Focus this pane's prompts tab, or make one.
  *
- * Focus-or-create, exactly like the diff panel, and for the same reason: the
+ * Focus-or-create: the
  * panel is a single view over one prompt log, so a second tab of it in the same
  * pane is never what the user meant — they pressed the key again because they
  * could not see the first one.

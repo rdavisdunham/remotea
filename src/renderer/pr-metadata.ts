@@ -31,7 +31,7 @@ export function applyPrCommand(
     return {
       prNumber: num ? parseInt(num) : undefined,
       // gh reports OPEN/MERGED/CLOSED; the store and the icon speak the
-      // lowercase union. `SidebarMetadata.prStatus` is a plain string, so
+      // lowercase union. `WorkspaceInfo.prStatus` is a plain string, so
       // the casing difference had nothing to catch it on the way through.
       prStatus: normalizePrStatus(status),
       prLabel: labelParts.join(' '),

@@ -203,6 +203,25 @@ describe('doctor: evaluate', () => {
     expect(byId(disabled, 'hooks.codex.trust')).toMatchObject({ level: 'warn', summary: expect.stringContaining('disabled') });
   });
 
+  it('hooks: Antigravity\'s plugin is reported missing, stale or current', () => {
+    const row = { agent: 'agy' as const, file: `${HOME}/.gemini/config/plugins/remotea/remotea-agy-hook.cjs`, present: true, expected: 1, helperPath: null };
+    const agy = (over: Record<string, unknown>) => byId(evaluate(facts({ agentHooks: [{ ...row, entries: 1, ...over }] })), 'hooks.agy');
+    expect(agy({ entries: 0, version: { installed: null, bundled: '5' } })).toMatchObject({ level: 'warn', summary: expect.stringContaining('Antigravity has no remotea hooks'), fix: 'remotea hooks install' });
+    expect(agy({ version: { installed: '4', bundled: '5' } })).toMatchObject({ level: 'warn', summary: 'Antigravity plugin 4 is stale (this build ships 5)', fix: 'remotea hooks install' });
+    expect(agy({ version: { installed: '5', bundled: '5' } })).toMatchObject({ level: 'ok', summary: 'Antigravity: 1 remotea hook plugin, current' });
+    expect(agy({ present: false, entries: 0 })).toMatchObject({ level: 'ok', summary: 'Antigravity not installed here' });
+  });
+
+  it('targets: a target that enables Antigravity has its agy launcher checked', () => {
+    const f = facts();
+    const items = evaluate(facts({
+      targets: [{ ...f.targets[0], launch: { agy: {} } }],
+      readiness: [{ ...f.readiness[0], harnesses: [], enabled: ['agy'], launch: { agy: { ready: false, version: null, error: '`agy` is not on the login shell\'s PATH' } } }],
+    }));
+    expect(byId(items, 'target.proj.launch.agy')).toMatchObject({ level: 'fail', summary: expect.stringContaining("not on the login shell's PATH") });
+    expect(items.find((i) => i.id === 'target.proj.launch')).toBeUndefined();
+  });
+
   it('targets: an unprobed launcher warns with --probe, a broken one fails, a verify program off the service PATH fails, no MCP warns', () => {
     const f = facts();
     const unprobed = evaluate(facts({ targets: f.targets, readiness: [{ ...f.readiness[0], launch: { claude: { ready: false, version: null, error: 'not probed yet' } } }] }));

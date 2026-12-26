@@ -12,13 +12,11 @@ const sections = {
   Terminal: 'TerminalSettings',
   Prompts: 'PromptSettings',
   Notifications: 'NotificationSettings',
-  Browser: 'BrowserSettings',
   Profiles: 'QuickLaunchSettings',
   Shortcuts: 'KeyboardSettings',
   Remote: 'RemoteConsoleSettings',
   Changelog: 'ChangelogSettings',
   Help: 'HelpSettings',
-  Agents: 'AgentIntegrationSettings',
 };
 // Related components own controls that remain reachable from these sections.
 const relatedSources = {
@@ -90,7 +88,7 @@ const source = ts.createSourceFile(
   true,
 );
 const fields = {};
-const preferenceInterface = /^(Appearance|Sidebar|Workspace|Terminal|Notification|Browser|Prompt|Keyboard)Prefs$/;
+const preferenceInterface = /^(Appearance|Sidebar|Workspace|Terminal|Notification|Prompt|Keyboard)Prefs$/;
 for (const node of source.statements) {
   if (!ts.isInterfaceDeclaration(node) || !preferenceInterface.test(node.name.text)) continue;
   fields[node.name.text] = node.members

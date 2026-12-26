@@ -8,16 +8,59 @@
  *
  * Pure, and deliberately free of every Electron and Node API so it can be
  * exercised straight from vitest. It is also the single place where "is this an
- * agent?" is decided, so the three sources that feed it (the shell-integration
- * preexec report, the pane's own shell spec, the process probe) cannot drift
- * into three different answers about the same string.
+ * agent?" is decided.
  *
  * The refusals matter as much as the matches. An interpreter handed an inline
  * program can mention anything: `python -c "…" /tmp/codex` has an argument that
  * looks exactly like an agent path. A wrong answer here does not fail loudly —
  * it mislabels a pane, and every layer above trusts the label.
  */
-import { splitCommandLine, normalizedExecutableName } from './ssh-argv';
+/** `C:\\npm\\claude.exe` -> `claude`; `/usr/bin/claude` -> `claude`. */
+export function normalizedExecutableName(executable: string): string {
+  const trimmed = executable.trim();
+  if (!trimmed) return '';
+  const base = trimmed.split(/[\\/]/).pop() ?? trimmed;
+  return base.toLowerCase().replace(/\.exe$/, '');
+}
+
+/**
+ * Split a raw command-line string into an argv.
+ *
+ * Windows quoting only: double quotes group, and a doubled `""` inside a quoted
+ * run is a literal quote. Single quotes are NOT grouping characters here: on
+ * Windows they reach the process verbatim, so they are kept rather than
+ * silently stripped.
+ */
+export function splitCommandLine(commandLine: string): string[] {
+  const argv: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  let hasContent = false;
+
+  for (let i = 0; i < commandLine.length; i++) {
+    const ch = commandLine[i];
+    if (ch === '"') {
+      if (inQuotes && commandLine[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+        hasContent = true;
+      }
+      continue;
+    }
+    if (!inQuotes && /\s/.test(ch)) {
+      if (hasContent) argv.push(current);
+      current = '';
+      hasContent = false;
+      continue;
+    }
+    current += ch;
+    hasContent = true;
+  }
+  if (hasContent) argv.push(current);
+  return argv;
+}
 
 /**
  * Canonical agent kind → every executable name that means it.
@@ -72,9 +115,6 @@ const MAX_UNWRAP_DEPTH = 8;
 
 /**
  * A token → the lowercase, path-free, extension-free name to look up.
- *
- * Reuses normalizedExecutableName so the ssh detector and this module agree on
- * what "the executable part of a token" means.
  */
 function executableKey(token: string): string {
   return normalizedExecutableName(token).replace(STRIPPED_EXTENSIONS, '');

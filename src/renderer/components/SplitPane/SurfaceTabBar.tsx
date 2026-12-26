@@ -7,7 +7,7 @@ import { useRemoteHosts } from '../../remote-sessions/status';
 import { latestRemoteViews, subscribeRemoteViews } from '../../remote-sessions/registry-cache';
 import { eridaniLinkForSurface, eridaniTabTitle, type EridaniTabLink } from '../../../shared/eridani-deep-link';
 import { createPortal } from 'react-dom';
-import { SurfaceRef, SurfaceId, PaneId, QuickLaunchProfile, ShellInfo } from '../../../shared/types';
+import { SurfaceRef, SurfaceId, PaneId, QuickLaunchProfile } from '../../../shared/types';
 import { useStore } from '../../store';
 import { useT } from '../../i18n';
 import { ShortcutAction, ShortcutBinding } from '../../store/settings-slice';
@@ -37,10 +37,7 @@ interface SurfaceTabBarProps {
   onNew: () => void;
   /** Open a copy of the active tab in this pane (`+` dropdown). */
   onDuplicate?: () => void;
-  onNewTyped?: (type: 'terminal' | 'browser' | 'markdown' | 'prompts' | 'git') => void;
-  /** Detected shells surfaced in the `+` caret dropdown (PR #43). */
-  shells?: ShellInfo[];
-  onNewShell?: (shell: ShellInfo) => void;
+  onNewTyped?: (type: 'terminal' | 'markdown' | 'prompts') => void;
   /** Quick-launch profiles surfaced in the `+` caret dropdown (issue #32). */
   profiles?: QuickLaunchProfile[];
   onNewProfile?: (profile: QuickLaunchProfile) => void;
@@ -63,16 +60,12 @@ function openEridani(link: EridaniTabLink): void {
   window.remotea?.system?.openExternal?.(link.url);
 }
 
-function surfaceIcon(type: string, isAgent: boolean): string {
-  if (isAgent) return '>_';
+function surfaceIcon(type: string): string {
   switch (type) {
     case 'terminal': return '>';
-    case 'browser': return '◎';
     case 'markdown': return '¶';
-    case 'diff': return '±';
     case 'code': return '{}';
     case 'prompts': return '❯';
-    case 'git': return '⑂';
     default: return '○';
   }
 }
@@ -89,8 +82,6 @@ export default function SurfaceTabBar({
   onNew,
   onDuplicate,
   onNewTyped,
-  shells,
-  onNewShell,
   profiles,
   onNewProfile,
   onClosePane,
@@ -109,7 +100,6 @@ export default function SurfaceTabBar({
   const t = useT();
   const splitRightBinding = useStore((s) => s.shortcuts.splitRight);
   const splitDownBinding = useStore((s) => s.shortcuts.splitDown);
-  const inAppBrowser = useStore((s) => s.browserPrefs.inAppBrowser);
   const [draggingSurfaceId, setDraggingSurfaceId] = useState<SurfaceId | null>(null);
   const [insertIndex, setInsertIndex] = useState<number | null>(null);
   const [renamingId, setRenamingId] = useState<SurfaceId | null>(null);
@@ -167,12 +157,10 @@ export default function SurfaceTabBar({
   const newCaretRef = useRef<HTMLButtonElement>(null);
   const layoutCaretRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const agentMeta = useStore((state) => state.agentMeta);
   const activeWorkspaceId = useStore((state) => state.activeWorkspaceId);
   const workspaces = useStore((state) => state.workspaces);
   const renameSurface = useStore((state) => state.renameSurface);
   const surfaceProgress = useStore((state) => state.surfaceProgress);
-  const getAgentMeta = (surfaceId: string) => agentMeta.get(surfaceId as any);
   // The OSC 0/2 title the pane's program set, when the tab has no name of its
   // own (issue #221). Gated on terminalPrefs.oscTitleTabs inside the hook.
   const oscTitleFor = useOscTitleLookup();
@@ -329,7 +317,7 @@ export default function SurfaceTabBar({
     };
   }, [openMenu]);
 
-  const pickNew = useCallback((type: 'terminal' | 'browser' | 'markdown' | 'prompts' | 'git') => {
+  const pickNew = useCallback((type: 'terminal' | 'markdown' | 'prompts') => {
     setOpenMenu(null);
     if (onNewTyped) onNewTyped(type);
     else onNew();
@@ -339,11 +327,6 @@ export default function SurfaceTabBar({
     setOpenMenu(null);
     onDuplicate?.();
   }, [onDuplicate]);
-
-  const pickShell = useCallback((shell: ShellInfo) => {
-    setOpenMenu(null);
-    onNewShell?.(shell);
-  }, [onNewShell]);
 
   const pickProfile = useCallback((profile: QuickLaunchProfile) => {
     setOpenMenu(null);
@@ -424,8 +407,6 @@ export default function SurfaceTabBar({
           const workspace = workspaces.find((workspace) => getAllPaneIds(workspace.splitTree).some((id) => findLeaf(workspace.splitTree, id)?.surfaces.some((tab) => tab.id === surface.id)));
           const source = surface.codeRootSurfaceId ? workspaces.flatMap((workspace) => getAllPaneIds(workspace.splitTree).flatMap((id) => findLeaf(workspace.splitTree, id)?.surfaces ?? [])).find((tab) => tab.id === surface.codeRootSurfaceId) : surface;
           const tabLocation = decodeLaunch(source?.shell || source?.resolvedShell || workspace?.shell).location;
-          const agentMeta = getAgentMeta(surface.id);
-          const isAgent = !!agentMeta;
           const isRenaming = renamingId === surface.id;
           const progress = surfaceProgress[surface.id];
           // A blocked agent in a BACKGROUND tab was invisible: the sidebar says
@@ -434,7 +415,7 @@ export default function SurfaceTabBar({
           const currentState = chatActivityState(serverSession, tabAgentState(surface.id) ?? undefined);
           const agentState = currentState === 'needs_you' ? 'blocked' : currentState;
           const chat = chatAttentionFor(surface.id);
-          const tabLabel = getSurfaceLabel(surface, agentMeta?.label, workspaceShell, t, oscTitleFor(surface.id));
+          const tabLabel = getSurfaceLabel(surface, workspaceShell, t, oscTitleFor(surface.id));
           // The name leads. Where the tab runs is a short tag after it, and
           // only for a host: "this computer" is the unmarked case.
           const hostTag = (surface.type === 'terminal' || surface.type === 'code') && tabLocation.kind === 'remote'
@@ -448,11 +429,10 @@ export default function SurfaceTabBar({
                 draggingSurfaceId === surface.id ? 'surface-tab--dragging' : '',
                 insertIndex === index ? 'surface-tab--insert-before' : '',
                 insertIndex === index + 1 && index === surfaces.length - 1 ? 'surface-tab--insert-after' : '',
-                isAgent ? 'surface-tab--agent' : '',
               ].filter(Boolean).join(' ')}
               data-chat-unread={chat.unread ? "true" : undefined}
               data-agent-state={agentState ?? undefined}
-              title={[tabLabel, `${surface.type === 'browser' ? t('execution.browser') : executionLocationText(t, tabLocation, hostRecords)}${surface.currentCwd || surface.cwd ? ` · ${surface.currentCwd || surface.cwd}` : ''}`].join('\n')}
+              title={[tabLabel, `${executionLocationText(t, tabLocation, hostRecords)}${surface.currentCwd || surface.cwd ? ` · ${surface.currentCwd || surface.cwd}` : ''}`].join('\n')}
               role="tab"
               aria-selected={isActive}
               onClick={() => { if (surface.type === 'terminal') window.remotea.pty.selected(surface.id); markChatRead(surface.id); onSelect(index); }}
@@ -503,7 +483,7 @@ export default function SurfaceTabBar({
               }}
             >
               {chat.unread && <span className="chat-unread-dot" title="Unread chat" aria-label="Unread chat">●</span>}
-              <span className="surface-tab__icon">{surfaceIcon(surface.type, isAgent)}</span>
+              <span className="surface-tab__icon">{surfaceIcon(surface.type)}</span>
               {isRenaming ? (
                 <input
                   ref={renameInputRef}
@@ -566,7 +546,7 @@ export default function SurfaceTabBar({
       </div>
 
       <div className="surface-tab-bar__cluster">
-        {/* New (split-button): main click = default terminal, caret = type/shell/profile menu */}
+        {/* New (split-button): main click = default terminal, caret = type/profile menu */}
         <div className="surface-tab-bar__group">
           <button
             className="surface-tab-bar__ctl surface-tab-bar__ctl--new"
@@ -646,33 +626,14 @@ export default function SurfaceTabBar({
                   <div className="surface-tab-menu__sep" role="separator" />
                 </>
               )}
-              {shells && shells.length > 0 ? (
-                <>
-                  {shells.map((shell) => (
-                    <button key={shell.command} role="menuitem" onClick={() => pickShell(shell)}>
-                      <span className="surface-tab-menu__icon">{surfaceIcon('terminal', false)}</span> {shell.name}
-                    </button>
-                  ))}
-                  <div className="surface-tab-menu__sep" role="separator" />
-                </>
-              ) : (
-                <button role="menuitem" onClick={() => pickNew('terminal')}>
-                  <span className="surface-tab-menu__icon">{surfaceIcon('terminal', false)}</span> {t('surfaceLabel.terminal', 'Terminal')}
-                </button>
-              )}
-              {inAppBrowser && (
-                <button role="menuitem" onClick={() => pickNew('browser')}>
-                  <span className="surface-tab-menu__icon">{surfaceIcon('browser', false)}</span> {t('surfaceLabel.browser', 'Browser')}
-                </button>
-              )}
+              <button role="menuitem" onClick={() => pickNew('terminal')}>
+                <span className="surface-tab-menu__icon">{surfaceIcon('terminal')}</span> {t('surfaceLabel.terminal', 'Terminal')}
+              </button>
               <button role="menuitem" onClick={() => pickNew('markdown')}>
-                <span className="surface-tab-menu__icon">{surfaceIcon('markdown', false)}</span> {t('surfaceLabel.markdown', 'Markdown')}
+                <span className="surface-tab-menu__icon">{surfaceIcon('markdown')}</span> {t('surfaceLabel.markdown', 'Markdown')}
               </button>
               <button role="menuitem" onClick={() => pickNew('prompts')}>
-                <span className="surface-tab-menu__icon">{surfaceIcon('prompts', false)}</span> {t('surfaceLabel.prompts', 'Prompts')}
-              </button>
-              <button role="menuitem" onClick={() => pickNew('git')}>
-                <span className="surface-tab-menu__icon">{surfaceIcon('git', false)}</span> {t('surfaceLabel.git', 'Git')}
+                <span className="surface-tab-menu__icon">{surfaceIcon('prompts')}</span> {t('surfaceLabel.prompts', 'Prompts')}
               </button>
               {profiles && profiles.length > 0 && (
                 <>
@@ -683,17 +644,11 @@ export default function SurfaceTabBar({
                       role="menuitem"
                       className="surface-tab-menu__profile"
                       onClick={() => pickProfile(profile)}
-                      title={profile.source === 'project'
-                        ? t('surfaceTab.profileProject', 'Project profile (.remotea.json)')
-                        : t('surfaceTab.profileGlobal', 'Global profile')}
                     >
                       <span className="surface-tab-menu__icon">
-                        {profile.icon || surfaceIcon(profile.type, false)}
+                        {profile.icon || surfaceIcon(profile.type)}
                       </span>
                       <span className="surface-tab-menu__profile-name">{profile.name}</span>
-                      {profile.source === 'project' && (
-                        <span className="surface-tab-menu__badge">{t('surfaceTab.profileBadge', 'project')}</span>
-                      )}
                     </button>
                   ))}
                 </>

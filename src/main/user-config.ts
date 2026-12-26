@@ -42,11 +42,6 @@
  *   mode = "smart"             # smart (while an agent reports working) | always | off
  *   prevent-display-sleep = false   # also keep the screen on
  *
- *   [browser]
- *   dev-ports = [8501, 4321]   # extra dev-server ports, merged with built-in defaults
- *   auto-open = true           # auto-navigate the browser to a newly-detected dev port
- *   default-url = "http://localhost:3000"   # start page for a workspace's browser panel
- *
  *   [remote]
  *   upload-on-paste = true     # scp a pasted image to the host an ssh pane is on
  *   upload-on-drop  = true     # same for a dropped file; hold Shift to invert per-drop
@@ -129,18 +124,6 @@ export interface UserConfig {
       preventDisplaySleep?: boolean;
     };
   };
-  /** Browser surface behavior — dev-server port detection & auto-navigation. */
-  browser?: {
-    /** Extra ports (merged with the built-in defaults) that count as dev servers. */
-    devPorts?: number[];
-    /** Auto-navigate the workspace browser to a newly-detected dev port (default true). */
-    autoOpen?: boolean;
-    /**
-     * Start page for a workspace's browser panel (issue #212). Distinct from
-     * the search engine, which decides where a typed non-URL goes.
-     */
-    defaultUrl?: string;
-  };
   /**
    * Remote file upload — what paste and drop do when the pane is inside ssh.
    * Both default to true; set either to false to keep the older behaviour of
@@ -170,15 +153,15 @@ export interface UserConfig {
   errors?: string[];
 }
 
-export function getConfigPath(): string {
+function getConfigPath(): string {
   const home = os.homedir();
   return path.join(home, '.remotea', 'config.toml');
 }
 
 /**
  * Complaints already made, so the log is not spammed. loadUserConfig() is called
- * on every WSL pane spawn (pty-manager.ts) as well as at startup and on reload —
- * without this a single bad file would warn once per pane for the life of the app.
+ * at startup, on reload and by several handlers — without this a single bad
+ * file would warn again on each call for the life of the app.
  */
 const warnedConfigProblems = new Set<string>();
 
@@ -191,8 +174,8 @@ export function resetConfigWarnings(): void {
   clearUserConfigCache();
 }
 
-// A read or parse failure discards the WHOLE file: every [terminal], [keys],
-// [browser] and [appearance] section silently reverts to its default. The errors
+// A read or parse failure discards the WHOLE file: every [terminal], [keys]
+// and [appearance] section silently reverts to its default. The errors
 // were always returned to the caller and printed by `remotea config show`, but
 // nothing ever told you to go and look — so a typo presented as "my setting has
 // no effect", with no way to tell a mis-set value from an unread file.
@@ -291,15 +274,6 @@ function asStringArray(v: TomlValue | undefined): string[] | undefined {
   const out: string[] = [];
   for (const item of v) {
     if (typeof item === 'string') out.push(item);
-  }
-  return out.length ? out : undefined;
-}
-
-function asNumberArray(v: TomlValue | undefined): number[] | undefined {
-  if (!Array.isArray(v)) return undefined;
-  const out: number[] = [];
-  for (const item of v) {
-    if (typeof item === 'number' && Number.isFinite(item)) out.push(item);
   }
   return out.length ? out : undefined;
 }
@@ -540,66 +514,6 @@ function mapKeepAwake(workspace: TomlTable, errors: string[]): KeepAwakeConfig |
   return Object.keys(out).length ? out : undefined;
 }
 
-// Browser dev-port detection: `[browser] dev-ports = [...]`, `auto-open = bool`,
-// plus the panel's start page `default-url` (issue #212).
-function mapBrowserSection(root: TomlTable, errors: string[]): NonNullable<UserConfig['browser']> | undefined {
-  const browser = asTable(root.browser);
-  if (!browser) return undefined;
-
-  const out: NonNullable<UserConfig['browser']> = {};
-
-  const devPortsRaw = browser['dev-ports'] ?? browser.devPorts;
-  if (devPortsRaw !== undefined) {
-    const nums = asNumberArray(devPortsRaw);
-    if (nums) {
-      // Keep integer ports in the valid TCP range; drop the rest with a warning.
-      const valid = nums.filter(p => Number.isInteger(p) && p >= 1 && p <= 65535);
-      if (valid.length) out.devPorts = valid;
-      if (valid.length !== nums.length) {
-        errors.push('browser.dev-ports: dropped entries outside 1-65535 or non-integer');
-      }
-    } else {
-      errors.push('browser.dev-ports: expected an array of port numbers');
-    }
-  }
-
-  const autoOpen = asBool(browser['auto-open'] ?? browser.autoOpen);
-  if (autoOpen !== undefined) out.autoOpen = autoOpen;
-
-  const defaultUrl = mapDefaultUrl(browser['default-url'] ?? browser.defaultUrl, errors);
-  if (defaultUrl !== undefined) out.defaultUrl = defaultUrl;
-
-  return Object.keys(out).length ? out : undefined;
-}
-
-/** `[browser] default-url` (issue #212). Returns undefined when nothing valid was set. */
-function mapDefaultUrl(raw: TomlValue | undefined, errors: string[]): string | undefined {
-  if (raw === undefined) return undefined;
-  const url = asString(raw)?.trim();
-  if (url === undefined) {
-    errors.push('browser.default-url: expected a string');
-    return undefined;
-  }
-  // Explicitly empty is a valid answer — "no start page of my own". Carried
-  // rather than dropped so `remotea reload-config` can UNSET it; dropping it would
-  // leave the previous value in place until restart.
-  if (url === '') return '';
-  // A bare `localhost:3000` or `example.com` is the likeliest thing to type
-  // here, and a webview handed one loads nothing and says nothing. Naming a
-  // scheme is the whole fix, so say that rather than just refusing.
-  //
-  // The `//` is load-bearing, not decoration: `localhost:3000` satisfies a
-  // scheme-shaped `^[a-z][a-z0-9+.-]*:` perfectly — `localhost` IS a legal
-  // scheme name — so a check without it accepts exactly the mistake it was
-  // written to catch. `about:` is allowed beside it because `about:blank` is a
-  // reasonable thing to want and is the one common URL with no authority.
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && !/^about:/i.test(url)) {
-    errors.push(`browser.default-url: "${url}" has no scheme — write http:// or https://`);
-    return undefined;
-  }
-  return url;
-}
-
 /**
  * Remote upload: `[remote] upload-on-paste = bool`, `upload-on-drop = bool`.
  *
@@ -671,9 +585,6 @@ function mapToConfig(root: TomlTable, errors: string[]): UserConfig {
 
   const workspace = mapWorkspaceSection(root, errors);
   if (workspace) out.workspace = workspace;
-
-  const browser = mapBrowserSection(root, errors);
-  if (browser) out.browser = browser;
 
   const remote = mapRemoteSection(root, errors);
   if (remote) out.remote = remote;

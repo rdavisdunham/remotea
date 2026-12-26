@@ -9,13 +9,14 @@
 
 import { SurfaceId } from '../shared/types';
 import { mapSurfaces } from './claude-resume';
+import { AGY_CONVERSATION_ID_RE } from '../shared/remote-host-protocol';
 
 /**
  * agy conversation ids are UUIDs. Strict on purpose: the value arrives over the
  * pipe and ends up on a restored pane's command line, and nothing about a
  * conversation id needs more than hex and dashes.
  */
-export const AGY_CONVERSATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export { AGY_CONVERSATION_ID_RE };
 export function isValidAgyConversationId(id: unknown): id is string {
   return typeof id === 'string' && AGY_CONVERSATION_ID_RE.test(id);
 }

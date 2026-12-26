@@ -30,9 +30,7 @@ export function chromiumDataDir(appDataDir: string): string {
 
 /**
  * The profile entries carried over. Local Storage is where the renderer keeps
- * most preferences; Network + Local State are the browser panel's cookies and
- * the key they are encrypted with (one is useless without the other); the rest
- * is site storage a signed-in panel page relies on. Caches are left behind —
+ * most preferences. Caches are left behind —
  * Chromium rebuilds them, and they are most of the size.
  */
 export const MIGRATED_ENTRIES = ['Local Storage', 'IndexedDB', 'Network', 'Local State', 'Preferences', 'WebStorage'] as const;

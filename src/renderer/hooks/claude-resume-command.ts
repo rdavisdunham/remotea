@@ -5,6 +5,7 @@
 // guard, which is the one piece that genuinely has to be process-wide.
 
 import { mergeResume, type ResumableAgent } from './agent-launcher';
+import { AGY_CONVERSATION_ID_RE } from '../../shared/remote-host-protocol';
 
 /** Mirrors CLAUDE_SESSION_ID_RE in src/main/claude-resume.ts. */
 const SESSION_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
@@ -129,9 +130,8 @@ export function withClaudeResume(opts: {
   if (opts.agySessionId) {
     // One provider per tab, as for Codex and OpenCode.
     if (claudeSessionId || opts.codexSessionId || opts.opencodeSessionId || opts.ompSessionId || !opts.agyEnabled) return base;
-    // Mirrors AGY_CONVERSATION_ID_RE in src/main/agy-resume.ts — re-checked
-    // because session.json is a file the user can edit.
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(opts.agySessionId)) return base;
+    // Re-checked because session.json is a file the user can edit.
+    if (!AGY_CONVERSATION_ID_RE.test(opts.agySessionId)) return base;
     return applyResume(base, surfaceId, 'agy', opts.agySessionId);
   }
   if (opts.opencodeSessionId) {

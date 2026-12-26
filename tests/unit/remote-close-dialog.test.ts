@@ -17,7 +17,7 @@ import { useRemoteHosts } from '../../src/renderer/remote-sessions/status';
 import RemoteCloseDialog from '../../src/renderer/components/RemoteCloseDialog';
 import type { RemoteRegistryView } from '../../src/shared/remote-hosts-types';
 import type { SessionRecord } from '../../src/shared/remote-host-protocol';
-import type { SplitNode, SurfaceRef, WorkspaceId } from '../../src/shared/types';
+import type { SplitNode, SurfaceRef, WorkspaceId, WorkspaceInfo } from '../../src/shared/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -79,13 +79,28 @@ const serverCloseSent = () => calls.groupClose.length > 0 || calls.close.length 
 
 let wsId: WorkspaceId;
 
+/**
+ * The store adds no terminal that names no host, so a workspace holding a tab
+ * of this computer is put in the state directly: how such a tab closes beside
+ * remote ones is still covered here.
+ */
+let seeded = 0;
+function seedWorkspace(ws: Pick<WorkspaceInfo, 'title' | 'splitTree'> & Partial<WorkspaceInfo>): WorkspaceId {
+  const id = `ws-seeded-${++seeded}` as WorkspaceId;
+  useStore.setState((st) => ({
+    workspaces: [...st.workspaces, { pinned: false, shell: '', unreadCount: 0, ...ws, id } as WorkspaceInfo],
+    activeWorkspaceId: st.activeWorkspaceId ?? id,
+  }));
+  return id;
+}
+
 beforeEach(() => {
   installBridge();
   setLatestRemoteViews([registry()]);
   useStore.setState({ workspaces: [], activeWorkspaceId: null, pendingRemoteClose: [], pendingCloseWorkspaceIds: [] });
   // The shipped default: the local-close confirmation is OFF.
   useStore.getState().setWorkspacePrefs({ confirmWorkspaceClose: false, defaultShell: '' });
-  wsId = useStore.getState().createWorkspace({
+  wsId = seedWorkspace({
     title: 'Eridani',
     splitTree: { type: 'branch', direction: 'horizontal', ratio: 0.5, children: [leaf('pane-1', [term('surf-a'), term('surf-b')]), leaf('pane-2', [term('surf-loc', 'pwsh.exe')])] } as SplitNode,
     remoteGroups: { desk: GROUP },
@@ -143,7 +158,7 @@ describe('ordinary close gestures on a remote workspace', () => {
   });
 
   it('a purely local workspace is unchanged: closes immediately with the pref off', () => {
-    const local = useStore.getState().createWorkspace({ title: 'Local', splitTree: leaf('pane-l', [term('surf-l1', 'pwsh.exe')]) });
+    const local = seedWorkspace({ title: 'Local', splitTree: leaf('pane-l', [term('surf-l1', 'pwsh.exe')]) });
     useStore.getState().requestCloseWorkspace(local);
     expect(useStore.getState().workspaces.some((w) => w.id === local)).toBe(false);
     expect(useStore.getState().pendingRemoteClose).toEqual([]);
@@ -302,9 +317,7 @@ describe('quitting the desktop', () => {
     // RemoteHosts.detachAllNow over a fake client map: detach only, no close / groupClose intent.
     const hosts = { clients: new Map([['desk', client]]) };
     const remote = { detachAllNow: () => RemoteHosts.prototype.detachAllNow.call(hosts as never) };
-    const local = { killAll: vi.fn() };
-    new TerminalRouter(local as never, remote as never).killAll();
-    expect(local.killAll).toHaveBeenCalled();
+    new TerminalRouter(remote as never).killAll();
     expect(client.detachNow).toHaveBeenCalled();
     expect(client.kill).not.toHaveBeenCalled();
     expect(client.intent).not.toHaveBeenCalled();

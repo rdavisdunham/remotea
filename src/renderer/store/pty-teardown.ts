@@ -12,7 +12,7 @@
  * The fix routes teardown through the store STATE TRANSITIONS (the single chokepoint
  * every close funnels through) instead of the UI. These helpers are those hooks.
  *
- * No-op for non-terminal surfaces (browser/markdown/diff have no PTY) and in
+ * No-op for non-terminal surfaces (markdown/diff have no PTY) and in
  * non-Electron contexts (unit tests, where `window` is undefined) so the store
  * stays testable in Node.
  */
@@ -34,9 +34,7 @@ import { isRemoteShellSpec, parseRemoteShellSpec } from '../../shared/remote-she
  */
 export const SURFACE_CLOSED_EVENT = 'remotea:surface-closed';
 
-/** Kill the PTY backing a single terminal surface. Idempotent — the main-process
- *  `PtyManager.kill` no-ops on an unknown/already-dead id, so double-calls (e.g.
- *  a legacy UI kill + the store kill) are harmless. */
+/** Kill the PTY backing a single terminal surface. */
 export function killSurfacePty(surface: Pick<SurfaceRef, 'id' | 'type'> & { shell?: string }): void {
   announceSurfaceClosed(surface.id);
   if (surface.type !== 'terminal') return;
@@ -61,7 +59,7 @@ export function forgetSurfaceLocally(surfaceId: string): void {
   announceSurfaceClosed(surfaceId);
 }
 
-/** Fired for every surface type: a browser or markdown tab has no PTY but may
+/** Fired for every surface type: a markdown tab has no PTY but may
  *  still own per-surface state somebody has to drop. */
 function announceSurfaceClosed(surfaceId: string): void {
   try {

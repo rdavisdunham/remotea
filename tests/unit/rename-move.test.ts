@@ -46,7 +46,6 @@ function setup() {
 function deps(over: Partial<DesktopMoveDeps> & Pick<DesktopMoveDeps, 'home' | 'appDataDir'>): DesktopMoveDeps {
   return {
     registry: null,
-    agentConfigs: () => [{ step: 'agent configs', status: 'done', detail: 'ok' }],
     oldPlugins: () => [],
     confirmRemovePlugins: () => false,
     now: () => new Date('2026-11-18T00:00:00Z'),
@@ -113,18 +112,15 @@ describe('runDesktopMove', () => {
     expect(fs.existsSync(path.join(appDataDir, MOVE_MARKER_FILE))).toBe(true);
   });
 
-  it('still writes the marker when one agent config fails, and reports it', async () => {
+  it('finishes with the registry and old-plugin steps only: no agent config step', async () => {
     const { home, appDataDir } = setup();
-    const r = await runDesktopMove(deps({
-      home, appDataDir,
-      agentConfigs: () => [{ step: 'agent configs (Qwen Code)', status: 'failed', detail: 'write failed: EACCES' }],
-    }));
+    const r = await runDesktopMove(deps({ home, appDataDir }));
     expect(r.ok).toBe(true);
-    expect(fs.existsSync(path.join(appDataDir, MOVE_MARKER_FILE))).toBe(true);
-    expect(formatMoveResult(r)).toContain('failed  agent configs (Qwen Code)');
+    expect(r.steps.map((s) => s.step).filter((step) => /agent/i.test(step))).toEqual([]);
+    expect(r.steps.slice(-3).map((s) => s.step)).toEqual(['right-click entry', 'old plugin files', 'marker']);
   });
 
-  it('moves the right-click entry only where it runs remotea', async () => {
+  it('removes the old right-click entry only where it runs remotea, and registers nothing in its place', async () => {
     const { home, appDataDir } = setup();
     const commands: Record<string, string | null> = {
       Directory: '"C:\\Users\\x\\AppData\\Local\\Programs\\remotea\\remotea.exe" "%V"',
@@ -132,17 +128,17 @@ describe('runDesktopMove', () => {
       Drive: null,
     };
     const removed: string[] = [];
-    const installNew = vi.fn();
     const registry: MoveRegistry = {
       roots: Object.keys(commands),
       oldCommand: (root) => commands[root],
       removeOld: (root) => { removed.push(root); },
-      installNew,
     };
     const r = await runDesktopMove(deps({ home, appDataDir, registry }));
     expect(removed).toEqual(['Directory']);
-    expect(installNew).toHaveBeenCalledTimes(1);
-    expect(r.steps.find((s) => s.step === 'right-click entry')?.detail).toContain('not remotea\'s');
+    const detail = r.steps.find((s) => s.step === 'right-click entry')?.detail;
+    expect(detail).toContain('removed shell\\wmux for Directory');
+    expect(detail).not.toContain('shell\\remotea');
+    expect(detail).toContain('not remotea\'s');
   });
 
   it('keeps old plugin files when the answer is no, and lists them', async () => {

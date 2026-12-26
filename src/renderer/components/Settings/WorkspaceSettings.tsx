@@ -108,18 +108,6 @@ export default function WorkspaceSettings() {
   // next to its button — unlike "+ Save as new preset", overwriting an
   // existing row changes data invisibly (the row itself doesn't change shape).
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
-  // The picker is a convenience on top of the text field, not a replacement for
-  // it — what it returns is always an absolute path, and the field is also the
-  // only way to express `~` or `%USERPROFILE%\dev`, which is what makes a
-  // synced settings.json work on a second machine.
-  const pickDefaultCwd = () => {
-    if (decodeLaunch(workspacePrefs.defaultShell).location.kind === 'remote') return;
-    void (async () => {
-      const res = await window.remotea?.system?.pickFolder?.();
-      if (!res || res.canceled || !res.path) return;
-      setWorkspacePrefs({ defaultCwd: res.path });
-    })();
-  };
   // Keyed by `${layoutId}:${paneId}`, not paneId alone — saving the same
   // workspace as a preset twice keeps the live pane ids on both copies
   // (freezeSurfaceCwds doesn't remint them), so a bare paneId key would flash
@@ -258,7 +246,7 @@ export default function WorkspaceSettings() {
       <p className="settings-hint">
         {t(
           'settings.workspacePanel.confirmAppCloseHint',
-          "Ask before the window's × button or Alt+F4 quits remotea — closing the window ends every terminal session in it, agents included. Updates, restarts and Windows shutdown never prompt.",
+          "Ask before closing this window with × or Alt+F4. Terminals on remote hosts detach and keep running; closing the window does not ask them to stop. Updates, restarts and Windows shutdown never prompt.",
         )}
       </p>
 
@@ -315,7 +303,7 @@ export default function WorkspaceSettings() {
       <p className="settings-hint">
         {t(
           'settings.workspacePanel.restoreClaudeSessionsHint',
-          'When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. Panes whose conversation Claude no longer has are skipped, and a Claude you exited cleanly is not resumed.',
+          'When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. A Claude you exited cleanly is not resumed.',
         )}
       </p>
 
@@ -329,7 +317,7 @@ export default function WorkspaceSettings() {
         />
       </div>
       <p className="settings-hint">
-        {t('settings.workspacePanel.restoreCodexSessionsHint', 'Reopens the exact Codex conversation in each restored tab. Enable this, then launch codex in a new remotea terminal. Requires Node.js and the native Windows Codex CLI in PowerShell or Command Prompt. Sessions you exit normally are not reopened.')}
+        {t('settings.workspacePanel.restoreCodexSessionsHint', 'Reopens the exact Codex conversation in each restored tab. It runs `codex resume` there. The agent hooks installed on the terminal\'s host record which conversation a tab has. Sessions you exit normally are not reopened.')}
       </p>
 
       <div className="settings-row">
@@ -368,7 +356,7 @@ export default function WorkspaceSettings() {
         />
       </div>
       <p className="settings-hint">
-        {t('settings.workspacePanel.restoreQwenSessionsHint', "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. Tabs whose session Qwen no longer has are skipped, and a Qwen you exited cleanly is not resumed.")}
+        {t('settings.workspacePanel.restoreQwenSessionsHint', "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. A Qwen you exited cleanly is not resumed.")}
       </p>
 
       <div className="settings-row">
@@ -381,7 +369,7 @@ export default function WorkspaceSettings() {
         />
       </div>
       <p className="settings-hint">
-        {t('settings.workspacePanel.restoreOmpSessionsHint', "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened. If a session file was deleted since, the pane skips resume safely without creating a new session.")}
+        {t('settings.workspacePanel.restoreOmpSessionsHint', "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened.")}
       </p>
 
       <div className="settings-row">
@@ -413,22 +401,6 @@ export default function WorkspaceSettings() {
         {t(
           'settings.workspacePanel.explorerOpenByDefaultHint',
           'Opens the file explorer on the right of every workspace, with live +/- line counts per file and the files your agent is editing. Works in any folder: a git repo is compared to its last commit, any other folder to how it looked when the panel opened. Closing it in a workspace keeps it closed there; turn this off to hide it everywhere. A workspace whose terminals have not reported a folder yet does not open it.',
-        )}
-      </p>
-
-      <div className="settings-row">
-        <label className="settings-label">{t('settings.workspacePanel.autoOpenDiff', 'Auto-open diff tab on agent edits')}</label>
-        <input
-          type="checkbox"
-          className="settings-toggle"
-          checked={workspacePrefs.autoOpenDiffTab}
-          onChange={(e) => setWorkspacePrefs({ autoOpenDiffTab: e.target.checked })}
-        />
-      </div>
-      <p className="settings-hint">
-        {t(
-          'settings.workspacePanel.autoOpenDiffHint',
-          'When an agent edits or writes files, remotea pops a diff tab in the bottom pane. Turn this off to stop it appearing.',
         )}
       </p>
 
@@ -479,12 +451,9 @@ export default function WorkspaceSettings() {
           className="settings-input"
           value={workspacePrefs.defaultCwd}
           onChange={(e) => setWorkspacePrefs({ defaultCwd: e.target.value })}
-          placeholder={t('settings.workspacePanel.defaultCwdPlaceholder', 'Current directory (e.g. ~\\projects)')}
+          placeholder={t('settings.workspacePanel.defaultCwdPlaceholder', 'Home directory (e.g. ~/projects)')}
           spellCheck={false}
         />
-        <button className="settings-button" disabled={decodeLaunch(workspacePrefs.defaultShell).location.kind === 'remote'} title={t('execution.browseLocal')} onClick={pickDefaultCwd}>
-          {t('settings.workspacePanel.browse', 'Browse…')}
-        </button>
       </div>
       <p className="settings-hint">
         {t(
@@ -599,7 +568,7 @@ export default function WorkspaceSettings() {
               </button>
             </div>
 
-            {panes.map(({ paneId, leaf }) => <div key={`compat-${paneId}`} className="settings-hint">{leaf?.surfaces.map((surface) => <p key={surface.id}>{surface.type === 'browser' ? t('execution.browser') : `${surface.shell ? executionLocationText(t, decodeLaunch(surface.shell).location, remoteHosts) : t('execution.inherit')} · ${surface.cwd || t('execution.defaultDirectory')}`}{launchWarnings(surface.shell, surface.cwd, remoteHosts, hostsLoaded && !hostsLoadError).map((warning) => <span key={warning}> — {executionWarningText(t, warning, decodeLaunch(surface.shell).location)}</span>)}</p>)}</div>)}
+            {panes.map(({ paneId, leaf }) => <div key={`compat-${paneId}`} className="settings-hint">{leaf?.surfaces.map((surface) => <p key={surface.id}>{`${surface.shell ? executionLocationText(t, decodeLaunch(surface.shell).location, remoteHosts) : t('execution.inherit')} · ${surface.cwd || t('execution.defaultDirectory')}`}{launchWarnings(surface.shell, surface.cwd, remoteHosts, hostsLoaded && !hostsLoadError).map((warning) => <span key={warning}> — {executionWarningText(t, warning, decodeLaunch(surface.shell).location)}</span>)}</p>)}</div>)}
             {panes.length > 0 && (
               <button className="ql-profile__toggle" onClick={() => toggleExpanded(layout.id)}>
                 {expandedIds.has(layout.id) ? '▾' : '▸'} {t('settings.workspacePanel.startupCommandsToggle', 'Startup commands')}

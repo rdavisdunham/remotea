@@ -316,7 +316,7 @@ export default function RemoteHostsSettings() {
   const remove = async (id: string) => {
     if (!window.confirm(t('remote.host.removeConfirm'))) return;
     await bridge()?.remove(id);
-    if (defaultHost === id) setWorkspacePrefs({ defaultShell: '' });
+    // Reading the list again also moves the default off the removed host.
     await refreshRemoteHosts();
   };
 
@@ -506,8 +506,10 @@ export default function RemoteHostsSettings() {
                     {' '}{t('remote.host.or')}{' '}<span className="remote-host-code">{remoteShellSpec(h.id, 'claude')}</span>
                   </span>
                 </label>
+                {/* There is always a default host: it changes by choosing another one. */}
                 <input id={`remote-default-${h.id}`} type="checkbox" className="settings-toggle" checked={defaultHost === h.id}
-                  onChange={(e) => setWorkspacePrefs({ defaultShell: e.target.checked ? remoteShellSpec(h.id) : '' })} />
+                  disabled={defaultHost === h.id}
+                  onChange={(e) => { if (e.target.checked) setWorkspacePrefs({ defaultShell: remoteShellSpec(h.id) }); }} />
               </div>
             </div>
             {st === 'ready' && hostStatus?.reposAvailable && (

@@ -173,91 +173,6 @@ async function readCurrentFile(cwd: string, rel: string): Promise<string | null>
   return entry ? entry.content : null;
 }
 
-const DIFF_CONTEXT = 3;
-
-/**
- * Advance from `start` until DIFF_CONTEXT consecutive lines match again, then
- * back up over that matching run so it becomes trailing context rather than
- * part of the changed region.
- */
-function findDivergenceEnd(
-  oldLines: string[], newLines: string[], start: number,
-): { oldEnd: number; newEnd: number } {
-  let oldEnd = start;
-  let newEnd = start;
-  let matchRun = 0;
-  while (oldEnd < oldLines.length || newEnd < newLines.length) {
-    if (oldEnd < oldLines.length && newEnd < newLines.length && oldLines[oldEnd] === newLines[newEnd]) {
-      matchRun++;
-      oldEnd++;
-      newEnd++;
-      if (matchRun >= DIFF_CONTEXT) break;
-    } else {
-      matchRun = 0;
-      if (oldEnd < oldLines.length) oldEnd++;
-      if (newEnd < newLines.length) newEnd++;
-    }
-  }
-  return { oldEnd: oldEnd - matchRun, newEnd: newEnd - matchRun };
-}
-
-/** Emit one `@@` hunk covering [contextBefore, contextAfter). */
-function renderHunk(
-  out: string[], oldLines: string[], newLines: string[],
-  hunkStart: number, oldEnd: number, newEnd: number, contextAfter: number,
-): void {
-  const contextBefore = Math.max(0, hunkStart - DIFF_CONTEXT);
-  const maxLen = Math.max(oldLines.length, newLines.length);
-  const oldLen = Math.min(oldLines.length, contextAfter) - contextBefore;
-  const newLen = Math.min(newLines.length, contextAfter) - contextBefore;
-  out.push(`@@ -${contextBefore + 1},${oldLen} +${contextBefore + 1},${newLen} @@`);
-
-  for (let c = contextBefore; c < hunkStart; c++) {
-    if (c < oldLines.length) out.push(' ' + oldLines[c]);
-  }
-  for (let r = hunkStart; r < oldEnd; r++) {
-    if (r < oldLines.length) out.push('-' + oldLines[r]);
-  }
-  for (let a = hunkStart; a < newEnd; a++) {
-    if (a < newLines.length) out.push('+' + newLines[a]);
-  }
-  for (let c = Math.max(oldEnd, newEnd); c < contextAfter && c < maxLen; c++) {
-    out.push(' ' + contextLineAt(oldLines, newLines, c));
-  }
-}
-
-function contextLineAt(oldLines: string[], newLines: string[], index: number): string {
-  if (index < newLines.length) return newLines[index];
-  if (index < oldLines.length) return oldLines[index];
-  return '';
-}
-
-function generateUnifiedDiff(filePath: string, oldContent: string, newContent: string): string {
-  const oldLines = oldContent.split('\n');
-  const newLines = newContent.split('\n');
-
-  const out: string[] = [
-    `diff --git a/${filePath} b/${filePath}`,
-    `--- a/${filePath}`,
-    `+++ b/${filePath}`,
-  ];
-
-  const maxLen = Math.max(oldLines.length, newLines.length);
-  let i = 0;
-  while (i < maxLen) {
-    if (i < oldLines.length && i < newLines.length && oldLines[i] === newLines[i]) {
-      i++;
-      continue;
-    }
-    const { oldEnd, newEnd } = findDivergenceEnd(oldLines, newLines, i);
-    const contextAfter = Math.min(maxLen, Math.max(oldEnd, newEnd) + DIFF_CONTEXT);
-    renderHunk(out, oldLines, newLines, i, oldEnd, newEnd, contextAfter);
-    i = contextAfter;
-  }
-
-  return out.join('\n');
-}
-
 function deletedEntry(rel: string, entry: SnapshotEntry): ChangedFile {
   return { path: rel, status: 'deleted', additions: 0, deletions: entry.content.split('\n').length };
 }
@@ -360,48 +275,6 @@ function getSnapshotChangedFilesCoalesced(cwd: string): Promise<ChangedFile[]> {
   const scan = getSnapshotChangedFiles(cwd).finally(() => scansInFlight.delete(cwd));
   scansInFlight.set(cwd, scan);
   return scan;
-}
-
-async function getSnapshotFileDiff(cwd: string, file: string): Promise<string> {
-  const snap = snapshots.get(cwd);
-  if (!snap) return '';
-
-  const oldContent = snap.get(file)?.content;
-  const current = await readCurrentFile(cwd, file);
-
-  if (oldContent === undefined && current !== null) {
-    // New file
-    const lines = current.split('\n');
-    if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-    return [
-      `diff --git a/${file} b/${file}`,
-      'new file mode 100644',
-      '--- /dev/null',
-      `+++ b/${file}`,
-      `@@ -0,0 +1,${lines.length} @@`,
-      ...lines.map(l => '+' + l),
-    ].join('\n');
-  }
-
-  if (oldContent !== undefined && current === null) {
-    // Deleted file
-    const lines = oldContent.split('\n');
-    if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-    return [
-      `diff --git a/${file} b/${file}`,
-      'deleted file mode 100644',
-      `--- a/${file}`,
-      '+++ /dev/null',
-      `@@ -1,${lines.length} +0,0 @@`,
-      ...lines.map(l => '-' + l),
-    ].join('\n');
-  }
-
-  if (oldContent !== undefined && current !== null && oldContent !== current) {
-    return generateUnifiedDiff(file, oldContent, current);
-  }
-
-  return '';
 }
 
 // ─── Public API ────────────────────────────────────────────────────────────
@@ -574,23 +447,6 @@ export function untrackedFileDiff(cwd: string, file: string): string {
   }
 }
 
-async function getGitFileDiff(cwd: string, file: string, baseRef?: string): Promise<string> {
-  const validBase = baseRef && isValidBaseRef(baseRef) ? baseRef : undefined;
-  if (validBase) {
-    const out = await git(cwd, ['diff', validBase, '--', file]).catch(() => '');
-    if (out.trim()) return out;
-    const status = await git(cwd, ['status', '--porcelain', '--', file]).catch(() => '');
-    return status.includes('??') ? untrackedFileDiff(cwd, file) : '';
-  }
-
-  for (const args of [['diff', 'HEAD'], ['diff'], ['diff', '--cached']]) {
-    const out = await git(cwd, [...args, '--', file]).catch(() => '');
-    if (out.trim()) return out;
-  }
-  const status = await git(cwd, ['status', '--porcelain', '--', file]).catch(() => '');
-  return status.includes('??') ? untrackedFileDiff(cwd, file) : '';
-}
-
 /**
  * Run `work` for `key`, or join the pass already running for it.
  *
@@ -610,7 +466,6 @@ function coalesce<T>(inFlight: Map<string, Promise<T>>, key: string, work: () =>
 }
 
 const changedFilesInFlight = new Map<string, Promise<ChangedFile[]>>();
-const fileDiffsInFlight = new Map<string, Promise<string>>();
 
 export async function getChangedFiles(cwd: string, baseRef?: string): Promise<ChangedFile[]> {
   if (!cwd) cwd = process.cwd();
@@ -648,15 +503,6 @@ export async function getChangedFilesWithBaseline(
   return { files: await getChangedFiles(cwd), baseline };
 }
 
-export async function getFileDiff(cwd: string, file: string, baseRef?: string): Promise<string> {
-  if (!file) return '';
-  if (!cwd) cwd = process.cwd();
-  const key = `${cwd} ${file} ${baseRef || ''}`;
-  return coalesce(fileDiffsInFlight, key, async () => (
-    await isGitRepo(cwd) ? getGitFileDiff(cwd, file, baseRef) : getSnapshotFileDiff(cwd, file)
-  ));
-}
-
 /** Reset the snapshot for a directory so next poll re-baselines. */
 export function resetSnapshot(cwd: string): void {
   snapshots.delete(cwd);
@@ -673,5 +519,4 @@ export function resetDiffCaches(): void {
   repoProbes.clear();
   scansInFlight.clear();
   changedFilesInFlight.clear();
-  fileDiffsInFlight.clear();
 }

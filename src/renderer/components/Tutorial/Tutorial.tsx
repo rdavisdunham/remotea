@@ -65,7 +65,7 @@ export default function Tutorial({ onClose, onAddHost }: TutorialProps) {
 
   const live = useStore((s) => s.shortcuts) as Record<ShortcutAction, ShortcutBinding>;
   // Text that names a default key (and the chips under it) shows the live binding.
-  const prose: ShortcutAction[] = ['newWorkspace', 'toggleZoom', 'newSurface', 'openBrowser', 'jumpToUnread', 'openSettings', 'commandPalette'];
+  const prose: ShortcutAction[] = ['newWorkspace', 'toggleZoom', 'newSurface', 'jumpToUnread', 'openSettings', 'commandPalette'];
   const STEPS = buildSteps(t).map((st) => ({ ...st, body: liveShortcutText(st.body, prose, live, DEFAULT_SHORTCUTS) }));
   const step = STEPS[currentStep];
   const isFirst = currentStep === 0;

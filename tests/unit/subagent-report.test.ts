@@ -24,7 +24,7 @@ function tree(): SplitNode {
 }
 
 function lines(now = Date.now()) {
-  return agentsForWorkspace(tree(), { [surf]: getActivity(surf) as any }, new Map(), now);
+  return agentsForWorkspace(tree(), { [surf]: getActivity(surf) as any }, now);
 }
 
 describe('declared subagents (#272)', () => {

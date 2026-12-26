@@ -20,10 +20,8 @@ describe('renderer CSP', () => {
     expect(directives['form-action']).toEqual(["'none'"]);
   });
 
-  it('leaves frames (the browser panel <webview>) to their default', () => {
-    expect(directives).not.toHaveProperty('default-src');
-    expect(directives).not.toHaveProperty('frame-src');
-    expect(directives).not.toHaveProperty('child-src');
+  it('allows no frames: the app embeds no web page', () => {
+    expect(directives['frame-src']).toEqual(["'none'"]);
   });
 
   it('goes after <meta charset>, ahead of every script, once', () => {

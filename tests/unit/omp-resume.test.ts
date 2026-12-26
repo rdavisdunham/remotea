@@ -1,13 +1,10 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 import { getAgentState, resetAgentState } from '../../src/main/agent-state';
 import { handleAgentStateV2 } from '../../src/main/agent-state-rpc';
 import { stampAgentSessionIds } from '../../src/main/agent-session-persistence';
-import { isValidOmpSessionId, pruneDeadOmpSessions } from '../../src/main/omp-resume';
+import { isValidOmpSessionId } from '../../src/main/omp-resume';
 import { quoteOmpArg } from '../../src/renderer/hooks/agent-launcher';
 import { withClaudeResume, resetResumedSurfaces } from '../../src/renderer/hooks/claude-resume-command';
 import { instantiateLayout } from '../../src/renderer/store/split-utils';
@@ -151,21 +148,6 @@ describe('omp per-tab session restore', () => {
     expect(getAgentState(SB)?.sessionId).toBe(CLAUDE);
   });
 
-  it('keeps a handle it cannot check from Windows rather than dropping it', () => {
-    const exists = vi.fn(() => false);
-    const tree = leaf([
-      terminal(SA, { ompSessionId: OMP_POSIX }),
-      terminal(SB, { ompSessionId: '//wsl$/Ubuntu/home/u/.omp/s.jsonl' }),
-    ]);
-    const result = pruneDeadOmpSessions(tree, exists);
-    if (process.platform === 'win32') {
-      expect(result.dropped).toBe(0);
-      expect(exists).not.toHaveBeenCalled();
-    } else {
-      expect(exists).toHaveBeenCalledWith(OMP_POSIX);
-    }
-  });
-
   it('quotes typographic single quotes for PowerShell and refuses a double quote for cmd', () => {
     expect(quoteOmpArg('C:/x/it\u2019s.jsonl', 'pwsh.exe')).toBe("'C:/x/it\u2019\u2019s.jsonl'");
     expect(quoteOmpArg('/home/u/a" & calc & ".jsonl', 'cmd.exe')).toBeNull();
@@ -219,26 +201,5 @@ describe('omp per-tab session restore', () => {
     const template: SplitNode = leaf([terminal(SA, { ompSessionId: OMP_A })]);
     const instantiated = instantiateLayout(template);
     expect(instantiated.surfaces[0].ompSessionId).toBeUndefined();
-  });
-
-  it('prunes dead sessions when the session file is missing from disk', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omp-resume-prune-test-'));
-    try {
-      const liveFile = path.join(tempDir, 'live.jsonl');
-      const deadFile = path.join(tempDir, 'dead.jsonl');
-      fs.writeFileSync(liveFile, '{"type":"session","id":"test"}\n');
-
-      const tree = leaf([
-        terminal(SA, { ompSessionId: liveFile }),
-        terminal(SB, { ompSessionId: deadFile }),
-      ]);
-
-      const result = pruneDeadOmpSessions(tree);
-      expect(result.dropped).toBe(1);
-      expect(result.tree.surfaces[0].ompSessionId).toBe(liveFile);
-      expect(result.tree.surfaces[1].ompSessionId).toBeUndefined();
-    } finally {
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    }
   });
 });

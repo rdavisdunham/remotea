@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { getChangedFiles, getFileDiff, resetDiffCaches } from '../../src/main/diff-provider';
+import { getChangedFiles, resetDiffCaches } from '../../src/main/diff-provider';
 
 const execFileAsync = promisify(execFile);
 
@@ -72,12 +72,5 @@ describe('diff-provider with worktree baseRef', () => {
 
     const committedNew = files.find((f) => f.path === 'committed-new.txt')!;
     expect(committedNew.status).toBe('added');
-  });
-
-  it('getFileDiff with baseRef returns diff against base commit for committed file', async () => {
-    const diff = await getFileDiff(tempDir, 'existing.txt', baseSha);
-    expect(diff).toContain('-line 2');
-    expect(diff).toContain('+line 2 modified');
-    expect(diff).toContain('+line 3');
   });
 });

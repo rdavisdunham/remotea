@@ -1,7 +1,8 @@
 import { StateCreator } from 'zustand';
 import { v4 as uuid } from 'uuid';
 import { WorkspaceId, PaneId, SurfaceId, SurfaceRef, SurfaceType, WorkspaceInfo } from '../../shared/types';
-import { findLeaf, removeLeaf, splitNode, getAllPaneIds } from './split-utils';
+import { activeTerminalShell, findLeaf, removeLeaf, splitNode, getAllPaneIds } from './split-utils';
+import { addsTerminalWithoutHost, defaultShellOf } from './launch-guard';
 import { forgetSurfaceLocally, killSurfacePty } from './pty-teardown';
 import { forceResumeOnSpawn } from '../hooks/claude-resume-command';
 import { WorkspaceSlice } from './workspace-slice';
@@ -56,8 +57,8 @@ function clearPrIfOwner(
 export interface SurfaceSlice {
   /**
    * Add a new surface (tab) to a pane; returns the new SurfaceId, or null if the
-   * target workspace/pane no longer exists (so callers don't get an id for a
-   * surface that was never created).
+   * target workspace/pane no longer exists, or the tab is a terminal that names
+   * no host (so callers don't get an id for a surface that was never created).
    */
   addSurface: (
     workspaceId: WorkspaceId,
@@ -71,13 +72,6 @@ export interface SurfaceSlice {
       shell?: string;
       cwd?: string;
       startupCommands?: string[];
-      url?: string;
-      /**
-       * This open was triggered by an event, not by the user (the Edit/Write
-       * hook auto-opening a diff tab). Such an open must respect an earlier
-       * dismissal rather than retract it — see `isDiffTabDismissed`.
-       */
-      auto?: boolean;
       /** An explorer preview tab (see SurfaceRef.ephemeral). */
       ephemeral?: boolean;
     },
@@ -172,7 +166,7 @@ export interface SurfaceSlice {
 
   /**
    * Re-create the most-recently-closed surface (issue #64, Ctrl+Shift+T) into the
-   * given pane. Restores tab metadata (type/title/shell/cwd/url/startup commands);
+   * given pane. Restores tab metadata (type/title/shell/cwd/startup commands);
    * a terminal restarts fresh since its PTY is gone. Returns null if the
    * reopen-stack is empty.
    */
@@ -256,6 +250,13 @@ export interface SurfaceSlice {
     options?: string | { fileName?: string; filePath?: string; mtimeMs?: number; dirty?: boolean },
   ) => void;
 
+  /**
+   * Split a pane, opening a terminal beside it on the host of the pane's
+   * active terminal. Returns the new pane, or null when nothing was split:
+   * the pane is gone, or the new terminal would name no host.
+   */
+  splitPane: (workspaceId: WorkspaceId, paneId: PaneId, direction: 'horizontal' | 'vertical') => PaneId | null;
+
   /** Split a pane and move a surface into the new pane (drag to edge) */
   splitAndMoveSurface: (
     workspaceId: WorkspaceId,
@@ -315,7 +316,6 @@ interface ClosedSurface {
   shell?: string;
   cwd?: string;
   startupCommands?: string[];
-  url?: string;
   // What a `code` tab actually is. Carried so Ctrl+Shift+T reopens the FILE
   // rather than an empty code surface — see pushClosedSurface.
   codeFilePath?: string;
@@ -385,30 +385,10 @@ function agentSessionOf(
   return { field: stamped[0], id: surface[stamped[0]] as string };
 }
 
-// Workspaces where the user closed the auto-opened diff tab (issue #141).
-// Session-scoped, like the reopen stack: closing it used to last only until the
-// next Edit/Write hook fired, so the tab resurrected itself minutes later with
-// no user action — and on a large repo its polling was what made typing lag.
-// A tab the user dismissed stays dismissed until they ask for a diff again.
-const diffTabDismissed = new Set<WorkspaceId>();
-
-/** True if the user closed this workspace's diff tab and hasn't reopened one. */
-export function isDiffTabDismissed(workspaceId: WorkspaceId): boolean {
-  return diffTabDismissed.has(workspaceId);
-}
-
 /**
  * Bookkeeping every close path owes a surface it is about to drop.
- *
- * Diff surfaces are auto-generated from hook events (issue #63), so reopening a
- * stale one via Ctrl+Shift+T is noise — but the close still has to be recorded,
- * or the next Edit/Write hook puts the tab straight back (issue #141).
  */
 function pushClosedSurface(workspaceId: WorkspaceId, surface: SurfaceRef, get: () => SliceState): void {
-  if (surface.type === 'diff') {
-    diffTabDismissed.add(workspaceId);
-    return;
-  }
   // A preview tab is disposable by definition — Ctrl+Shift+T should bring
   // back the tab the user meant to keep, not the last thing they glanced at.
   if (surface.ephemeral) return;
@@ -424,7 +404,6 @@ function pushClosedSurface(workspaceId: WorkspaceId, surface: SurfaceRef, get: (
     shell: surface.shell,
     cwd: surface.cwd,
     startupCommands: surface.startupCommands,
-    url: surface.url,
     // A code tab IS its file. Without these it reopens as a code surface with
     // nothing to read and reports `invalid_path` — which reads as a bug rather
     // than as the empty tab it is. `codeContent` is deliberately absent: the
@@ -462,25 +441,15 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
     const leaf = findLeaf(ws.splitTree, paneId);
     if (!leaf) return null;
 
-    // Asking for a diff tab retracts an earlier dismissal, so the auto-open
-    // behaviour resumes for this workspace (issue #141). `options.auto` marks
-    // the hook-driven open, which must not clear it — that is the loop the
-    // dismissal exists to break.
-    if (type === 'diff' && !options?.auto) diffTabDismissed.delete(workspaceId);
-
-    const activeSource = leaf.surfaces[leaf.activeSurfaceIndex];
-    const launchSource = activeSource?.type === 'terminal' ? activeSource : leaf.surfaces.find((surface) => surface.type === 'terminal');
     const newSurface: SurfaceRef = {
       id: surfaceId,
       type,
-      ...((type === 'git' || type === 'diff') && !options?.shell ? { shell: launchSource?.shell || launchSource?.resolvedShell || ws.shell } : {}),
       ...(options?.colorScheme ? { colorScheme: options.colorScheme } : {}),
       ...(options?.customTitle ? { customTitle: options.customTitle } : {}),
       ...(options?.defaultTitle ? { defaultTitle: options.defaultTitle } : {}),
       ...(options?.shell ? { shell: options.shell } : {}),
       ...(options?.cwd ? { cwd: options.cwd } : {}),
       ...(options?.startupCommands?.length ? { startupCommands: options.startupCommands } : {}),
-      ...(options?.url ? { url: options.url } : {}),
       ...(options?.ephemeral ? { ephemeral: true } : {}),
     };
     const newSurfaces = [...leaf.surfaces, newSurface];
@@ -492,8 +461,17 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       activeSurfaceIndex: newActiveSurfaceIndex,
     });
 
-    updateSplitTree(workspaceId, updatedTree);
-    return surfaceId;
+    return updateSplitTree(workspaceId, updatedTree) ? surfaceId : null;
+  },
+
+  splitPane(workspaceId, paneId, direction) {
+    const ws = get().workspaces.find((w) => w.id === workspaceId);
+    if (!ws) return null;
+    const newPaneId = `pane-${uuid()}` as PaneId;
+    const tree = splitNode(ws.splitTree, paneId, newPaneId, 'terminal', direction, activeTerminalShell(findLeaf(ws.splitTree, paneId)));
+    // splitNode hands back the SAME tree when the pane is not in it.
+    if (tree === ws.splitTree) return null;
+    return get().updateSplitTree(workspaceId, tree) ? newPaneId : null;
   },
 
   duplicateSurface(workspaceId, paneId, surfaceId) {
@@ -514,7 +492,6 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       shell: src.shell,
       cwd: src.currentCwd || src.cwd,
       colorScheme: src.colorScheme,
-      url: src.url,
     });
   },
 
@@ -626,10 +603,7 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       return;
     }
 
-    for (const surface of leaf.surfaces) {
-      if (surface.type === 'diff') diffTabDismissed.add(workspaceId);
-      killSurfacePty(surface);
-    }
+    for (const surface of leaf.surfaces) killSurfacePty(surface);
     clearPrIfOwner(get, workspaceId, leaf.surfaces.map((s) => s.id));
     updateSplitTree(workspaceId, newTree);
   },
@@ -786,7 +760,6 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       ...(restored.shell ? { shell: restored.shell } : {}),
       ...(restored.cwd ? { cwd: restored.cwd } : {}),
       ...(restored.startupCommands ? { startupCommands: restored.startupCommands } : {}),
-      ...(restored.url ? { url: restored.url } : {}),
     });
     // Applied AFTER creation, the way open-preview.ts fills a code tab in:
     // addSurface's options are the fields a NEW surface is spawned from, and a
@@ -984,6 +957,14 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       if (removed.length) touched.push({ id: ws.id, tree, removed });
     }
     if (!moved.length) return null;
+    // Asked before anything is taken out of its pane: a destination the store
+    // would refuse must not cost the tabs that were on their way to it.
+    if (addsTerminalWithoutHost(
+      { type: 'leaf', paneId: '' as PaneId, surfaces: moved, activeSurfaceIndex: 0 },
+      into ? state.workspaces.find((w) => w.id === into.workspaceId)?.shell : create.shell,
+      defaultShellOf(() => state),
+      () => new Set(),
+    )) return null;
     const wasActive = state.activeWorkspaceId;
     let activeGone = false;
     for (const t of touched) {
@@ -1008,7 +989,7 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       destId = get().createWorkspace({
         ...create,
         splitTree: { type: 'leaf', paneId: `pane-${uuid()}` as PaneId, surfaces: moved, activeSurfaceIndex: 0 },
-      });
+      })!;
     }
     if (activeGone) set({ activeWorkspaceId: destId } as Partial<SliceState>);
     return destId;

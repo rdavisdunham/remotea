@@ -30,8 +30,7 @@
  * 2. `refreshShellIconCache` — the Explorer restart, behind a native confirm
  *    in ipc-handlers.ts. Absolute System32 paths throughout: a writeable PATH
  *    dir must not get to shadow `taskkill.exe` for a command remotea runs on the
- *    user's behalf (the rule `win32-process.ts` and `system32.ts` already
- *    state).
+ *    user's behalf (the rule `system32.ts` states).
  */
 
 import * as fs from 'fs';

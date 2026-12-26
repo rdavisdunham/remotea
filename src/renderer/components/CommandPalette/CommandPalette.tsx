@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useStore } from '../../store';
 import { SurfaceId } from '../../../shared/types';
-import { IN_APP_BROWSER_ACTIONS, ShortcutAction, ShortcutBinding } from '../../store/settings-slice';
+import { ShortcutAction, ShortcutBinding } from '../../store/settings-slice';
 import { actionLabel } from '../Settings/KeyboardSettings';
 import { formatAccelerator } from '../../shortcuts';
 import { useT } from '../../i18n';
@@ -9,7 +9,7 @@ import { RESET_TERMINAL_LEAVE_ALT_ACTION } from '../../utils/alt-screen-owner';
 import { useOscTitleLookup, useWorkspaceLabels } from '../SplitPane/use-osc-title';
 import { getSurfaceLabel } from '../SplitPane/surface-label';
 import { terminalSurfaces } from '../Sidebar/WorkspaceTerminals';
-import { requestFocusSurface } from '../Git/open-git';
+import { requestFocusSurface } from '../../utils/focus-surface';
 import { toggleTea } from '../Tea/tea-events';
 import { useRemoteRegistry } from '../../remote-sessions/registry-cache';
 import { chatActivityState, markChatRead, useLocalChatAttention } from '../../remote-sessions/chat-attention';
@@ -96,7 +96,6 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
   }, []);
   const userSchemes = useStore((state) => state.terminalPrefs.userColorSchemes);
   const oscTitleFor = useOscTitleLookup();
-  const agentMeta = useStore((state) => state.agentMeta);
   const agentStates = useStore((state) => state.agentStates);
   const agentDetections = useStore((state) => state.agentDetections);
   const views = useRemoteRegistry((state) => state.views);
@@ -118,12 +117,9 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
     // Category: Actions — all shortcut actions
     const actionEntries = Object.entries(shortcuts) as [ShortcutAction, ShortcutBinding][];
     const hubEnabled = useStore.getState().appearancePrefs.hubEnabled;
-    const inAppBrowser = useStore.getState().browserPrefs.inAppBrowser;
     for (const [action, binding] of actionEntries) {
-      // The agent-office easter egg stays out of the palette until enabled, and
-      // so do the browser panel's actions while the in-app browser is off.
+      // The agent-office easter egg stays out of the palette until enabled.
       if (action === 'commandPalette' || (action === 'openHub' && !hubEnabled)) continue;
-      if (!inAppBrowser && IN_APP_BROWSER_ACTIONS.has(action)) continue;
       items.push({
         id: `action:${action}`,
         label: actionLabel(action, t),
@@ -185,18 +181,6 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
             // Dialog/read failures are surfaced via the returned { error }; ignore here.
           }
         })();
-      },
-    });
-
-    // A project's committed workspace file (#284): main picks the file, shows
-    // the trust prompt and brings the panes up — the renderer only asks.
-    items.push({
-      id: 'command:open-workspace-file',
-      label: t('palette.openWorkspaceFile', 'Open workspace file… (remotea.workspace.json)'),
-      category: t('palette.category.commands'),
-      action: () => {
-        onClose();
-        (window as any).remotea?.workspaceFile?.open?.()?.catch?.(() => {});
       },
     });
 
@@ -263,7 +247,7 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
         const quiet = !hasHarness && status.tone === 'idle';
         items.push({
           id: `terminal:${surface.id}`,
-          label: getSurfaceLabel(surface, agentMeta.get(surface.id)?.label, ws.shell, t, oscTitleFor(surface.id)),
+          label: getSurfaceLabel(surface, ws.shell, t, oscTitleFor(surface.id)),
           category: t('palette.category.terminals', 'Terminals'),
           detail: [workspaceName, summary || surface.currentCwd || surface.cwd].filter(Boolean).join(' — '),
           note: quiet ? undefined : status.label,
@@ -306,7 +290,7 @@ export default function CommandPalette({ onClose, onAction }: CommandPaletteProp
   }, [
     shortcuts, workspaces, workspaceLabels, activeWorkspaceId, selectWorkspace, onAction, onClose, t,
     savedLayouts, createWorkspaceFromLayout, requestLayoutSave, themes, userSchemes,
-    oscTitleFor, agentMeta, agentStates, agentDetections, views, localAttention,
+    oscTitleFor, agentStates, agentDetections, views, localAttention,
   ]);
 
   // Rank against the query, then keep each category together under one heading.

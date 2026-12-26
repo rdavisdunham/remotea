@@ -2,8 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-const mounted = vi.hoisted(() => ({ integration: vi.fn(), phone: vi.fn(), changelog: vi.fn(), tea: vi.fn() }));
-vi.mock('../../src/renderer/components/Settings/AgentIntegrationSettings', () => ({ default: () => { mounted.integration(); return createElement('div', null, 'Integration controls'); } }));
+const mounted = vi.hoisted(() => ({ phone: vi.fn(), changelog: vi.fn(), tea: vi.fn() }));
 vi.mock('../../src/renderer/components/Settings/RemoteConsoleSettings', () => ({ default: () => { mounted.phone(); return createElement('div', null, 'Phone controls'); } }));
 vi.mock('../../src/renderer/components/Settings/ChangelogSettings', () => ({ default: () => { mounted.changelog(); return createElement('div', null, 'Release history'); } }));
 vi.mock('../../src/renderer/components/Settings/GeneralSettings', () => ({ default: () => createElement('div', null, 'Appearance controls') }));
@@ -17,21 +16,20 @@ it('preserves old initialTab links and mounts operational sections only when sel
   cleanup = () => { act(() => root.unmount()); container.remove(); };
   await act(async () => root.render(createElement(SettingsWindow, { initialTab: 'General', onClose: vi.fn() })));
   expect(container.textContent).toContain('Appearance controls');
-  expect(mounted.integration).not.toHaveBeenCalled();
   expect(mounted.phone).not.toHaveBeenCalled();
   expect(mounted.changelog).not.toHaveBeenCalled();
   const buttons = [...container.querySelectorAll('button')];
-  const agents = buttons.find(button => button.textContent === 'Agent integration');
-  expect(agents).toBeDefined();
-  await act(async () => agents!.click());
-  expect(mounted.integration).toHaveBeenCalledTimes(1);
-  expect(container.textContent).toContain('Integration controls');
+  expect(buttons.map(button => button.textContent)).not.toContain('Agent integration');
+  const phone = buttons.find(button => button.textContent === 'Phone access');
+  expect(phone).toBeDefined();
+  await act(async () => phone!.click());
+  expect(mounted.phone).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain('Phone controls');
   expect(container.textContent).not.toContain('Appearance controls');
-  expect(mounted.phone).not.toHaveBeenCalled();
   expect(mounted.changelog).not.toHaveBeenCalled();
 });
 
-it('shows section-owned snapshots and separates host, phone and integration ownership', async () => {
+it('shows section-owned snapshots and separates host and phone ownership', async () => {
   const { default: SettingsScope } = await import('../../src/renderer/components/Settings/SettingsScope');
   const container = document.createElement('div');
   document.body.append(container);
@@ -51,10 +49,6 @@ it('shows section-owned snapshots and separates host, phone and integration owne
   await act(async () => root.render(createElement(SettingsScope, { section: 'Remote' })));
   expect(container.querySelector('pre')).toBeNull();
   expect(container.textContent).toContain('paired-device store');
-
-  await act(async () => root.render(createElement(SettingsScope, { section: 'Agents' })));
-  expect(container.querySelector('pre')).toBeNull();
-  expect(container.textContent).toContain('immediately write or remove integration files');
 });
 
 it('opens the dedicated Dani tab (section ID Tea) and forwards its host deep link', async () => {
@@ -65,5 +59,4 @@ it('opens the dedicated Dani tab (section ID Tea) and forwards its host deep lin
   expect(container.querySelector('.settings-tab--active')?.textContent).toBe('Dani');
   expect(container.textContent).toContain('Tea API key controls');
   expect(mounted.tea).toHaveBeenCalledWith(expect.objectContaining({initialHostId:'selected-host'}));
-  expect(mounted.integration).not.toHaveBeenCalled();
 });

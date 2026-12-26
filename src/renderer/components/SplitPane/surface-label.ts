@@ -25,21 +25,10 @@ function cwdFolderName(cwd: string): string | null {
 }
 
 /**
- * A Diff tab pinned to a folder from the explorer (#325) says which one, or
- * two of them side by side read as the same tab. One following the workspace
- * (Ctrl+Shift+G) keeps the bare label.
- */
-function diffLabel(surface: SurfaceRef, t: (key: TranslationKey, fallback?: string) => string): string {
-  const label = t('surfaceLabel.diff', 'Diff');
-  const folder = surface.cwd ? cwdFolderName(surface.cwd) : null;
-  return folder ? `${label} · ${folder}` : label;
-}
-
-/**
  * @param oscTitle The OSC 0/2 window title the pane's program last set (issue
  *   #221), already normalised by `normalizeOscTitle`, or undefined when the
  *   feature is off or nothing has set one. Ranked BELOW both names a human
- *   chose — an explicit `rename-surface` and an `agent spawn --label` — and
+ *   chose — an explicit `rename-surface` — and
  *   above the cwd: it only fills the gap where the tab had no name of its own
  *   but the program in it has been announcing one all along.
  *
@@ -51,13 +40,11 @@ function diffLabel(surface: SurfaceRef, t: (key: TranslationKey, fallback?: stri
  */
 export function getSurfaceLabel(
   surface: SurfaceRef,
-  agentLabel?: string,
   workspaceShell?: string,
   t: (key: TranslationKey, fallback?: string) => string = identityT,
   oscTitle?: string,
 ): string {
   if (surface.customTitle) return surface.customTitle;
-  if (agentLabel) return agentLabel;
   if (surface.type === 'terminal' && surface.automaticTitle) return surface.automaticTitle;
   // Only a terminal has a program that can announce a title of its own, so
   // anywhere else a profile's name keeps the rank it always had.
@@ -65,8 +52,8 @@ export function getSurfaceLabel(
 
   switch (surface.type) {
     case 'terminal': {
-      // Only inside the terminal case, not above the switch: a browser or
-      // markdown tab has no program that could have set a title, so one
+      // Only inside the terminal case, not above the switch: a markdown
+      // tab has no program that could have set a title, so one
       // arriving for it means something is confused, and the static label is
       // the answer that cannot be wrong.
       if (oscTitle) return oscTitle;
@@ -79,16 +66,12 @@ export function getSurfaceLabel(
       return getShellLabel(surface.resolvedShell || surface.shell || workspaceShell)
         || t('surfaceLabel.terminal', 'Terminal');
     }
-    case 'browser':
-      return t('surfaceLabel.browser', 'Browser');
     case 'markdown': {
       // `•` for an unsaved buffer (issue #116, F3) — the same convention every
       // editor uses, and the only signal on a tab the user isn't looking at.
       const name = surface.markdownFileName || t('surfaceLabel.markdown', 'Markdown');
       return surface.markdownDirty ? `• ${name}` : name;
     }
-    case 'diff':
-      return diffLabel(surface, t);
     case 'code': {
       // Same `•` as markdown, and the same flag behind it. A code surface used
       // to be read-only by construction and carried no marker; now that it can
@@ -99,11 +82,6 @@ export function getSurfaceLabel(
     }
     case 'prompts':
       return t('surfaceLabel.prompts', 'Prompts');
-    case 'git': {
-      const folder = surface.cwd ? cwdFolderName(surface.cwd) : null;
-      const label = t('surfaceLabel.git', 'Git');
-      return folder ? `${label} · ${folder}` : label;
-    }
     default:
       return t('surfaceLabel.tab', 'Tab');
   }
@@ -138,7 +116,7 @@ function shellProgram(spec: string | undefined): string | undefined {
 
 /**
  * A tab's label as it can be known BEFORE the pane exists: `getSurfaceLabel`
- * minus everything that only arrives once a PTY runs — the agent label, the OSC
+ * minus everything that only arrives once a PTY runs — the OSC
  * title, `currentCwd`, `resolvedShell`. So it can differ from what the tab reads
  * a second later, and that is accepted: the result is only ever a title seed.
  *
@@ -177,7 +155,7 @@ function getInitialSurfaceLabel(
         ? { label: surface.codeFileName, named: true }
         : { label: t('surfaceLabel.code', 'Code'), named: false };
     default:
-      return { label: getSurfaceLabel(surface, undefined, undefined, t), named: false };
+      return { label: getSurfaceLabel(surface, undefined, t), named: false };
   }
 }
 

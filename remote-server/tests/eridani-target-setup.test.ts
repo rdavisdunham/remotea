@@ -195,6 +195,7 @@ describe('parseTargetSetupArgs', () => {
   it('refuses nonsense', () => {
     expect(() => parseTargetSetupArgs([])).toThrow(/usage/);
     expect(() => parseTargetSetupArgs(['/r', '--harness', 'vim'])).toThrow(/claude or codex/);
+    expect(() => parseTargetSetupArgs(['/r', '--harness', 'agy'])).toThrow(/agy cannot inspect a repository yet/);
     expect(() => parseTargetSetupArgs(['/r', '--harness', 'claude', '--no-harness'])).toThrow(/do not go together/);
     expect(() => parseTargetSetupArgs(['/r', '--id', 'a b'])).toThrow(/--id/);
     expect(() => parseTargetSetupArgs(['/r', '--model', 'opus; rm'])).toThrow(/--model/);
@@ -326,6 +327,19 @@ describe('runTargetSetup', () => {
       expect(result).toMatchObject({ source: 'harness', harness: { asked: 'codex' } });
       expect(result.notes[0]).toMatch(/claude gave no answer: claude reported an error: not logged in/);
     });
+  });
+
+  it('--agy lets the target launch Antigravity; an installed agy is enabled on a new target but never asked to read the repository', async () => {
+    expect(parseTargetSetupArgs(['/r', '--agy']).launch).toEqual(['agy']);
+    const flagged = await runTargetSetup(parseTargetSetupArgs([repoWith(NODE_REPO), '--agy', '--no-harness', '--json']), deps({ dir: tmpDir(), runCheck: fakeCheck().fn }));
+    expect(flagged.result.target.launch).toEqual({ agy: {} });
+    const h = fakeInspect(JSON.stringify(GOOD));
+    const probe: ProbeFn = async (name) => (name === 'agy' ? { ok: true, version: '1.6.4' } : { ok: false, version: null, error: 'not found' });
+    const d = deps({ dir: tmpDir(), probe, inspect: h.fn, runCheck: fakeCheck().fn });
+    const { result } = await runTargetSetup(parseTargetSetupArgs([repoWith(NODE_REPO), '--json']), d);
+    expect(h.calls).toEqual([]);
+    expect(result.harness.fallback_reason).toMatch(/neither claude nor codex is installed/);
+    expect(result.target.launch).toEqual({ agy: {} });
   });
 
   it('replaces a base branch that does not exist with the detected one', async () => {

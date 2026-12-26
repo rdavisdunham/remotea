@@ -1,8 +1,7 @@
-import { reportIntegrationFailure } from './integration-failures';
 /**
  * Antigravity CLI (`agy`) integration: a plugin of remotea's own that reports each
- * pane's conversation, so a restored tab can reopen it with
- * `agy --conversation <id>` (see agy-resume.ts).
+ * pane's conversation and its turns, so the pane reads working or idle and a
+ * lost session can reopen the conversation with `agy --conversation <id>`.
  *
  * agy loads every plugin under ~/.gemini/config/plugins/, and a plugin is a
  * directory holding `plugin.json` and, at its root, a `hooks.json`. So this is a
@@ -21,10 +20,10 @@ import { isRemoteaPluginFile, pluginNeedsUpdate } from './agent-plugin-file';
 
 const HOOK_SCRIPT = 'remotea-agy-hook.cjs';
 
-/** The two events the hook script reports from — see its header for why both. */
-const AGY_HOOK_EVENTS = ['SessionStart', 'PreInvocation'] as const;
+/** The events the hook script reports from — see its header for what each says. */
+const AGY_HOOK_EVENTS = ['SessionStart', 'PreInvocation', 'Stop'] as const;
 
-function agyHome(home = os.homedir()): string {
+export function agyHome(home = os.homedir()): string {
   return path.join(home, '.gemini', 'antigravity-cli');
 }
 
@@ -112,7 +111,6 @@ export function ensureAgyPlugin(home = os.homedir(), scriptSrc = getHookScriptSr
     }
     if (changed) console.log('[remotea] Installed the remotea agy plugin to', dir);
   } catch (err) {
-    reportIntegrationFailure('Antigravity', 'write', err);
     console.warn('[remotea] Failed to install agy plugin:', err);
   }
 }
@@ -132,7 +130,6 @@ export function removeAgyPlugin(home = os.homedir()): void {
     if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
     console.log('[remotea] Removed the remotea agy plugin from', dir);
   } catch (err) {
-    reportIntegrationFailure('Antigravity', 'remove', err);
     console.warn('[remotea] Failed to remove agy plugin:', err);
   }
 }

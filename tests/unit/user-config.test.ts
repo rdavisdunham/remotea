@@ -101,39 +101,6 @@ describe('loadUserConfig', () => {
     expect(out.errors?.some((e) => e.includes('cursor-style'))).toBe(true);
   });
 
-  it('maps the [browser] section: dev-ports + auto-open', () => {
-    tmpPath = writeTmp(`
-      [browser]
-      dev-ports = [8501, 4321, 9000]
-      auto-open = false
-    `);
-    const out = loadUserConfig(tmpPath);
-    expect(out.errors).toEqual([]);
-    expect(out.browser?.devPorts).toEqual([8501, 4321, 9000]);
-    expect(out.browser?.autoOpen).toBe(false);
-  });
-
-  it('accepts camelCase browser keys and drops out-of-range ports', () => {
-    tmpPath = writeTmp(`
-      [browser]
-      devPorts = [3000, 70000, 0, 5173]
-      autoOpen = true
-    `);
-    const out = loadUserConfig(tmpPath);
-    expect(out.browser?.devPorts).toEqual([3000, 5173]);
-    expect(out.browser?.autoOpen).toBe(true);
-    expect(out.errors?.some((e) => e.includes('dev-ports'))).toBe(true);
-  });
-
-  it('leaves browser undefined when the section is absent', () => {
-    tmpPath = writeTmp(`
-      [terminal]
-      font-size = 13
-    `);
-    const out = loadUserConfig(tmpPath);
-    expect(out.browser).toBeUndefined();
-  });
-
   it('maps remote upload booleans and warns about invalid values', () => {
     tmpPath = writeTmp(`
       [remote]
@@ -215,9 +182,9 @@ describe('loadUserConfig', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// [workspace] and [browser] default-url (issue #212).
+// [workspace] (issue #212).
 // ─────────────────────────────────────────────────────────────────────────────
-describe('loadUserConfig [workspace] and [browser] default-url', () => {
+describe('loadUserConfig [workspace]', () => {
   let tmpPath: string | null = null;
 
   beforeEach(() => { resetConfigWarnings(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
@@ -234,13 +201,9 @@ describe('loadUserConfig [workspace] and [browser] default-url', () => {
       [workspace]
       panes  = 4
       layout = "left"
-
-      [browser]
-      default-url = "http://localhost:3000"
     `);
     const out = loadUserConfig(tmpPath);
     expect(out.workspace).toEqual({ panes: 4, layout: 'left' });
-    expect(out.browser?.defaultUrl).toBe('http://localhost:3000');
     expect(out.errors).toEqual([]);
   });
 
@@ -313,38 +276,6 @@ describe('loadUserConfig [workspace] and [browser] default-url', () => {
     expect(out.workspace?.panes).toBe(2);
     expect(out.workspace?.layout).toBeUndefined();
     expect(out.errors?.join('\n')).toMatch(/workspace\.layout/);
-  });
-
-  it('refuses a schemeless default-url and names the fix', () => {
-    // A webview handed `localhost:3000` loads nothing and says nothing. And
-    // `localhost` is itself a legal scheme NAME, so a check that only looks for
-    // `<word>:` accepts exactly the mistake it was written to catch — hence the
-    // required `//`.
-    for (const bad of ['localhost:3000', 'example.com', '127.0.0.1:8080']) {
-      tmpPath = writeTmp(`[browser]\ndefault-url = "${bad}"\n`);
-      const out = loadUserConfig(tmpPath);
-      expect(out.browser?.defaultUrl, bad).toBeUndefined();
-      expect(out.errors?.join('\n')).toMatch(/default-url.*scheme/);
-      fs.rmSync(path.dirname(tmpPath), { recursive: true, force: true });
-      tmpPath = null;
-    }
-  });
-
-  it('accepts the schemes a start page is actually written with', () => {
-    for (const good of ['http://localhost:3000', 'https://example.com/x?y=1', 'file:///C:/x.html', 'about:blank']) {
-      tmpPath = writeTmp(`[browser]\ndefault-url = "${good}"\n`);
-      expect(loadUserConfig(tmpPath).browser?.defaultUrl, good).toBe(good);
-      fs.rmSync(path.dirname(tmpPath), { recursive: true, force: true });
-      tmpPath = null;
-    }
-  });
-
-  it('carries an explicitly empty default-url so a reload can unset it', () => {
-    // Dropping it would leave the previous value applied until restart.
-    tmpPath = writeTmp('[browser]\ndefault-url = ""\n');
-    const out = loadUserConfig(tmpPath);
-    expect(out.browser?.defaultUrl).toBe('');
-    expect(out.errors).toEqual([]);
   });
 
   it('leaves both undefined when the sections are absent', () => {

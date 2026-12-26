@@ -9,7 +9,8 @@ Edit it, then run `remotea reload-config` (or restart remotea) to pick up change
 
 Builds from before the rename kept this file in `~/.wmux`, saved settings under
 `wmux-*` keys, and read project files named `.wmux.json` and
-`wmux.workspace.json`. remotea no longer reads any of those. Until you move
+`wmux.workspace.json`. remotea no longer reads any of those, and it has no
+workspace file of its own. Until you move
 them, the app shows a notice when it starts.
 
 - On the computer running the app: quit remotea (from the tray too) and run
@@ -22,10 +23,8 @@ them, the app shows a notice when it starts.
 - On each host: run `remotea upgrade`, then `remotea move`. Reopen the host
   terminals that were open before; agents in them won't report status until
   you do.
-- Project files are yours: rename `.wmux.json` to `.remotea.json`,
-  `wmux.workspace.json` to `remotea.workspace.json`, and `.wmux/workspace.json`
-  to `.remotea/workspace.json`. Opening a workspace from a folder that only has
-  the old name says so.
+- Project files are yours: rename `.wmux.json` to `.remotea.json`. remotea does
+  not open workspace files (`wmux.workspace.json`, `.wmux/workspace.json`).
 
 Running the move again is safe: once it has finished it only tidies leftovers.
 
@@ -109,15 +108,8 @@ snapshot-minutes = 5
 mode = "smart"                  # smart | always | off
 prevent-display-sleep = false   # also keep the screen on
 
-[browser]
-# Start page for a workspace's browser panel. Needs a scheme.
-default-url = "http://localhost:3000"
-# Extra ports that count as dev servers, merged with the built-in list.
-dev-ports = [8501, 4321]
-auto-open = true
-
 [remote]
-# In a direct SSH pane, SCP local files before inserting their remote paths.
+# Send pasted or dropped files to the pane's host before typing their paths there.
 upload-on-paste = true
 upload-on-drop  = true
 
@@ -231,23 +223,10 @@ the workspace is called `Workspace N` instead. An explicit title always wins:
 `remotea new-workspace --title`, **Open folder as workspace**, and a restored
 session keep theirs.
 
-## Browser start page
-
-```toml
-[browser]
-default-url = "http://localhost:3000"
-```
-
-Where a workspace's browser panel opens before it has been anywhere. A scheme is
-required — a bare `localhost:3000` is refused with an explanation, because a
-webview handed one loads nothing and says nothing. Leave it empty (or omit it)
-for remotea's own page. This is the start page, and is separate from the default
-search engine, which decides where a typed non-URL goes.
-
 ## Remote file upload
 
-The optional `[remote]` section controls local files pasted or dropped into a
-pane connected directly over SSH:
+The optional `[remote]` section controls files on this computer that are
+pasted or dropped into a terminal:
 
 ```toml
 [remote]
@@ -260,26 +239,17 @@ file inserted with either paste shortcut; ordinary clipboard text is never
 uploaded. `upload-on-drop` covers one or more files dropped onto the terminal.
 Hold Shift while dropping to bypass upload for that drop.
 
-remotea invokes the Windows OpenSSH `scp` paired with the detected `ssh` client and
-uses `BatchMode=yes`. The connection must therefore authenticate without an
-interactive password or passphrase prompt, normally with a key or `ssh-agent`.
-Each successful file is inserted as a unique path in a private remote batch
-directory, such as `/tmp/remotea-ssh-drop-<batch-id>/<file-id>.png`, and remains there
-for the receiving program to use.
-
-Detection covers `remotea ssh` and a direct `ssh` launched from an integrated
-PowerShell or Bash pane. Nested SSH (running a second `ssh` after reaching the
-first host) is not supported because that second client is outside the Windows
-process tree. remotea may still identify the outer Windows SSH process, so turn the
-relevant setting off (or hold Shift for a drop) while working on the inner host.
+A terminal runs on its host, so the files are sent to that host over the app's
+own connection to it, and the paths they have there are typed into the
+terminal. When a setting is off, the path on this computer is typed instead.
 
 Run `remotea reload-config` after changing either value.
 
 ## Pasted images
 
 A pasted image (a screenshot, or anything else copied as an image) is written to
-`%TEMP%\remotea\screenshot-<time>.png` and its path is typed into the pane, or
-uploaded first in an SSH pane (see above).
+`%TEMP%\remotea\screenshot-<time>.png`, then sent to the pane's host (see above),
+and its path there is typed into the pane.
 
 ```toml
 [paste]

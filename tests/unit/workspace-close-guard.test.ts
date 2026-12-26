@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
-import { WorkspaceId } from '../../src/shared/types';
+import { SplitNode, WorkspaceId } from '../../src/shared/types';
 
 /**
  * Close-session guard (issue #90). requestCloseWorkspace is the path behind
@@ -17,6 +17,16 @@ import { WorkspaceId } from '../../src/shared/types';
 type TestStore = WorkspaceSlice & {
   workspacePrefs: { confirmWorkspaceClose: boolean };
 };
+
+/**
+ * A workspace with no terminal: this guard is for closes that end nothing on
+ * a host, and every terminal is on one (those go to the remote close dialog).
+ */
+let notesTabs = 0;
+function notes(): SplitNode {
+  const n = ++notesTabs;
+  return { type: 'leaf', paneId: `pane-n${n}`, surfaces: [{ id: `surf-n${n}`, type: 'markdown' }], activeSurfaceIndex: 0 } as SplitNode;
+}
 
 function makeStore(confirmWorkspaceClose: boolean) {
   return create<TestStore>()((set, get, api) => ({
@@ -36,7 +46,7 @@ describe('workspace close guard (issue #90)', () => {
 
     beforeEach(() => {
       useStore = makeStore(false);
-      wsId = useStore.getState().createWorkspace({ title: 'A' });
+      wsId = useStore.getState().createWorkspace({ title: 'A', splitTree: notes() })!;
     });
 
     it('requestCloseWorkspace closes immediately, no pending state', () => {
@@ -52,7 +62,7 @@ describe('workspace close guard (issue #90)', () => {
 
     beforeEach(() => {
       useStore = makeStore(true);
-      wsId = useStore.getState().createWorkspace({ title: 'A' });
+      wsId = useStore.getState().createWorkspace({ title: 'A', splitTree: notes() })!;
     });
 
     it('parks the id instead of closing', () => {
@@ -62,7 +72,7 @@ describe('workspace close guard (issue #90)', () => {
     });
 
     it('confirmPendingClose closes everything queued and clears the queue', () => {
-      const wsB = useStore.getState().createWorkspace({ title: 'B' });
+      const wsB = useStore.getState().createWorkspace({ title: 'B', splitTree: notes() })!;
       useStore.getState().requestCloseWorkspace(wsId);
       useStore.getState().requestCloseWorkspace(wsB);
       useStore.getState().confirmPendingClose();
@@ -84,8 +94,8 @@ describe('workspace close guard (issue #90)', () => {
     });
 
     it('"close others" style batch queues every victim for one dialog', () => {
-      const wsB = useStore.getState().createWorkspace({ title: 'B' });
-      const wsC = useStore.getState().createWorkspace({ title: 'C' });
+      const wsB = useStore.getState().createWorkspace({ title: 'B', splitTree: notes() })!;
+      const wsC = useStore.getState().createWorkspace({ title: 'C', splitTree: notes() })!;
       [wsB, wsC].forEach((id) => useStore.getState().requestCloseWorkspace(id));
       expect(useStore.getState().pendingCloseWorkspaceIds).toEqual([wsB, wsC]);
       useStore.getState().confirmPendingClose();
@@ -98,7 +108,7 @@ describe('workspace close guard (issue #90)', () => {
       const useStore = create<WorkspaceSlice>()((...args) => ({
         ...createWorkspaceSlice(...args),
       }));
-      const wsId = useStore.getState().createWorkspace({ title: 'A' });
+      const wsId = useStore.getState().createWorkspace({ title: 'A', splitTree: notes() })!;
       useStore.getState().requestCloseWorkspace(wsId);
       expect(useStore.getState().workspaces).toHaveLength(0);
     });

@@ -2,15 +2,15 @@
 
 remotea drives its sidebar from what an agent *declares*, not from what its output
 looks like on screen. For Claude Code that comes from hooks; for OpenCode it
-comes from a plugin remotea installs for you, at:
+comes from a plugin the remotea session server installs on a host, at:
 
 ```
 ~/.config/opencode/plugin/remotea.js
 ```
 
-The plugin no-ops entirely outside remotea (`REMOTEA !== "1"`), and is only installed
-once you have granted the agent-integration consent prompt. Removing that
-consent deletes it again.
+The plugin no-ops entirely outside remotea (`REMOTEA !== "1"`). The server
+installs it when you accept the app's prompt for that host, or with
+`remotea hooks install` there; `remotea hooks remove` deletes it again.
 
 ---
 
@@ -235,23 +235,16 @@ restore** can reopen it with `opencode -s <id>`. Version 10 tightens the rules:
 ## Links
 
 remotea sets `BROWSER=remotea-open-url` in WSL panes. The shim calls `remotea open`,
-which goes through the same destination rule as a terminal link click: the panel
-by default, the system browser when **Settings → Browser → Open links in the
-system browser** is on.
+which opens the link the way a terminal link click does: in the system browser.
 
-- Codex already honours `$BROWSER` through the Rust `webbrowser` crate, so its
-  plain link clicks land in the panel as soon as a remotea build with the shim is
-  running.
+- Codex already honours `$BROWSER` through the Rust `webbrowser` crate.
 - OpenCode needs `$BROWSER` support in its own opener (OpenCode issue
-  [#58526](https://github.com/anomalyco/opencode/issues/58526)). Until that
-  ships, plain clicks in an OpenCode pane still open the system browser and
-  Ctrl+click is the way to the panel.
+  [#58526](https://github.com/anomalyco/opencode/issues/58526)).
 - Mouse capture, wheel forwarding and touch-pan gain are unchanged: this routes
   where a link opens, not how the pane scrolls.
 - `remotea-open-url` resolves through PATH, which relies on WSL's default
   `appendWindowsPath` interop — the same mechanism that makes `remotea` itself
-  runnable in the pane. If interop is disabled, links fall back to the system
-  browser.
+  runnable in the pane.
 
 ---
 

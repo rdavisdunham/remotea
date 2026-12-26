@@ -55,7 +55,7 @@ import { hookVersion, loadBuildInfo, readServerInfo, type BuildInfo, type HookVe
 import { agentHookChecks, defaultHookPaths, type AgentHookCheck, type HookPaths } from './hooks-install';
 import { readLinkStatus, type CollectorLinkStatus, type LinkStatus } from './eridani-link';
 import { readTargets, type ExecutionTarget, type InvalidTarget, type VerifySpec } from './eridani-targets';
-import { defaultProbe, launchersToProbe, probeKey, type LauncherProbe, type ProbeFn } from './launch-caps';
+import { defaultProbe, launchersToProbe, probeKey, SPAWN_HARNESSES, type LauncherProbe, type ProbeFn } from './launch-caps';
 import { localReadiness, redact, serviceEnv, which } from './eridani-setup';
 import { WorktreeManager, runGit, type GitRunner } from './worktrees';
 import { COLLECTOR_STATE_FILES } from './collector/state';
@@ -218,7 +218,7 @@ export function scrub(s: string, home: string): string {
 }
 
 const short = (b: { sha: string; dirty: boolean | null }) => (b.sha === 'unknown' ? 'unknown' : `${b.sha.slice(0, 12)}${b.dirty ? '+dirty' : ''}`);
-const AGENT_NAME: Record<AgentHookCheck['agent'], string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+const AGENT_NAME: Record<AgentHookCheck['agent'], string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', agy: 'Antigravity' };
 /** An id segment: what a target or verify id may contain, anything else as `_`. */
 const seg = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40);
 
@@ -362,7 +362,7 @@ export function evaluate(f: DoctorFacts): DoctorItem[] {
     else if (h.entries !== h.expected) add('hooks', id, 'warn', `${name}: ${h.entries} remotea hook entries, an install writes ${h.expected} (an older install)`, 'remotea hooks install');
     else if (h.helperPath === false) add('hooks', id, 'warn', `${name}'s remotea hooks run a helper outside ~/.local/share/remotea/cli`, 'remotea hooks install');
     else if (h.version && h.version.installed && h.version.bundled && h.version.installed !== h.version.bundled) add('hooks', id, 'warn', `${name} plugin ${h.version.installed} is stale (this build ships ${h.version.bundled})`, 'remotea hooks install');
-    else add('hooks', id, 'ok', `${name}: ${h.entries} remotea hook ${h.agent === 'opencode' ? 'plugin' : 'entries'}, current`);
+    else add('hooks', id, 'ok', `${name}: ${h.entries} remotea hook ${h.version ? 'plugin' : 'entries'}, current`);
     if (h.agent === 'codex' && h.present && h.entries) {
       const tr = h.trust;
       if (tr === null || tr === undefined) add('hooks', 'hooks.codex.trust', 'ok', 'Codex trust records: none in config.toml (an older Codex, or none approved yet)');
@@ -395,7 +395,7 @@ export function evaluate(f: DoctorFacts): DoctorItem[] {
           add('targets', `${tid}.${p.check.split('.').map(seg).join('.')}`, p.level, `${tg.id}: ${scrub(p.reason, f.home)}`, TEMPLATE_FIX[p.check.split('.')[0]]);
         }
       }
-      const enabled = (['claude', 'codex'] as const).filter((h) => tg.launch[h]);
+      const enabled = SPAWN_HARNESSES.filter((h) => tg.launch[h]);
       if (!enabled.length) add('targets', `${tid}.launch`, 'fail', `${tg.id}: no harness enabled`, `enable one: remotea eridani targets add --json '<target with launch.claude>'`);
       for (const h of enabled) {
         const p = ready?.launch?.[h];

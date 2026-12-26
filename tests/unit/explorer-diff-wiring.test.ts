@@ -21,27 +21,29 @@ describe('the write path is gated three times, not once', () => {
     handlers.indexOf('IPC_CHANNELS.EXPLORER_READ_MARKDOWN'),
   );
 
-  it('resolves through the jail before anything else', () => {
-    expect(block).toContain("resolveExplorerPath(surfaceId, relPath, event.sender, 'file')");
+  // The jail is the host's (remote-fs.ts); main sends the write only to the
+  // host that owns the surface, and to nothing on this computer.
+  it('writes through the host that owns the surface, or not at all', () => {
+    expect(block).toContain("remoteFs(surfaceId, event.sender, {");
+    expect(block).toContain("op: 'write'");
+    expect(block).toContain('return NO_ROOT;');
+    expect(block).not.toContain('writeCodeFile(');
   });
 
   // The jail alone would hand a compromised renderer arbitrary write access
   // across the user's whole project — which is precisely what #210 refused.
   it('refuses a path that is not in this window\'s grant set', () => {
-    expect(block).toContain('isFilePathGranted(event.sender.id, resolved.abs)');
+    expect(block).toContain('isRemoteFileGranted(event.sender.id, surfaceId, relOf(relPath))');
     expect(block).toContain("code: 'not_granted'");
   });
 
   it('forwards the expected mtime so a stale write is refused', () => {
     expect(block).toContain('expectedMtimeMs');
-    expect(block).toContain('writeCodeFile(');
   });
 
-  // Order matters: the grant check must not run against a path the jail has not
-  // resolved yet, or it would be checking a renderer-supplied string.
-  it('checks the grant AFTER resolving, never before', () => {
-    expect(block.indexOf('resolveExplorerPath'))
-      .toBeLessThan(block.indexOf('isFilePathGranted'));
+  it('checks the grant BEFORE the write is sent', () => {
+    expect(block.indexOf('isRemoteFileGranted'))
+      .toBeLessThan(block.indexOf("op: 'write'"));
   });
 });
 
@@ -51,18 +53,18 @@ describe('grants are minted only by the jailed reads', () => {
       handlers.indexOf('IPC_CHANNELS.CODE_READ_FILE'),
       handlers.indexOf('IPC_CHANNELS.CODE_WRITE_FILE'),
     );
-    expect(block).toContain("grantFilePath(event.sender.id, read.filePath)");
+    expect(block).toContain("grantRemoteFile(event.sender.id, surfaceId as string, relOf(relPath))");
   });
 
-  it('explorer:read-markdown keeps the extension whitelist AND mints', () => {
+  it('explorer:read-markdown goes through the host and mints', () => {
     const block = handlers.slice(
       handlers.indexOf('IPC_CHANNELS.EXPLORER_READ_MARKDOWN'),
       handlers.indexOf('IPC_CHANNELS.EXPLORER_DIFF_STATS'),
     );
-    // The jail is ADDED to readMarkdownFile's whitelist, not swapped in for it.
-    expect(block).toContain('resolveExplorerPath');
-    expect(block).toContain('readMarkdownFile(resolved.abs)');
-    expect(block).toContain('grantFilePath(event.sender.id, read.filePath)');
+    expect(block).toContain("op: 'readMarkdown'");
+    expect(block).toContain('grantRemoteMarkdown(event.sender.id');
+    // Nothing on this computer is read for a surface no host owns.
+    expect(block).not.toContain('readMarkdownFile(');
   });
 
   // The unjailed read takes a renderer-supplied absolute path. If it ever minted,
@@ -87,15 +89,14 @@ describe('the diff column asks main by surfaceId, never by cwd', () => {
       handlers.indexOf('IPC_CHANNELS.EXPLORER_DIFF_STATS'),
       handlers.indexOf('IPC_CHANNELS.EXPLORER_DIFF_STATS') + 900,
     );
-    expect(block).toContain('explorerRootFor(surfaceId, event.sender)');
-    expect(block).toContain('getChangedFilesWithBaseline(root.realRoot)');
+    expect(block).toContain("remoteFs(surfaceId, event.sender, { op: 'diffStats' })");
   });
 
   it('reuses the existing provider rather than a second diff engine', () => {
     // Two providers would eventually disagree, and the user would be looking at
     // a DiffPane and a tree that describe the same folder differently.
     expect(provider).toContain('export async function getChangedFilesWithBaseline');
-    expect(handlers).toContain("from './diff-provider'");
+    expect(read('remote-server/src/remote-fs.ts')).toContain("from '../../src/main/diff-provider'");
   });
 });
 

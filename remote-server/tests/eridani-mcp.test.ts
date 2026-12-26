@@ -55,7 +55,7 @@ const TARGET: ExecutionTarget = {
   repo: '/repo',
   worktreeRoot: '/wt',
   base: 'main',
-  launch: { claude: {}, codex: { bin: '/opt/codex' } },
+  launch: { claude: {}, codex: { bin: '/opt/codex' }, agy: {} },
   verify: [],
 };
 
@@ -175,6 +175,12 @@ describe('eridani-mcp: where the server is and which key', () => {
     expect(targetError({ ...TARGET, mcpKeyFile: 7 })).toMatch(/mcpKeyFile/);
   });
 
+  it('a target may enable Antigravity beside Claude Code and Codex, and no other harness', () => {
+    expect(targetError({ ...TARGET, launch: { agy: {} } })).toBeNull();
+    expect(targetError({ ...TARGET, launch: { agy: { bin: '/opt/agy', args: ['--sandbox'] } } })).toBeNull();
+    expect(targetError({ ...TARGET, launch: { gemini: {} } })).toBe('launch.gemini: only claude, codex and agy');
+  });
+
   it('launch and resume lines put the MCP arguments before any other option (never before the prompt)', () => {
     expect(launchCommand('claude', 'sonnet', {}, true, ['--mcp-config', '/c/x.json'])).toBe(`'claude' '--mcp-config' '/c/x.json' --model 'sonnet' --permission-mode auto "$ERIDANI_PROMPT"`);
     expect(launchCommand('codex', 'gpt-5', {}, true, codexMcpArgs(MCP_URL))).toBe(
@@ -189,6 +195,16 @@ describe('eridani-mcp: where the server is and which key', () => {
 // ── Spawn ───────────────────────────────────────────────────────────────────
 
 describe('dispatch: spawn with Eridani MCP', () => {
+  it('agy gets no Eridani MCP server: it takes no per-launch MCP config, and the spawn says so', async () => {
+    const dir = configDir();
+    const { run, sp } = setup(dir);
+    const res = await run(spawnCmd({ harness: 'agy', model: 'gemini-4-neon-high' }));
+    expect(res).toMatchObject({ state: 'executed', result: { surf, mcp: { configured: false, reason: 'agy takes no per-launch MCP config' } } });
+    expect(sp.last().req.cmd).toBe(`'agy' --model 'gemini-4-neon-high' --mode auto -i "$ERIDANI_PROMPT"`);
+    expect(fs.existsSync(path.join(dir, ERIDANI_MCP_DIR, `${surf}.json`))).toBe(false);
+    expect(sp.last().req.env).not.toHaveProperty(MCP_TOKEN_ENV);
+  });
+
   it('claude gets --mcp-config with a private file naming the Eridani URL and the MCP key (not the link key)', async () => {
     const dir = configDir();
     const { run, sp, logs, registry } = setup(dir);

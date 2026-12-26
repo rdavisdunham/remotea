@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -6,9 +6,9 @@ import { formatRemoteStatus } from '../../src/cli/remotea';
 
 // ─── module seams for the behavioural half ─────────────────────────────────
 // ipc-handlers reaches Electron and the app data dir at import time
-// (`PtyLedger.takeOver()` rewrites the ledger), so both are redirected — the
-// same seams agent-browser-ipc.test.ts uses. `ipcMain` RECORDS registrations
-// so the Remote Console handlers can be invoked directly.
+// (`PtyLedger.takeOver()` rewrites the ledger), so both are redirected.
+// `ipcMain` RECORDS registrations so the Remote Console handlers can be
+// invoked directly.
 const ipcHandlers = new Map<string, (...args: any[]) => unknown>();
 const ipcListeners = new Map<string, (...args: any[]) => unknown>();
 vi.mock('../../src/shared/instance', async (importOriginal) => ({
@@ -23,7 +23,7 @@ vi.mock('electron', () => ({
   // A sender is "one of remotea's windows" when the fake says so.
   BrowserWindow: {
     getAllWindows: () => [],
-    fromWebContents: (wc: any) => (wc?.isRemoteaWindow ? {} : null),
+    fromWebContents: (wc: any) => (wc?.isRemoteaWindow ? { webContents: wc, isDestroyed: () => false } : null),
     getFocusedWindow: () => null,
   },
   clipboard: { readText: () => '', writeText: () => {} },
@@ -38,8 +38,8 @@ vi.mock('electron', () => ({
 import {
   ptyManager,
   registerRemoteConsoleHandlers,
+  registerIpcHandlers,
   replayRemoteBindings,
-  setupAgentPtyForwarding,
 } from '../../src/main/ipc-handlers';
 import { installRemoteTaps, resetRemoteTaps } from '../../src/main/remote-console/taps';
 import { __resetRemoteConsoleForTests, initRemoteConsole } from '../../src/main/remote-console';
@@ -85,21 +85,11 @@ describe('PTY forwarders feed the Remote Console taps (#254)', () => {
     for (const tap of TAPS) expect(body, tap).toContain(tap);
   });
 
-  it('setupAgentPtyForwarding does the same — agent panes never pass through PTY_CREATE', () => {
-    const start = ipc.indexOf('export function setupAgentPtyForwarding');
-    expect(start).toBeGreaterThan(-1);
-    const body = blockAfter(ipc, start);
-    for (const tap of TAPS) expect(body, tap).toContain(tap);
-  });
-
-  it('delivers AFTER the renderer send, and exits AFTER the flush, in both', () => {
-    for (const marker of ['ipcMain.handle(IPC_CHANNELS.PTY_CREATE', 'export function setupAgentPtyForwarding']) {
-      const s = ipc.indexOf(marker);
-      const body = blockAfter(ipc, marker.startsWith('ipcMain') ? ipc.indexOf('=>', s) : s);
-      expect(body.indexOf('remoteTaps.deliver(')).toBeGreaterThan(body.indexOf('IPC_CHANNELS.PTY_DATA'));
-      expect(body.indexOf('remoteTaps.exit(')).toBeGreaterThan(body.indexOf('batcher.flush()'));
-      expect(body.indexOf('unbindRemoteSurface(')).toBeGreaterThan(body.indexOf('remoteTaps.exit('));
-    }
+  it('delivers AFTER the renderer send, and exits AFTER the flush', () => {
+    const body = blockAfter(ipc, ipc.indexOf('=>', ipc.indexOf('ipcMain.handle(IPC_CHANNELS.PTY_CREATE')));
+    expect(body.indexOf('remoteTaps.deliver(')).toBeGreaterThan(body.indexOf('IPC_CHANNELS.PTY_DATA'));
+    expect(body.indexOf('remoteTaps.exit(')).toBeGreaterThan(body.indexOf('batcher.flush()'));
+    expect(body.indexOf('unbindRemoteSurface(')).toBeGreaterThan(body.indexOf('remoteTaps.exit('));
   });
 
   it('desktop typing and resizes reach the taps', () => {
@@ -192,17 +182,26 @@ describe('remotea remote status (human form)', () => {
 const SID_A = 'surf-aaaaaaaa-0000-4000-8000-000000000001';
 const SID_B = 'surf-aaaaaaaa-0000-4000-8000-000000000002';
 let fakeWcSeq = 0;
-const fakeWc = (destroyed = false) => ({ id: ++fakeWcSeq, isDestroyed: () => destroyed, send: vi.fn(), once: vi.fn() }) as any;
-const fakeWindow = (wc: any) => ({ webContents: wc, isDestroyed: () => false }) as any;
+const fakeWc = (destroyed = false) => ({ id: ++fakeWcSeq, isRemoteaWindow: true, isDestroyed: () => destroyed, send: vi.fn(), once: vi.fn() }) as any;
+
+/** Open a terminal from `wc` the way a window does: through the PTY_CREATE handler, which binds it. */
+async function createPane(id: string, wc: any): Promise<void> {
+  vi.spyOn(ptyManager, 'create').mockResolvedValue({ id, shell: 'remote:desk', remote: true, reused: false } as never);
+  for (const method of ['onData', 'onExit', 'onSize', 'onResync'] as const) {
+    vi.spyOn(ptyManager, method).mockReturnValue(() => {});
+  }
+  await ipcHandlers.get(IPC_CHANNELS.PTY_CREATE)!({ sender: wc }, { surfaceId: id, shell: 'remote:desk' });
+}
 
 describe('bindings made BEFORE the console listens reach it (#254)', () => {
+  beforeAll(() => registerIpcHandlers({} as never));
   afterEach(() => { resetRemoteTaps(); vi.restoreAllMocks(); });
 
-  it('replays a pane bound while the taps were still no-ops', () => {
+  it('replays a pane bound while the taps were still no-ops', async () => {
     vi.spyOn(ptyManager, 'has').mockReturnValue(true);
     const wc = fakeWc();
     // The console is off: this bind lands on the no-op default and is lost…
-    setupAgentPtyForwarding(SID_A, fakeWindow(wc));
+    await createPane(SID_A, wc);
     const bind = vi.fn();
     installRemoteTaps({ bindSurface: bind });
     expect(bind).not.toHaveBeenCalled();
@@ -211,11 +210,11 @@ describe('bindings made BEFORE the console listens reach it (#254)', () => {
     expect(bind).toHaveBeenCalledWith(SID_A, wc);
   });
 
-  it('drops a dead PTY or a destroyed window instead of replaying it', () => {
+  it('drops a dead PTY or a destroyed window instead of replaying it', async () => {
     const live = new Set([SID_A]);
     vi.spyOn(ptyManager, 'has').mockImplementation((id: any) => live.has(id));
-    setupAgentPtyForwarding(SID_A, fakeWindow(fakeWc(true)));
-    setupAgentPtyForwarding(SID_B, fakeWindow(fakeWc()));
+    await createPane(SID_A, fakeWc(true));
+    await createPane(SID_B, fakeWc());
     const bind = vi.fn();
     installRemoteTaps({ bindSurface: bind });
     replayRemoteBindings();

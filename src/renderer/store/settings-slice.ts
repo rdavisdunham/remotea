@@ -1,6 +1,8 @@
 import { StateCreator } from 'zustand';
-import { QuickLaunchProfile, SavedLayout } from '../../shared/types';
+import { QuickLaunchProfile, QUICK_LAUNCH_SURFACE_TYPES, SavedLayout } from '../../shared/types';
 import { DEFAULT_INACTIVE_PANE_DIM_PCT } from '../../shared/inactive-pane-dim';
+import { isFormerlyLocalLaunch, isWindowsPath, remoteDirectoryIssue } from '../../shared/execution-location';
+import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
 import { INDEX_MODIFIER_CHOICES, IndexModifiers, reconcileIndexModifiers } from '../utils/index-shortcuts';
 import { bindingsEqual } from '../utils/shortcut-binding';
 import type { BellStyle } from '../utils/terminal-bell';
@@ -32,7 +34,6 @@ const STORAGE_KEYS = {
   terminalPrefs:     'remotea-terminal-prefs',
   sidebarPrefs:      'remotea-sidebar-prefs',
   notificationPrefs: 'remotea-notification-prefs',
-  browserPrefs:      'remotea-browser-prefs',
   shortcuts:         'remotea-shortcuts',
   shortcutDefaults:  'remotea-shortcut-defaults',
   quickLaunchProfiles: 'remotea-quick-launch-profiles',
@@ -94,6 +95,23 @@ function loadPersistedArray<T>(key: string): T[] {
   return [];
 }
 
+/**
+ * The stored quick-launch profiles, without any that has nothing it can open:
+ * one whose kind the app does not have, and a terminal profile written for
+ * this computer. A host profile that names a Windows folder loses the folder.
+ */
+export function loadQuickLaunchProfiles(): QuickLaunchProfile[] {
+  return loadPersistedArray<QuickLaunchProfile>(STORAGE_KEYS.quickLaunchProfiles)
+    .filter((p) => QUICK_LAUNCH_SURFACE_TYPES.includes(p?.type))
+    .filter((p) => p.type !== 'terminal' || !isFormerlyLocalLaunch(p.shell, p.cwd))
+    .map((p) => {
+      if (p.type !== 'terminal' || !p.cwd || !isWindowsPath(p.cwd)) return p;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to OMIT it
+      const { cwd, ...rest } = p;
+      return rest;
+    });
+}
+
 // Scalar-valued settings (the UI language, issue #56) need their own loader:
 // loadPersisted returns {} for a missing key, which isn't a usable string. Falls
 // back to the OS/browser locale on first launch, then English.
@@ -141,7 +159,6 @@ export type ShortcutAction =
   | 'newWindow'
   | 'closeWorkspace'
   | 'closeWindow'
-  | 'openFolder'
   | 'toggleSidebar'
   | 'nextWorkspace'
   | 'prevWorkspace'
@@ -149,8 +166,6 @@ export type ShortcutAction =
   | 'renameWorkspace'
   | 'splitRight'
   | 'splitDown'
-  | 'splitBrowserRight'
-  | 'splitBrowserDown'
   | 'toggleZoom'
   | 'focusLeft'
   | 'focusRight'
@@ -166,7 +181,6 @@ export type ShortcutAction =
   | 'openHub'
   | 'showNotifications'
   | 'flashFocused'
-  | 'openBrowser'
   | 'browserDevTools'
   | 'browserConsole'
   | 'find'
@@ -179,9 +193,6 @@ export type ShortcutAction =
   | 'openSettings'
   | 'commandPalette'
   | 'openMarkdownPanel'
-  | 'openDiffPanel'
-  // ─── issue #362 ───────────────────────────────────────────────────────────
-  | 'openGitPanel'
   // ─── issue #64: high-value additions ──────────────────────────────────────
   | 'reopenClosedSurface'
   | 'findNext'
@@ -214,7 +225,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   newWindow:         { key: 'n', ctrl: true, shift: true },
   closeWorkspace:    { key: 'w', ctrl: true, shift: true },
   closeWindow:       { key: 'F4', alt: true },
-  openFolder:        { key: 'o', ctrl: true },
   toggleSidebar:     { key: 'b', ctrl: true },
   nextWorkspace:     { key: 'PageDown', ctrl: true },
   prevWorkspace:     { key: 'PageUp', ctrl: true },
@@ -222,8 +232,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   renameWorkspace:   { key: 'F2', ctrl: true, shift: true },
   splitRight:        { key: 'd', ctrl: true },
   splitDown:         { key: 'd', ctrl: true, shift: true },
-  splitBrowserRight: { key: 'd', ctrl: true, alt: true },
-  splitBrowserDown:  { key: 'd', ctrl: true, alt: true, shift: true },
   toggleZoom:        { key: 'Enter', ctrl: true, shift: true },
   focusLeft:         { key: 'ArrowLeft', ctrl: true, alt: true },
   focusRight:        { key: 'ArrowRight', ctrl: true, alt: true },
@@ -240,7 +248,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   jumpToUnread:     { key: 'u', ctrl: true, shift: true },
   showNotifications: { key: 'n', ctrl: true, alt: true },
   flashFocused:      { key: 'f', ctrl: true, alt: true },
-  openBrowser:       { key: 'i', ctrl: true, shift: true },
   browserDevTools:   { key: 'F12', ctrl: true },
   browserConsole:    { key: 'j', ctrl: true, shift: true },
   find:              { key: 'f', ctrl: true },
@@ -253,11 +260,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   openSettings:      { key: ',', ctrl: true },
   commandPalette:    { key: 'p', ctrl: true, shift: true },
   openMarkdownPanel: { key: 'm', ctrl: true, shift: true },
-  openDiffPanel:     { key: 'g', ctrl: true, shift: true },
-  // The project Git view (#362). Ctrl+Alt+G was unbound; G beside the Diff
-  // panel's Ctrl+Shift+G because they answer neighbouring questions. Alt-
-  // modified, so isSafeToIntercept leaves bare Ctrl+G to the terminal.
-  openGitPanel:      { key: 'g', ctrl: true, alt: true },
   // ─── issue #64 ──────────────────────────────────────────────────────────────
   // Defaults collision-checked against the bindings above. All use Shift/Alt or
   // function keys, so isSafeToIntercept() forwards bare-Ctrl combos to the
@@ -415,7 +417,13 @@ const SHORTCUT_PROMOTIONS: ReadonlyArray<ShortcutPromotion> = [
  * Ctrl+Shift+] back would be re-promoted on every launch.
  */
 export function loadShortcuts(): Record<ShortcutAction, ShortcutBinding> {
-  const stored = loadPersisted<Record<ShortcutAction, ShortcutBinding>>(STORAGE_KEYS.shortcuts);
+  // setShortcut persists the whole table, so an action the app has since
+  // dropped is still on disk. It is left out here: in the table it would claim
+  // its key and do nothing with it.
+  const stored = Object.fromEntries(
+    Object.entries(loadPersisted<Record<string, ShortcutBinding>>(STORAGE_KEYS.shortcuts))
+      .filter(([action]) => Object.hasOwn(DEFAULT_SHORTCUTS, action)),
+  ) as Partial<Record<ShortcutAction, ShortcutBinding>>;
   const merged: Record<ShortcutAction, ShortcutBinding> = { ...DEFAULT_SHORTCUTS, ...stored };
 
   const rev = loadPersisted<ShortcutDefaultsState>(STORAGE_KEYS.shortcutDefaults).shortcutDefaultRev ?? 0;
@@ -435,7 +443,6 @@ export interface SidebarPrefs {
   showGitBranch: boolean;
   showWorkingDir: boolean;
   showPR: boolean;
-  showPorts: boolean;
   showNotificationMessage: boolean;
   hideAllDetails: boolean;
   activeTabIndicator: 'leftRail' | 'solidFill';
@@ -482,7 +489,6 @@ export const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = {
   showGitBranch: true,
   showWorkingDir: true,
   showPR: true,
-  showPorts: true,
   showNotificationMessage: true,
   hideAllDetails: false,
   activeTabIndicator: 'leftRail',
@@ -508,20 +514,11 @@ export interface WorkspacePrefs {
    * was launched from, which for a taskbar/Start-menu launch is
    * C:\Windows\system32.
    *
-   * Stored exactly as typed. `~` and `%VAR%` are expanded at spawn time by
-   * resolveSpawnCwd, so a path stays portable across machines instead of being
-   * frozen to whatever the picker resolved on the day it was set.
+   * Stored exactly as typed.
    */
   defaultCwd: string;
   /** Show the welcome/tutorial screen on first launch (issue #22). */
   showWelcomeScreen: boolean;
-  /**
-   * Auto-open a diff tab in the bottom pane when an in-pane agent (Claude Code)
-   * edits/writes files (issue #63). Some users find the tab popping up — and
-   * stealing tab focus — disruptive and want it off entirely (issue #66), so this
-   * is an opt-out. Defaults on to preserve the shipped behaviour.
-   */
-  autoOpenDiffTab: boolean;
   /**
    * Whether a workspace shows the file explorer (live +N/-N per file, the files
    * an agent is touching). On, EVERY workspace shows it, whatever an earlier
@@ -643,7 +640,6 @@ export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
   defaultShell: '',
   defaultCwd: '',
   showWelcomeScreen: true,
-  autoOpenDiffTab: true,
   explorerOpenByDefault: true,
   confirmWorkspaceClose: false,
   confirmAppClose: false,
@@ -666,10 +662,18 @@ export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
   sessionSnapshotMinutes: 5,
 };
 
-/** Load saved workspace preferences and promote the former shipped pane default once. */
+/**
+ * Load saved workspace preferences and promote the former shipped pane default once.
+ *
+ * Every new tab inherits the default shell and starting directory, and
+ * terminals open on remote hosts only. So a default shell that is not a host,
+ * and a starting directory that is not a host path, are not loaded.
+ */
 export function loadWorkspacePrefs(): WorkspacePrefs {
   const saved = loadPersisted<WorkspacePrefs>(STORAGE_KEYS.workspacePrefs);
   const prefs = { ...DEFAULT_WORKSPACE_PREFS, ...saved };
+  if (!isRemoteShellSpec(prefs.defaultShell)) prefs.defaultShell = '';
+  if (remoteDirectoryIssue(prefs.defaultCwd)) prefs.defaultCwd = '';
   if ((saved.newWorkspaceDefaultsRev ?? 0) < 1) {
     if (saved.newWorkspacePanes === 3 && (saved.newWorkspaceLayout ?? 'grid') === 'grid') {
       prefs.newWorkspacePanes = 1;
@@ -801,86 +805,6 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   agentInputNotify: true,
   agentStopNotify: true,
   bellNotify: true,
-};
-
-// ─── Browser settings ─────────────────────────────────────────────────────────
-
-export interface BrowserPrefs {
-  /**
-   * Use remotea's own browser panel. Off by default (2026-11-18): links open in
-   * the system browser, and the panel's entry points (its split and toggle
-   * shortcuts, the new-tab menu entry, the palette entries, the Quick launch
-   * type, dev-server auto-open and open-on-startup) stay out of the way. Browser
-   * tabs already in a saved layout still load. Agents' `remotea browser` verbs are
-   * not gated by this.
-   *
-   * A new field, so every stored prefs block picks up the default.
-   */
-  inAppBrowser: boolean;
-  searchEngine: 'google' | 'duckduckgo' | 'bing' | 'brave';
-  devToolsIcon: 'default' | 'compact' | 'hidden';
-  /** Open the browser panel automatically on startup (issue #22). */
-  openOnStartup: boolean;
-  /**
-   * Send clicked terminal/markdown links to the system default browser instead
-   * of the remotea panel (issue #201). Ctrl/Cmd+click inverts whichever way this
-   * is set, so the other destination is always one modifier away.
-   *
-   * Only consulted while `inAppBrowser` is on; with the panel off every link
-   * goes to the system browser.
-   */
-  openLinksExternally: boolean;
-  /**
-   * The page a workspace's browser panel opens on when the workspace has not
-   * been anywhere yet (issue #212). Distinct from `searchEngine`, which decides
-   * where a TYPED non-URL goes; this is the start page.
-   *
-   * Empty means "remotea's own" — the repo page BrowserPane already falls back to.
-   * That fallback existed all along and a restored workspace never reached it:
-   * the panel is handed `workspace.browserUrl`, the save path writes `|| ''`
-   * for a workspace whose browser was never opened, and `''` is not `undefined`
-   * so a default parameter does not fire on it. So a NEW workspace showed the
-   * repo page and a RESTORED one showed a blank panel, which is the "the
-   * browser panel opens blank" half of #212 — a bug wearing a feature request's
-   * clothes.
-   */
-  defaultUrl: string;
-  /**
-   * Automatically navigate the workspace's browser panel to a dev server the
-   * moment one is detected on a known port (Vite 5173, Next 3000, …).
-   *
-   * Default TRUE, and not for the reason the shape of the pref suggests. A
-   * panel navigating on its own with no click does read as the app acting
-   * behind the user's back — but this behaviour PREDATES the pref, so the
-   * default is not picking a policy for a new feature, it is picking whether
-   * to REVOKE one every existing install already has. Same argument as
-   * `openLinksExternally` above. Prefs persist as whole blocks and a NEW
-   * field is filled from DEFAULTS (`{...DEFAULTS, ...stored}`), which is what
-   * makes this free mechanically and expensive socially: defaulting false
-   * switches it off for everyone on upgrade, silently, with no note attached
-   * — which is how a pref meant to give people a choice ends up taking one
-   * away. Turn it off here or via `~/.remotea/config.toml` `[browser]
-   * auto-open`. Detected ports are tracked and shown either way; this governs
-   * only the unprompted navigation.
-   */
-  autoOpenDevServer: boolean;
-}
-
-/** Actions that open or show the browser panel; inert while `inAppBrowser` is off. */
-export const IN_APP_BROWSER_ACTIONS: ReadonlySet<ShortcutAction> = new Set<ShortcutAction>([
-  'splitBrowserRight',
-  'splitBrowserDown',
-  'openBrowser',
-]);
-
-export const DEFAULT_BROWSER_PREFS: BrowserPrefs = {
-  inAppBrowser: false,
-  searchEngine: 'google',
-  devToolsIcon: 'default',
-  openOnStartup: false,
-  openLinksExternally: false,
-  defaultUrl: '',
-  autoOpenDevServer: true,
 };
 
 // ─── Prompt settings (issue #207) ─────────────────────────────────────────────
@@ -1375,7 +1299,6 @@ export interface SettingsSlice {
   workspacePrefs: WorkspacePrefs;
   terminalPrefs: TerminalPrefs;
   notificationPrefs: NotificationPrefs;
-  browserPrefs: BrowserPrefs;
   /** Numeric index-shortcut modifiers, one choice per family (issue #202). */
   keyboardPrefs: KeyboardPrefs;
   /** App UI theme — sidebar/tabbar/titlebar/pane chrome (issue #67). */
@@ -1428,7 +1351,6 @@ export interface SettingsSlice {
   setWorkspacePrefs(prefs: Partial<WorkspacePrefs>): void;
   setTerminalPrefs(prefs: Partial<TerminalPrefs>): void;
   setNotificationPrefs(prefs: Partial<NotificationPrefs>): void;
-  setBrowserPrefs(prefs: Partial<BrowserPrefs>): void;
   setKeyboardPrefs(prefs: Partial<KeyboardPrefs>): void;
   setAppearancePrefs(prefs: Partial<AppearancePrefs>): void;
   setPromptPrefs(prefs: Partial<PromptPrefs>): void;
@@ -1473,13 +1395,12 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   workspacePrefs:    loadWorkspacePrefs(),
   terminalPrefs:     { ...DEFAULT_TERMINAL_PREFS,     ...loadPersisted<TerminalPrefs>(STORAGE_KEYS.terminalPrefs) },
   notificationPrefs: { ...DEFAULT_NOTIFICATION_PREFS, ...loadPersisted<NotificationPrefs>(STORAGE_KEYS.notificationPrefs) },
-  browserPrefs:      { ...DEFAULT_BROWSER_PREFS,      ...loadPersisted<BrowserPrefs>(STORAGE_KEYS.browserPrefs) },
   // Reconciled on load as well as on write: settings.json is user-editable, and
   // two families holding the same combo would leave one of them dead.
   keyboardPrefs:     loadKeyboardPrefs(),
   appearancePrefs:   loadAppearancePrefs(),
   promptPrefs:       loadPromptPrefs(),
-  quickLaunchProfiles: loadPersistedArray<QuickLaunchProfile>(STORAGE_KEYS.quickLaunchProfiles),
+  quickLaunchProfiles: loadQuickLaunchProfiles(),
   savedLayouts:      loadPersistedArray<SavedLayout>(STORAGE_KEYS.savedLayouts),
   language:          loadPersistedLanguage(),
   localeRevision:    getLocaleRevision(),
@@ -1534,14 +1455,6 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
       const merged = { ...state.notificationPrefs, ...prefs };
       persist(STORAGE_KEYS.notificationPrefs, merged);
       return { notificationPrefs: merged };
-    });
-  },
-
-  setBrowserPrefs(prefs: Partial<BrowserPrefs>): void {
-    set((state) => {
-      const merged = { ...state.browserPrefs, ...prefs };
-      persist(STORAGE_KEYS.browserPrefs, merged);
-      return { browserPrefs: merged };
     });
   },
 

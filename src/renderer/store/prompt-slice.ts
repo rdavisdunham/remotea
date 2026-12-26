@@ -8,13 +8,12 @@ import { StateCreator } from 'zustand';
  * consumers of ONE fact: where a user prompt starts. So there is one producer
  * of that fact and four independent views of it, rather than four detectors.
  *
- * Two boundary sources feed this, and they are ranked, not merged — the same
- * shape ssh-detect.ts uses for managed/reported/probed:
+ * Two boundary sources feed this, and they are ranked, not merged:
  *
  *   'agent' — Claude Code's UserPromptSubmit hook. Carries the prompt TEXT
  *             verbatim, which no amount of screen reading can recover once the
  *             agent's TUI has repainted over it. Authoritative.
- *   'shell' — OSC 133 semantic marks from remotea's shell integration. Carries a
+ *   'shell' — OSC 133 semantic marks from the shell's prompt. Carries a
  *             boundary but no text; the text is read back out of the terminal
  *             buffer between the B and C marks, locally, in the renderer.
  *

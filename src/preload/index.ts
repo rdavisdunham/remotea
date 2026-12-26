@@ -1,13 +1,9 @@
-import type { IntegrationStatus } from '../shared/integration-status';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { decodeHostInfoArg } from '../shared/host-info';
 import { IPC_CHANNELS, type InsertionResult, type NotificationSoundPickResult, type UpdateTriggerResult,
   type KeepAwakeMode, type KeepAwakeState,
-  type WorktreeCloseMode, type WorktreeInspectResult, type WorktreeRemoveResult,
 } from '../shared/types';
-import type { BrowserHistory } from '../shared/browser-history';
 import type { HostDTO, HostSaveRequest, HostStatus, HostTestRequest, HostTestResult, PtyExitInfo, RegistryPayload, RemoteSize, RemoteRegistryView, TerminalSnapshot } from '../shared/remote-hosts-types';
-import type { GuestKey } from '../shared/guest-key';
 import type {
   RemoteConsoleBridge,
   RemoteConsoleStatus,
@@ -43,15 +39,12 @@ const hostInfo = decodeHostInfoArg(process.argv);
 
 contextBridge.exposeInMainWorld('remotea', {
   pty: {
-    create: (options: { shell: string; cwd: string; env: Record<string, string>; surfaceId?: string; startupCommands?: string[]; cols?: number; rows?: number }) =>
-      ipcRenderer.invoke(IPC_CHANNELS.PTY_CREATE, options) as Promise<{ id: string; shell: string; launchShell: string; startupCommandsConsumed?: boolean; reused: boolean; shellFallbackFrom?: string }>,
+    create: (options: { shell: string; cwd: string; surfaceId?: string; startupCommands?: string[]; cols?: number; rows?: number }) =>
+      ipcRenderer.invoke(IPC_CHANNELS.PTY_CREATE, options) as Promise<{ id: string; shell: string; launchShell: string; startupCommandsConsumed?: boolean; reused: boolean }>,
     write: (id: string, data: string) =>
       ipcRenderer.send(IPC_CHANNELS.PTY_WRITE, id, data),
     resize: (id: string, cols: number, rows: number) =>
       ipcRenderer.send(IPC_CHANNELS.PTY_RESIZE, id, cols, rows),
-    // ConPTY's own screen copy, cleared alongside xterm's (#434).
-    clear: (id: string) =>
-      ipcRenderer.send(IPC_CHANNELS.PTY_CLEAR, id),
     // `shellSpec` lets a remote surface that was never mounted here still be
     // closed on its server (remotea).
     kill: (id: string, shellSpec?: string) =>
@@ -155,7 +148,6 @@ contextBridge.exposeInMainWorld('remotea', {
     groupClose: (hostId: string, groupId: string) => ipcRenderer.send(IPC_CHANNELS.RSESS_GROUP_CLOSE, hostId, groupId),
   },
   system: {
-    platform: 'win32' as const,
     // Whether this preload runs in Electron's sandbox (it should: see
     // docs/remotea/desktop-security.md). Read by the `--smoke` check.
     sandboxed: process.sandboxed === true,
@@ -163,18 +155,11 @@ contextBridge.exposeInMainWorld('remotea', {
     // rather than an IPC round-trip because the markdown path chip (issue #116)
     // needs it during render to shorten `C:\Users\me\notes.md` → `~\notes.md`.
     homeDir: hostInfo.homeDir,
-    // main's `os.release()` verbatim (e.g. '10.0.26200'), read once at preload time.
-    // The renderer needs the Windows build number to hand xterm its ConPTY
-    // compatibility block at Terminal-construction time — an async IPC answer
-    // would arrive after the terminal already existed. See utils/windows-pty.ts.
-    osRelease: hostInfo.osRelease,
-    getShells: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_SHELLS),
     getFonts: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_FONTS) as Promise<string[]>,
     openExternal: (url: string) => ipcRenderer.send(IPC_CHANNELS.SYSTEM_OPEN_EXTERNAL, url),
     getVersion: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_VERSION),
     toggleDevTools: () => ipcRenderer.send('toggle-devtools'),
     zoom: (deltaY: number) => ipcRenderer.send(IPC_CHANNELS.WINDOW_ZOOM, deltaY),
-    pickFolder: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_PICK_FOLDER),
     // Restart Explorer with its icon cache cleared (issues #137/#226). Main
     // puts up the confirm itself — the dialog names the cost (File Explorer
     // windows close) and the renderer cannot be trusted to have said it.
@@ -188,11 +173,6 @@ contextBridge.exposeInMainWorld('remotea', {
     // move has not run (old-state-notice.ts); the renderer shows one line.
     oldStateNotice: (): Promise<boolean> =>
       ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_OLD_STATE_NOTICE),
-    getContextMenu: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_CONTEXT_MENU) as Promise<boolean>,
-    setContextMenu: (enabled: boolean, label?: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_SET_CONTEXT_MENU, enabled, label) as Promise<{
-        ok: boolean; enabled: boolean; error?: string;
-      }>,
     getShouldUseDarkColors: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_SHOULD_USE_DARK_COLORS) as Promise<boolean>,
     onNativeThemeUpdated: (callback: (shouldUseDarkColors: boolean) => void) => {
       const handler = (_event: any, shouldUseDarkColors: boolean) => callback(shouldUseDarkColors);
@@ -205,11 +185,7 @@ contextBridge.exposeInMainWorld('remotea', {
     getThemeList: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_GET_THEME_LIST),
     importWindowsTerminal: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_IMPORT_WT),
     importGhostty: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_IMPORT_GHOSTTY),
-    getProjectProfiles: (cwd: string, source?: { surfaceId?: string; shell: string }) => ipcRenderer.invoke('config:getProjectProfiles', cwd, ...(source ? [source] : [])),
-    importWindowsTerminalProfiles: () => ipcRenderer.invoke('config:importWindowsTerminalProfiles'),
     getUserConfig: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_GET_USER_CONFIG),
-    reloadUserConfig: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_RELOAD_USER_CONFIG),
-    getUserConfigPath: () => ipcRenderer.invoke('config:getUserConfigPath'),
     onUserConfigUpdated: (callback: (cfg: any) => void) => {
       const handler = (_event: any, cfg: any) => callback(cfg);
       ipcRenderer.on(IPC_CHANNELS.CONFIG_USER_CONFIG_UPDATED, handler);
@@ -229,48 +205,17 @@ contextBridge.exposeInMainWorld('remotea', {
     pickSound: () => ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATION_SOUND_PICK) as Promise<NotificationSoundPickResult>,
     getCustomSoundDataUrl: (extension: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATION_SOUND_GET, extension) as Promise<string | null>,
-    onFocusSurface: (callback: (surfaceId: string) => void) => {
-      const handler = (_event: any, surfaceId: string) => callback(surfaceId);
-      ipcRenderer.on('notification:focus-surface', handler);
-      return () => ipcRenderer.removeListener('notification:focus-surface', handler);
-    },
     onPlaySound: (callback: () => void) => {
       const handler = () => callback();
       ipcRenderer.on('notification:play-sound', handler);
       return () => ipcRenderer.removeListener('notification:play-sound', handler);
     },
   },
-  browser: {
-    navigate: (surfaceId: string, url: string) => {
-      // Dispatch a custom event that BrowserPane listens for
-      window.dispatchEvent(new CustomEvent('remotea:browser-navigate', { detail: { url, surfaceId: surfaceId || undefined } }));
-    },
-    /** The webview's back/forward stack, to persist it (#315). Null for a guest this window does not host. */
-    getHistory: (webContentsId: number): Promise<BrowserHistory | null> =>
-      ipcRenderer.invoke(IPC_CHANNELS.BROWSER_GET_HISTORY, webContentsId),
-    focusDevTools: (webContentsId: number): Promise<boolean> =>
-      ipcRenderer.invoke(IPC_CHANNELS.BROWSER_FOCUS_DEVTOOLS, webContentsId),
-    /** Shortcut-shaped keys pressed inside a browser pane's page. See webview-guest-keys.ts. */
-    onGuestKey: (cb: (webContentsId: number, key: GuestKey) => void) => {
-      const handler = (_event: unknown, webContentsId: number, key: GuestKey) => cb(webContentsId, key);
-      ipcRenderer.on(IPC_CHANNELS.BROWSER_GUEST_KEY, handler);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.BROWSER_GUEST_KEY, handler);
-    },
-  },
-  agent: {
-    list: (workspaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_LIST, workspaceId),
-    status: (agentId: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_STATUS, agentId),
-    onUpdate: (callback: (agent: any) => void) => {
-      const handler = (_event: any, agent: any) => callback(agent);
-      ipcRenderer.on(IPC_CHANNELS.AGENT_UPDATE, handler);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.AGENT_UPDATE, handler);
-    },
-  },
   remote: {
     /**
      * What should Ctrl+V type into this surface? Main reads its own
-     * clipboard, uploads to the remote host if the pane is inside ssh, and
-     * returns the finished text.
+     * clipboard, uploads files to the pane's host, and returns the finished
+     * text.
      */
     resolvePaste: (surfaceId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.REMOTE_RESOLVE_PASTE, surfaceId) as Promise<InsertionResult>,
@@ -319,13 +264,6 @@ contextBridge.exposeInMainWorld('remotea', {
         return '';
       }
     },
-  },
-  // What remotea may write into ~/.claude and ~/.config/opencode (issue #132).
-  // Separate from `settings` because setting it has side effects on disk.
-  integration: {
-    status: (): Promise<IntegrationStatus> => ipcRenderer.invoke(IPC_CHANNELS.INTEGRATION_STATUS),
-    get: (): Promise<unknown> => ipcRenderer.invoke('integration:get'),
-    set: (partial: unknown): Promise<unknown> => ipcRenderer.invoke('integration:set', partial),
   },
   settings: {
     // Synchronous read so the renderer store can hydrate at module-load time.
@@ -459,11 +397,6 @@ contextBridge.exposeInMainWorld('remotea', {
     manifests: (): Promise<{ manifests: unknown[]; warnings: string[] }> =>
       ipcRenderer.invoke(IPC_CHANNELS.AGENT_DETECTION_MANIFESTS),
   },
-  // Workspace manifests (#284): takes nothing — the path comes from a native
-  // picker in main, so a renderer cannot point it at a file of its choosing.
-  workspaceFile: {
-    open: () => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_FILE_OPEN),
-  },
   session: {
     save: (session: any) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_SAVE_NAMED, session),
     load: (name: string) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_LOAD_NAMED, name),
@@ -482,12 +415,9 @@ contextBridge.exposeInMainWorld('remotea', {
     // guarded read in the main process. Returns { filePath, content } | { canceled } | { error }.
     openFile: () => ipcRenderer.invoke(IPC_CHANNELS.MARKDOWN_OPEN_FILE),
     // Path-aware surfaces (issue #116). readFile backs "reload from disk" and
-    // drag-and-drop onto a markdown pane; reveal/openInApp are the read-only
-    // shell actions on the backing file. All three re-apply the main-process
+    // drag-and-drop onto a markdown pane. It re-applies the main-process
     // guards — the path travels renderer→main and is never trusted.
     readFile: (filePath: string) => ipcRenderer.invoke(IPC_CHANNELS.MARKDOWN_READ_FILE, filePath),
-    reveal: (filePath: string) => ipcRenderer.invoke(IPC_CHANNELS.MARKDOWN_REVEAL, filePath),
-    openInApp: (filePath: string) => ipcRenderer.invoke(IPC_CHANNELS.MARKDOWN_OPEN_IN_APP, filePath),
     // Edit & save (issue #116, F3). saveFile writes in place and is refused
     // unless the path is in this window's grant set; saveAs shows a native
     // dialog, which is both the write target and the consent that mints the
@@ -504,23 +434,14 @@ contextBridge.exposeInMainWorld('remotea', {
     // a jail, since a compromised renderer would simply pass 'C:\\'.
     listDir: (surfaceId: string, relPath: string, opts?: { showHidden?: boolean }) =>
       ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_LIST_DIR, surfaceId, relPath, opts),
-    // Shell actions on a listed entry. Not the `markdown.*` pair: those are
-    // gated on the markdown extension whitelist and silently reject every
-    // ordinary source file the tree offers.
-    reveal: (surfaceId: string, relPath: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_REVEAL, surfaceId, relPath),
-    openInApp: (surfaceId: string, relPath: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_OPEN_IN_APP, surfaceId, relPath),
     // Per-file change counts for the tree's +N/-N column. A surfaceId only —
-    // main derives the root and calls the same diff provider the DiffPane uses.
+    // main asks the pane's host, which derives the root itself.
     diffStats: (surfaceId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_DIFF_STATS, surfaceId),
     // The jailed markdown read, which is the one that mints a write grant.
     // `markdown.readFile` below takes an absolute path and mints nothing.
     readMarkdown: (surfaceId: string, relPath: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.EXPLORER_READ_MARKDOWN, surfaceId, relPath),
-    resolveTerminalLink: (surfaceId: string, text: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.TERMINAL_RESOLVE_FILE_LINK, surfaceId, text),
     // A pane's own OSC 7 cwd report (#378), forwarded RAW: main decides what
     // it means. Resolves to the accepted Windows path, or null.
     reportOsc7: (surfaceId: string, data: string): Promise<string | null> =>
@@ -539,66 +460,6 @@ contextBridge.exposeInMainWorld('remotea', {
     // standing between two writers and a silent data loss.
     writeFile: (surfaceId: string, relPath: string, content: string, expectedMtimeMs?: number) =>
       ipcRenderer.invoke(IPC_CHANNELS.CODE_WRITE_FILE, surfaceId, relPath, content, expectedMtimeMs),
-  },
-  diff: {
-    getFiles: (cwd: string, baseRef?: string, sourceSurfaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.DIFF_GET_FILES, cwd, baseRef, sourceSurfaceId),
-    getFileDiff: (cwd: string, file: string, baseRef?: string, sourceSurfaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.DIFF_GET_DIFF, cwd, file, baseRef, sourceSurfaceId),
-    onUpdate: (callback: (data: { file?: string }) => void) => {
-      const handler = (_event: any, data: any) => callback(data);
-      ipcRenderer.on(IPC_CHANNELS.DIFF_UPDATE, handler);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.DIFF_UPDATE, handler);
-    },
-  },
-  // The project Git view (#362). One read-only request shape, validated in
-  // main; the renderer never names a git sub-command or an argument.
-  git: {
-    view: (request: unknown, sourceSurfaceId?: string) => ipcRenderer.invoke(IPC_CHANNELS.GIT_VIEW, request, sourceSurfaceId),
-  },
-  cdp: {
-    attach: (webContentsId: number, surfaceId?: string | null, workspaceId?: string | null) =>
-      ipcRenderer.send(IPC_CHANNELS.CDP_ATTACH, webContentsId, surfaceId, workspaceId),
-    detach: (webContentsId?: number) => ipcRenderer.send(IPC_CHANNELS.CDP_DETACH, webContentsId),
-  },
-  // Which engine backs a browser surface, and the setup flow for the one that
-  // needs an external binary. Separate from `cdp` above: those verbs act on a
-  // surface's engine, these change it.
-  agentBrowser: {
-    /** `{ installed, dashboardAvailable }` — asked whenever a pane enters agent mode. */
-    status: (): Promise<{ installed: boolean; dashboardAvailable: boolean }> =>
-      ipcRenderer.invoke(IPC_CHANNELS.AGENT_BROWSER_STATUS),
-    /**
-     * Start this surface's session. `currentUrl` carries the page the <webview>
-     * was showing so the flip is not a navigation back to nothing.
-     * `{ installed: false }` is a normal answer, not a failure — it is the
-     * renderer's cue to show the setup card.
-     */
-    enable: (
-      surfaceId: string,
-      currentUrl?: string,
-    ): Promise<{ installed: boolean; dashboardUrl?: string; sessionName?: string }> =>
-      ipcRenderer.invoke(IPC_CHANNELS.AGENT_BROWSER_ENABLE, surfaceId, currentUrl),
-    /** Close the session, returning where it was so `web` can pick up there. Safe to call twice. */
-    disable: (surfaceId: string): Promise<{ url?: string }> =>
-      ipcRenderer.invoke(IPC_CHANNELS.AGENT_BROWSER_DISABLE, surfaceId),
-    /**
-     * Where the session's Chrome actually is. `{}` when it cannot be read.
-     *
-     * The pane polls this in agent mode because the agent navigates the real
-     * browser on its own, so the last URL the PANE asked for stops being true
-     * the moment it does — and the address bar would go on showing it.
-     */
-    currentUrl: (surfaceId: string): Promise<{ url?: string }> =>
-      ipcRenderer.invoke(IPC_CHANNELS.AGENT_BROWSER_CURRENT_URL, surfaceId),
-    /**
-     * Navigate an already-live session. Not `enable`: this neither re-acquires
-     * the dashboard nor re-binds the stream, both of which `enable` does and
-     * neither of which navigation needs.
-     */
-    open: (surfaceId: string, url: string): Promise<{ ok: boolean }> =>
-      ipcRenderer.invoke(IPC_CHANNELS.AGENT_BROWSER_OPEN, surfaceId, url),
-    /** Open a terminal pane running the install, so its output is readable. */
-    install: (): Promise<{ started: boolean }> =>
-      ipcRenderer.invoke(IPC_CHANNELS.AGENT_BROWSER_INSTALL),
   },
   window: {
     create: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_CREATE),
@@ -632,18 +493,5 @@ contextBridge.exposeInMainWorld('remotea', {
     closeSelf: () => ipcRenderer.send(IPC_CHANNELS.WINDOW_CLOSE_SELF),
     isFrameless: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_IS_FRAMELESS),
     relaunch: () => ipcRenderer.send(IPC_CHANNELS.WINDOW_RELAUNCH),
-  },
-  // Git worktree workspaces (#366). `remove` names a path and a mode and
-  // nothing else: main reads the repository and branch from its own record of
-  // what it created, so there is no "delete this branch" call to abuse.
-  worktree: {
-    create: (repoDir: string, branch: string, base?: string, sourceSurfaceId?: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_CREATE, repoDir, branch, base, ...(sourceSurfaceId ? [sourceSurfaceId] : [])),
-    inspect: (worktreePath: string): Promise<WorktreeInspectResult> =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_INSPECT, worktreePath),
-    remove: (worktreePath: string, mode: WorktreeCloseMode): Promise<WorktreeRemoveResult> =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_REMOVE, worktreePath, mode),
-    probe: (dir: string, sourceSurfaceId?: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.GIT_WORKTREE_PROBE, dir, ...(sourceSurfaceId ? [sourceSurfaceId] : [])),
   },
 });

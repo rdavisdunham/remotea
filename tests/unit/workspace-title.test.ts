@@ -48,7 +48,7 @@ describe('deriveWorkspaceTitle — order', () => {
 
 describe('deriveWorkspaceTitle — labels', () => {
   it('ranks a custom title above everything, for every surface type', () => {
-    for (const type of ['terminal', 'browser', 'markdown', 'code', 'diff', 'prompts'] as const) {
+    for (const type of ['terminal', 'markdown', 'code', 'diff', 'prompts'] as const) {
       const tree = leaf(s({ type, customTitle: 'mine', cwd: 'C:\\x', markdownFileName: 'f.md', codeFileName: 'f.ts' }));
       expect(deriveWorkspaceTitle(tree, 'C:\\ws', 'pwsh.exe')).toBe('mine');
     }
@@ -109,8 +109,6 @@ describe('deriveWorkspaceTitle — labels', () => {
   it('labels other surfaces by their translated type, among named tabs', () => {
     const tree = leaf(
       named('api'),
-      s({ type: 'browser' }),
-      s({ type: 'diff' }),
       s({ type: 'prompts' }),
       s({ type: 'markdown' }),
       s({ type: 'code' }),
@@ -118,14 +116,14 @@ describe('deriveWorkspaceTitle — labels', () => {
     );
     const t = (key: string, fallback?: string) => `<${fallback ?? key}>`;
     expect(deriveWorkspaceTitle(tree, undefined, undefined, t as never))
-      .toBe('api + <Browser> + <Diff> + <Prompts> + <Markdown> + <Code> + <Terminal>');
+      .toBe('api + <Prompts> + <Markdown> + <Code> + <Terminal>');
   });
 });
 
 describe('deriveWorkspaceTitle — nothing to name it after', () => {
   it('answers empty when every tab is only its type', () => {
     const tree = branch('vertical',
-      branch('horizontal', leaf(s()), leaf(s({ type: 'browser' }))),
+      branch('horizontal', leaf(s()), leaf(s({ type: 'git' }))),
       leaf(s({ type: 'prompts' }), s({ type: 'markdown' }), s({ type: 'code' }), s({ type: 'diff' })));
     expect(deriveWorkspaceTitle(tree, undefined, undefined)).toBe('');
   });

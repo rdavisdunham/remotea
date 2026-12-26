@@ -81,10 +81,6 @@
       "reason": "old-name hook and block fixtures, and a wmux install's"
     },
     {
-      "path": "tests/unit/agent-context-block.test.ts",
-      "reason": "old-block fixtures"
-    },
-    {
       "path": "tests/unit/artifact-ownership.test.ts",
       "reason": "a separate wmux install's artifacts"
     },
@@ -99,14 +95,6 @@
     {
       "path": "remote-server/tests/move.test.ts",
       "reason": "old-name state the host move migrates"
-    },
-    {
-      "path": "src/renderer/utils/browser-start-page.ts",
-      "reason": "recognises the upstream repository page the browser panel used to open (#232)"
-    },
-    {
-      "path": "tests/unit/browser-start-page.test.ts",
-      "reason": "variants of the upstream repository URL the start page must recognise"
     },
     {
       "path": "resources/icons/icon.svg",
@@ -196,19 +184,9 @@
       "reason": "the old product name (#282)"
     },
     {
-      "path": "src/main/grok-context.ts",
-      "contains": "A wmux install writes the same file names.",
-      "reason": "a separate wmux install writes the same file"
-    },
-    {
       "path": "src/main/index.ts",
       "contains": "which was `%APPDATA%\\wmux`",
       "reason": "the old userData root (#282)"
-    },
-    {
-      "path": "src/main/kiro-context.ts",
-      "contains": "a wmux install writes the same name.",
-      "reason": "a separate wmux install writes the same file"
     },
     {
       "path": "src/renderer/components/Settings/settings-search-index.ts",

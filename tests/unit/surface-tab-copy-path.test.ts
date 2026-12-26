@@ -62,7 +62,7 @@ describe('tab context menu: copy full path', () => {
     expect(document.querySelector('.ctx-menu')).toBeNull();
   });
 
-  it.each(['markdown', 'code', 'terminal', 'browser'] as const)(
+  it.each(['markdown', 'code', 'terminal'] as const)(
     'offers no file path for a pathless %s tab', (type) => {
       expect(openMenu({ type })).toBeUndefined();
       expect(writeText).not.toHaveBeenCalled();

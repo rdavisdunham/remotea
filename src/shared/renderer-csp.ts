@@ -7,13 +7,11 @@
  * any PTY), and renders untrusted markdown through DOMPurify. This policy is
  * the second wall behind DOMPurify: no inline script, no inline event
  * handlers, no eval, no plugins, no <base> hijack — so markup that slips past
- * the sanitizer still cannot run code.
+ * the sanitizer still cannot run code. No frames either: the app embeds no web
+ * page.
  *
  * Deliberately NOT restricted (see docs/remotea/desktop-security.md):
  *  - img-src: markdown and release notes show remote images (README badges).
- *  - frame-src/child-src and default-src: the browser panel is a <webview>,
- *    implemented with an internal frame; a frame-src default would put arbitrary
- *    sites the user opens at the mercy of this policy.
  *  - style-src: xterm and React set inline styles.
  * 'wasm-unsafe-eval' is for @xterm/addon-image's WASM sixel decoder; it allows
  * compiling WebAssembly, not JavaScript eval.
@@ -23,6 +21,7 @@ export const RENDERER_CSP = [
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
+  "frame-src 'none'",
   "worker-src 'self' blob:",
 ].join('; ');
 

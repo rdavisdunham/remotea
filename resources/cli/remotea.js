@@ -4,10 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.COMMAND_SPECS = exports.RAW_V1_VERBS = exports.OPEN_URL_TIMEOUT_MS = void 0;
+exports.COMMAND_SPECS = exports.OPEN_URL_TIMEOUT_MS = void 0;
 exports.cliPipePath = cliPipePath;
-exports.timeoutMessage = timeoutMessage;
-exports.browserRequest = browserRequest;
 exports.openUrlArg = openUrlArg;
 exports.subcommandError = subcommandError;
 exports.formatRemoteStatus = formatRemoteStatus;
@@ -19,8 +17,6 @@ exports.emptyPromptNote = emptyPromptNote;
 exports.promptTruncationNote = promptTruncationNote;
 exports.readScreenParams = readScreenParams;
 exports.hookParams = hookParams;
-exports.rawV1Error = rawV1Error;
-exports.rawV1Parse = rawV1Parse;
 exports.joinCrashRecords = joinCrashRecords;
 exports.parseEventRows = parseEventRows;
 exports.describeWerConfig = describeWerConfig;
@@ -310,8 +306,7 @@ function sendV1(command) {
     });
 }
 /**
- * How long to wait for a V2 reply before giving up. Only the browser verbs
- * currently need more than this — see BROWSER_CMDS. The reasoning behind the
+ * How long to wait for a V2 reply before giving up. The reasoning behind the
  * number, and behind the floor that raises it on a slow transport, lives with
  * it in transport-deadline.ts.
  */
@@ -324,16 +319,13 @@ function deadline(base) {
  *
  * The bare 'timeout' this used to reject with named neither the method nor the
  * deadline, so an operation that was merely slow was indistinguishable from a
- * broken install — and since the deadline was also shorter than the server's own
- * budget, it was usually the *only* thing a slow browser command ever printed.
+ * broken install.
  */
 function timeoutMessage(method, timeoutMs) {
     return `${method} timed out after ${timeoutMs}ms — remotea accepted the request but sent no reply. The command may still have completed.`;
 }
 function sendV2(method, params = {}, timeoutMs = transport_deadline_1.DEFAULT_V2_TIMEOUT_MS) {
-    // Every command carries the caller's surface (REMOTEA_SURFACE_ID). Browser
-    // commands use it to route each agent to its OWN browser pane, so concurrent
-    // agents no longer share and clobber one browser window (issue #62); the
+    // Every command carries the caller's surface (REMOTEA_SURFACE_ID). The
     // workspace/pane/surface commands use it to answer about the window the
     // calling shell actually lives in rather than an arbitrary one (issue #141).
     if (params.caller === undefined && process.env.REMOTEA_SURFACE_ID) {
@@ -406,104 +398,6 @@ function stripFlag(args, name) {
     return copy;
 }
 const print = (v) => console.log(JSON.stringify(v, null, 2));
-/**
- * Server-side budgets a browser command can legitimately spend before it is even
- * able to reply. Mirrored from the main process so the CLI can outwait it:
- *
- *   BROWSER_READY_MS   v2-browser.ts readies a browser first — it splits a pane
- *                      and then polls up to 5s for CDP to attach.
- *   CDP_NAVIGATE_MS    cdp-bridge.ts navigate() waits for did-finish-load.
- *   CDP_WAIT_MS        cdp-bridge.ts wait() polls for a ref.
- *
- * Both cdp-bridge budgets already exceeded the old flat 5s CLI deadline on their
- * own, so `browser open` on any slow page and `browser wait` on any absent ref
- * could not report anything but 'timeout' — including when they went on to
- * succeed. Keep these in step if the main-process defaults change.
- */
-const BROWSER_READY_MS = 5000;
-const CDP_NAVIGATE_MS = 30000;
-const CDP_WAIT_MS = 10000;
-/** Pane split plus the executeJavaScript round-trips around it. */
-const BROWSER_SLACK_MS = 5000;
-/** The CLI deadline for a browser verb whose own server-side budget is `verbMs`. */
-const browserDeadline = (verbMs) => BROWSER_READY_MS + verbMs + BROWSER_SLACK_MS;
-// Each browser subcommand maps to the V2 request it issues.
-const BROWSER_CMDS = {
-    open: (args) => ({
-        method: 'browser.navigate',
-        params: { url: args[2] },
-        timeoutMs: browserDeadline(CDP_NAVIGATE_MS),
-    }),
-    snapshot: () => ({ method: 'browser.snapshot', params: {}, timeoutMs: browserDeadline(0) }),
-    click: (args) => ({ method: 'browser.click', params: { ref: args[2] }, timeoutMs: browserDeadline(0) }),
-    type: (args) => ({
-        method: 'browser.type',
-        params: { ref: args[2], text: args.slice(3).join(' ') },
-        timeoutMs: browserDeadline(0),
-    }),
-    fill: (args) => ({
-        method: 'browser.fill',
-        params: { ref: args[2], value: args.slice(3).join(' ') },
-        timeoutMs: browserDeadline(0),
-    }),
-    screenshot: (args) => ({
-        method: 'browser.screenshot',
-        params: { fullPage: args.includes('--full') },
-        timeoutMs: browserDeadline(0),
-    }),
-    'get-text': (args) => ({ method: 'browser.get_text', params: { ref: args[2] }, timeoutMs: browserDeadline(0) }),
-    eval: (args) => ({ method: 'browser.eval', params: { js: args.slice(2).join(' ') }, timeoutMs: browserDeadline(0) }),
-    wait: (args) => {
-        const explicit = parseInt(args[3]) || undefined;
-        return {
-            method: 'browser.wait',
-            params: { ref: args[2], timeout: explicit },
-            // An explicit ms is the budget the server will honour; outwait that one.
-            timeoutMs: browserDeadline(explicit ?? CDP_WAIT_MS),
-        };
-    },
-    back: () => ({ method: 'browser.back', params: {}, timeoutMs: browserDeadline(0) }),
-    forward: () => ({ method: 'browser.forward', params: {}, timeoutMs: browserDeadline(0) }),
-    reload: () => ({ method: 'browser.reload', params: {}, timeoutMs: browserDeadline(0) }),
-    // `remotea browser engine [web|agent]` — get or flip which engine a browser
-    // surface runs on. Unlike every verb above, this is two distinct V2 methods
-    // (get vs set) rather than one passthrough shape, and the value is validated
-    // HERE rather than left to the server: rejecting a typo before a single byte
-    // reaches the pipe matches `checkFlags`'s reasoning elsewhere in this file
-    // (issue #143) and names both valid values in one place instead of two.
-    // `--surface`/`$REMOTEA_SURFACE_ID` reaches this like any other browser verb —
-    // via `caller`, merged in by `browserRequest` below — so the routing
-    // subtlety (a terminal surface is not a browser surface) is main's problem
-    // to resolve, not the CLI's; see `resolveCallerBrowserSurface` in index.ts.
-    engine: (args) => {
-        const value = args[2];
-        if (value === undefined) {
-            return { method: 'browser.get_engine', params: {}, timeoutMs: browserDeadline(0) };
-        }
-        if (value !== 'web' && value !== 'agent') {
-            throw new Error(`remotea browser engine: engine must be "web" or "agent" (got "${value}")`);
-        }
-        return { method: 'browser.set_engine', params: { engine: value }, timeoutMs: browserDeadline(0) };
-    },
-};
-/**
- * Resolve `remotea browser <verb> …` to the request it issues. Null for an unknown
- * verb. Pure, so the deadlines and the caller wiring are testable without a
- * running app.
- *
- * `caller` is the *terminal* surface the command is issued on behalf of, not a
- * browser surface: the main process maps it to that pane's own browser, which is
- * what keeps concurrent agents isolated (issue #62). Passing it explicitly does
- * not change that routing — it only supplies from a flag what a shell inside a
- * pane supplies from $REMOTEA_SURFACE_ID.
- */
-function browserRequest(args, caller) {
-    const build = BROWSER_CMDS[args[1]];
-    if (!build)
-        return null;
-    const req = build(args);
-    return caller ? { ...req, params: { ...req.params, caller } } : req;
-}
 /** How long `remotea open` waits for the renderer to accept the URL. */
 exports.OPEN_URL_TIMEOUT_MS = 10_000;
 /**
@@ -525,14 +419,13 @@ function openUrlArg(args) {
 /**
  * What a group command says when its subcommand is missing or unknown.
  *
- * `browser`, `agent`, `pane` and `layout` all dispatched on `args[1]` and
- * interpolated it into the error unchecked, so a bare `remotea browser` — the
- * natural thing to type when you want to know the verbs — answered
- * `Unknown browser command: undefined` (issue #156). That reads like the CLI
+ * `agent`, `pane` and `layout` all dispatched on `args[1]` and interpolated it
+ * into the error unchecked, so a bare `remotea agent` — the natural thing to
+ * type when you want to know the verbs — answered
+ * `Unknown agent command: undefined` (issue #156). That reads like the CLI
  * malfunctioned rather than like a usage error, and it was a dead end: nothing
- * in it pointed at `remotea help browser`, and `remotea browser --help` cannot fill
- * the gap because browser is passthrough (`--help` is text to send, not a
- * request for usage). `markdown` and `config` already printed usage here.
+ * in it pointed at `remotea help agent`. `markdown` and `config` already
+ * printed usage here.
  */
 function subcommandError(command, sub) {
     return sub === undefined || sub === ''
@@ -592,17 +485,6 @@ async function cmdRemote(args) {
     }
     console.log(formatRemoteStatus(result));
 }
-async function cmdBrowser(args) {
-    // --surface says which pane's browser to drive, mirroring send / read-screen /
-    // agent-activity. Strip it before the verb reads its positional args, or
-    // `browser type e5 --surface surf-x hi` would type the flag into the page.
-    const caller = getFlag(args, '--surface') || process.env.REMOTEA_SURFACE_ID;
-    const rest = stripFlag(args, '--surface');
-    const req = browserRequest(rest, caller);
-    if (!req)
-        failSubcommand('browser', rest[1]);
-    print(await sendV2(req.method, req.params, req.timeoutMs));
-}
 function parseFlagArgs(tokens, flags) {
     const takesValue = new Set(flags.value);
     const standalone = new Set(flags.bool ?? []);
@@ -639,67 +521,6 @@ function flagsOrFail(command, tokens, flags) {
     catch (err) {
         return fail(command, exports.COMMAND_SPECS[command], err.message);
     }
-}
-function agentSpawn(args) {
-    const { values, bools } = flagsOrFail('agent', args.slice(2), {
-        value: ['--cmd', '--label', '--cwd', '--pane', '--workspace'],
-        bool: ['--replace-tab'],
-    });
-    const params = {
-        cmd: values['--cmd'],
-        label: values['--label'],
-        cwd: values['--cwd'],
-        paneId: values['--pane'],
-        workspaceId: values['--workspace'],
-    };
-    if (bools.has('--replace-tab'))
-        params.replaceTab = true;
-    if (!params.cmd) {
-        console.error('--cmd is required');
-        process.exit(1);
-    }
-    if (!params.label)
-        params.label = params.cmd.split(/\s+/)[0];
-    return sendV2('agent.spawn', params);
-}
-function agentSpawnBatch(args) {
-    // `--workspace`, so a batch can target a workspace that is not the focused
-    // one — `agent spawn` has had the flag all along and this did not, which made
-    // the batch half of #242 unreachable from the CLI even after main learned to
-    // honour it. An orchestrator building panes in one workspace while the user
-    // works in another is the case both exist for.
-    const { values } = flagsOrFail('agent', args.slice(2), {
-        value: ['--json', '--strategy', '--workspace'],
-    });
-    const json = values['--json'];
-    if (json === undefined) {
-        console.error('Usage: remotea agent spawn-batch --json \'[...]\'');
-        process.exit(1);
-    }
-    let parsed;
-    try {
-        parsed = JSON.parse(json);
-    }
-    catch (err) {
-        // The same PowerShell 5.1 quote-eating as #247 arrives here as JSON with
-        // its quotes gone; say so rather than dumping a SyntaxError stack.
-        return fail('agent', exports.COMMAND_SPECS.agent, `--json is not valid JSON (${err.message}).`);
-    }
-    const strategy = values['--strategy'] || 'distribute';
-    return sendV2('agent.spawn_batch', { agents: parsed, strategy, workspaceId: values['--workspace'] });
-}
-const AGENT_CMDS = {
-    spawn: agentSpawn,
-    'spawn-batch': agentSpawnBatch,
-    status: (args) => sendV2('agent.status', { agentId: args[2] }),
-    list: (args) => sendV2('agent.list', { workspaceId: args.find((a, i) => args[i - 1] === '--workspace') }),
-    kill: (args) => sendV2('agent.kill', { agentId: args[2] }),
-};
-async function cmdAgent(args) {
-    const handler = AGENT_CMDS[args[1]];
-    if (!handler)
-        failSubcommand('agent', args[1]);
-    print(await handler(args));
 }
 async function cmdPane(args) {
     const sub = args[1];
@@ -868,86 +689,6 @@ async function cmdLayout(args) {
     }
     print(await sendV2('layout.grid', params));
 }
-// Workspace manifests (#284). Paths are resolved HERE, against the caller's
-// cwd, so `remotea workspace open` in a repo means that repo. There is no
-// --trust: trust is a native dialog in remotea, which nothing on the pipe can
-// answer — a pane's agent holds the pipe token and must not be able to.
-const WORKSPACE_FILE = 'remotea.workspace.json';
-function printManifestResult(result) {
-    for (const w of result?.warnings ?? [])
-        console.error(`warning: ${w}`);
-    if (result?.ok === false) {
-        for (const e of result.errors ?? [])
-            console.error(`error: ${e}`);
-        process.exit(1);
-    }
-}
-async function cmdWorkspace(args) {
-    const sub = args[1];
-    if (sub === 'list') {
-        print(await sendV2('workspace.list_manifests', {}));
-        return;
-    }
-    if (sub === 'save')
-        return workspaceSave(args.slice(2));
-    if (sub !== 'open' && sub !== 'validate')
-        failSubcommand('workspace', sub);
-    // One optional path (a manifest or the folder holding one) BEFORE the flags;
-    // parseFlagArgs refuses bare words anywhere else (#247).
-    const rest = args.slice(2);
-    const pathArg = rest[0] !== undefined && !rest[0].startsWith('--') ? rest.shift() : undefined;
-    const { bools } = flagsOrFail('workspace', rest, { value: [], bool: ['--dry-run', '--new', '--json'] });
-    const target = path_1.default.resolve(process.cwd(), pathArg ?? '.');
-    if (sub === 'validate') {
-        const result = await sendV2('workspace.validate', { path: target });
-        if (bools.has('--json')) {
-            print(result);
-            return;
-        }
-        printManifestResult(result);
-        console.log(`${result.path}: valid\n\n${result.plan}`);
-        return;
-    }
-    // Long timeout: the reply waits on the trust dialog, which waits on a human.
-    const result = await sendV2('workspace.open', { path: target, dryRun: bools.has('--dry-run'), newCopy: bools.has('--new') }, 10 * 60_000);
-    if (bools.has('--json')) {
-        print(result);
-        return;
-    }
-    printManifestResult(result);
-    console.log(describeOpenResult(result));
-}
-function describeOpenResult(result) {
-    if (result.dryRun)
-        return result.plan;
-    if (result.focused)
-        return `Already open — focused it (${result.workspaceId}). Use --new for a second copy.`;
-    if (result.cancelled)
-        return 'Cancelled — nothing was opened.';
-    return result.ranCommands
-        ? `Opened ${result.workspaceId}; commands are starting in order.`
-        : `Opened ${result.workspaceId} without running any command.`;
-}
-async function workspaceSave(rest) {
-    const { values, bools } = flagsOrFail('workspace', rest, { value: ['--to', '--name', '--workspace'], bool: ['--force', '--stdout'] });
-    const toArg = path_1.default.resolve(process.cwd(), values['--to'] ?? '.');
-    const file = toArg.toLowerCase().endsWith('.json') ? toArg : path_1.default.join(toArg, WORKSPACE_FILE);
-    const result = await sendV2('workspace.export', { to: path_1.default.dirname(file), name: values['--name'], workspaceId: values['--workspace'] });
-    for (const w of result.warnings ?? [])
-        console.error(`warning: ${w}`);
-    const text = JSON.stringify(result.manifest, null, 2) + '\n';
-    if (bools.has('--stdout')) {
-        process.stdout.write(text);
-        return;
-    }
-    if (fs_1.default.existsSync(file) && !bools.has('--force')) {
-        console.error(`${file} already exists — pass --force to overwrite it, or --stdout to print instead.`);
-        process.exit(1);
-    }
-    fs_1.default.mkdirSync(path_1.default.dirname(file), { recursive: true });
-    fs_1.default.writeFileSync(file, text, 'utf-8');
-    console.log(`Wrote ${file}. Commit it; anyone opening it is shown every command before anything runs.`);
-}
 /**
  * Relative paths resolve against the caller's cwd, which differs from the main
  * process's. The Windows host reads the file even when the CLI runs in WSL, so
@@ -1031,8 +772,6 @@ const NEW_WORKSPACE_FLAGS = {
     '--cwd': 'cwd',
     '--panes': 'panes',
     '--layout': 'layout',
-    '--worktree': 'worktree',
-    '--base': 'base',
 };
 async function cmdNewWorkspace(args) {
     const params = {};
@@ -1046,24 +785,7 @@ async function cmdNewWorkspace(args) {
     if (params.panes !== undefined && !Number.isFinite(params.panes)) {
         fail('new-workspace', exports.COMMAND_SPECS['new-workspace'], '--panes takes a number from 1 to 8');
     }
-    if (params.worktree !== undefined)
-        Object.assign(params, worktreeRepoDir(params.cwd));
     print(await sendV2('workspace.create', params));
-}
-/**
- * Which repository `--worktree` branches from: the CALLER's, never the
- * focused workspace's (#246). An explicit `--cwd` resolves against this
- * shell's directory; inside a pane main reads the caller surface's reported
- * cwd (sendV2 attaches `caller`); outside one, this process's cwd is the
- * caller's. Over `--remote` a local path means nothing on the other machine,
- * so it is passed through untouched.
- */
-function worktreeRepoDir(cwd) {
-    if (remoteTarget)
-        return typeof cwd === 'string' ? { cwd } : {};
-    if (typeof cwd === 'string' && cwd)
-        return { cwd: path_1.default.resolve(process.cwd(), cwd) };
-    return process.env.REMOTEA_SURFACE_ID ? {} : { cwd: process.cwd() };
 }
 /**
  * The workspace this shell lives in. An agent knows its own surface
@@ -1076,31 +798,6 @@ function worktreeRepoDir(cwd) {
 async function cmdCurrentWorkspace(args) {
     const surface = getFlag(args, '--surface');
     print(await sendV2('workspace.current', surface ? { caller: surface } : {}));
-}
-// Remote terminal (issue #78): open a workspace whose shell is the OpenSSH
-// client connecting to <target>. Everything that isn't a remotea flag is passed
-// through to ssh, so `remotea ssh -p 2222 user@host` works as expected.
-async function cmdSsh(args) {
-    const title = getFlag(args, '--title');
-    const sshArgs = [];
-    for (let i = 1; i < args.length; i++) {
-        if (args[i] === '--title') {
-            i++;
-            continue;
-        }
-        sshArgs.push(args[i]);
-    }
-    if (sshArgs.length === 0) {
-        console.error('Usage: remotea ssh [ssh options] <user@host> [--title T]');
-        process.exit(1);
-    }
-    // Title heuristic: the last non-flag token is the destination (`-p 2222
-    // user@host` → "user@host"), matching how ssh itself orders its argv.
-    const target = [...sshArgs].reverse().find((a) => !a.startsWith('-')) ?? sshArgs[sshArgs.length - 1];
-    print(await sendV2('workspace.create', {
-        title: title || `ssh ${target}`,
-        shell: `ssh ${sshArgs.join(' ')}`,
-    }));
 }
 // TCP↔pipe bridge (issue #78): exposes this machine's remotea pipe on a TCP port
 // so a remote CLI can drive it through an SSH tunnel. Pure byte relay — no
@@ -1561,74 +1258,6 @@ async function cmdAgentActivity(args) {
     await sendV2('agent.activity', params);
 }
 /**
- * V1 passthrough for the shell integration (issue #19: devcontainer support).
- *
- * remotea-bash-integration.sh writes its state lines straight to the local pipe
- * when it can reach one. Inside a devcontainer it can't, so it calls
- * `remotea raw-v1` instead and gets the CLI's transport — including TCP via
- * --remote / REMOTEA_REMOTE to a `remotea bridge` (issue #78) — without the CLI
- * growing a near-identical wrapper per verb. Auth is unchanged: sendV1 still
- * prefixes `auth <token>`.
- *
- * Restricted to the verbs the integration actually emits. A generic passthrough
- * would make this a permanent side door into V1: every future V1 command becomes
- * reachable from a container the day it is added, with no review of whether that
- * was intended, and the pipe's V1 surface stops being something the V1 handler
- * alone defines. Nothing is lost by naming them — the set is short, and a real
- * new caller wants a real CLI command anyway.
- */
-exports.RAW_V1_VERBS = [
-    'report_pwd',
-    'report_git_branch',
-    'clear_git_branch',
-    'report_shell_state',
-    'ports_kick',
-    'report_startup_command',
-    // The command line a pane just ran, so remotea can tell it has ssh'd somewhere
-    // and upload a pasted file to that host instead of typing a local path.
-    'report_command',
-];
-function rawV1Error(verb) {
-    if (!verb)
-        return 'Usage: remotea raw-v1 <command> [surfaceId] [args...]';
-    if (exports.RAW_V1_VERBS.includes(verb))
-        return null;
-    return `raw-v1: ${verb} is not a passthrough command. Accepted: ${exports.RAW_V1_VERBS.join(', ')}`;
-}
-/**
- * Split a `raw-v1` argv into the V1 line to send and the verb to check.
- *
- * The two callers disagree about argv, and both are legitimate. A hand-typed
- * call splits naturally — `remotea raw-v1 report_pwd surf-1 /tmp` — but
- * remotea-bash-integration.sh builds the line as a single string and passes it
- * quoted: `remotea raw-v1 "report_pwd $surface_id $(pwd)"`. There the whole line
- * is args[1].
- *
- * Checking args[1] against the allowlist therefore rejected every report the
- * shell integration ever sent: "report_pwd surf-1 /tmp" is not in RAW_V1_VERBS,
- * so the CLI exited 1 before sendV1 was reached. Nothing reached the wire, and
- * because the integration fires into `>/dev/null 2>&1 &` there was no symptom
- * beyond a sidebar that never showed a cwd or a branch.
- *
- * Taking the first whitespace token is not a loosening — it is what the server
- * already does. pipe-server.ts handleV1() parses the command as the first token
- * of the line, so this makes the allowlist agree with the parser it guards
- * rather than with one caller's argv habits.
- */
-function rawV1Parse(args) {
-    const line = args.slice(1).join(' ');
-    return { line, verb: line.trim().split(/\s+/)[0] ?? '' };
-}
-async function cmdRawV1(args) {
-    const { line, verb } = rawV1Parse(args);
-    const problem = rawV1Error(verb);
-    if (problem) {
-        console.error(problem);
-        process.exit(1);
-    }
-    console.log(await sendV1(line));
-}
-/**
  * Fold the two records Windows writes for one crash into a single fingerprint.
  *
  * ## Why not parse the rendered message
@@ -1936,7 +1565,7 @@ async function cmdReportAgent(args) {
     // --choices declares what remotea may offer as an answer (issue #128). JSON
     // rather than a packed string because each choice carries four fields and the
     // payload is exact bytes — the one place a cramped syntax would be a bug
-    // waiting to happen. Mirrors `agent spawn-batch --json`.
+    // waiting to happen.
     const choices = getFlag(args, '--choices');
     if (choices !== undefined) {
         try {
@@ -2055,7 +1684,7 @@ const AGENT_STATE_COMMANDS = {
      */
     'detect': async (args) => {
         // args[0] is the command name itself — every handler is called with the
-        // full argv, as cmdAgent/cmdPane do. Reading args[0] as the subcommand made
+        // full argv, as cmdPane does. Reading args[0] as the subcommand made
         // `remotea detect explain` refuse itself.
         const sub = args[1];
         if (sub === 'reload') {
@@ -2091,7 +1720,7 @@ exports.COMMAND_SPECS = {
     'new-window': { usage: 'remotea new-window' },
     // Links
     open: {
-        usage: 'remotea open <http(s) URL>   (open in the remotea browser panel, per Settings → Browser → Links)',
+        usage: 'remotea open <http(s) URL>   (open in the system browser)',
     },
     // Remote management (issue #78)
     bridge: {
@@ -2108,27 +1737,13 @@ exports.COMMAND_SPECS = {
         usage: 'remotea remote status [--json]   (is the phone Remote Console on, where, and how many devices)',
         bool: ['--json'],
     },
-    workspace: {
-        usage: 'remotea workspace open [path] [--dry-run] [--new] [--json]   (bring up a remotea.workspace.json; asks before running anything)\n'
-            + 'remotea workspace validate [path] [--json]\n'
-            + 'remotea workspace save [--to <dir|file.json>] [--name N] [--workspace <id>] [--force] [--stdout]\n'
-            + 'remotea workspace list   (manifests you allowed to run on this machine; empty until you open one and choose to run it.\n'
-            + '                       Your open workspaces are `remotea list-workspaces`)',
-        value: ['--to', '--name', '--workspace'],
-        bool: ['--dry-run', '--new', '--json', '--force', '--stdout'],
-        passthrough: true,
-    },
     // Workspace
     'new-workspace': {
-        usage: 'remotea new-workspace [--title T] [--shell S] [--cwd D] [--panes N] [--layout L] [--worktree B] [--base R]\n'
+        usage: 'remotea new-workspace [--title T] [--shell S] [--cwd D] [--panes N] [--layout L]\n'
             + '  --panes     1-8 terminal panes (default: the [workspace] setting, 3)\n'
-            + '  --layout    grid | columns | rows | left | down | single\n'
-            + '  --worktree  New branch, checked out in a dedicated Git worktree workspace\n'
-            + '              (repository: --cwd, else the calling pane\'s folder)\n'
-            + '  --base      Base branch or commit for the worktree (default: HEAD)',
-        value: ['--title', '--shell', '--cwd', '--panes', '--layout', '--worktree', '--base'],
+            + '  --layout    grid | columns | rows | left | down | single',
+        value: ['--title', '--shell', '--cwd', '--panes', '--layout'],
     },
-    ssh: { usage: 'remotea ssh [ssh options] <user@host> [--title T]', passthrough: true },
     'close-workspace': { usage: 'remotea close-workspace [workspaceId]' },
     'select-workspace': { usage: 'remotea select-workspace <workspaceId>' },
     'rename-workspace': { usage: 'remotea rename-workspace <workspaceId> <title>', passthrough: true },
@@ -2137,7 +1752,7 @@ exports.COMMAND_SPECS = {
     whoami: { usage: 'remotea whoami [--surface <id>]   (alias of current-workspace)', value: ['--surface'] },
     // Surface
     'new-surface': {
-        usage: 'remotea new-surface [--type terminal|browser|markdown|prompts|git] [--color-scheme NAME]',
+        usage: 'remotea new-surface [--type terminal|markdown|prompts] [--color-scheme NAME]',
         value: ['--type', '--color-scheme'],
     },
     'close-surface': { usage: 'remotea close-surface [surfaceId]' },
@@ -2160,7 +1775,7 @@ exports.COMMAND_SPECS = {
     locales: { usage: 'remotea locales [list|reload|path]' },
     // Pane
     split: {
-        usage: 'remotea split [--down] [--type terminal|browser|markdown|prompts|git] [--color-scheme NAME]',
+        usage: 'remotea split [--down] [--type terminal|markdown|prompts] [--color-scheme NAME]',
         value: ['--type', '--color-scheme'],
         bool: ['--down'],
     },
@@ -2213,27 +1828,6 @@ exports.COMMAND_SPECS = {
         bool: ['--json'],
     },
     'trigger-flash': { usage: 'remotea trigger-flash [surfaceId]' },
-    // Browser (free-form text for type/fill/eval)
-    browser: {
-        usage: [
-            'remotea browser open <url> | snapshot | click <ref> | type <ref> <text> | fill <ref> <value>',
-            'remotea browser screenshot [--full] | get-text [ref] | eval <js> | wait <ref> [ms]',
-            'remotea browser back | forward | reload',
-            'remotea browser engine [web|agent]   # print, or switch, this surface\'s engine',
-            `  [--surface <id>]   ${SURFACE_NOTE}`,
-        ].join('\n'),
-        passthrough: true,
-    },
-    // Agent
-    agent: {
-        usage: [
-            'remotea agent spawn --cmd <C> [--label L] [--cwd D] [--pane P] [--workspace W] [--replace-tab]',
-            'remotea agent spawn-batch --json \'[...]\' [--strategy distribute|stack|split] [--workspace W]',
-            'remotea agent status <agentId> | list [--workspace <id>] | kill <agentId>',
-        ].join('\n'),
-        value: ['--cmd', '--label', '--cwd', '--pane', '--workspace', '--json', '--strategy'],
-        bool: ['--replace-tab'],
-    },
     // Markdown (--content takes free-form text)
     markdown: {
         usage: [
@@ -2266,7 +1860,6 @@ exports.COMMAND_SPECS = {
             + '  Needs no running remotea, which is the point: you run it after remotea died.',
         value: ['--events', '--log-lines'],
     },
-    diff: { usage: 'remotea diff [--file <path>]', value: ['--file'] },
     hook: {
         usage: 'remotea hook --event <type> --tool <name> [--agent <id>] [--prompt <text>]',
         value: ['--event', '--tool', '--agent', '--prompt'],
@@ -2279,10 +1872,6 @@ exports.COMMAND_SPECS = {
         usage: `remotea agent-activity [--tool T] [--skill S] [--done|--active] [--surface <id>]   ${SURFACE_NOTE}`,
         value: ['--tool', '--skill', '--surface'],
         bool: ['--done', '--active'],
-    },
-    'raw-v1': {
-        usage: 'remotea raw-v1 <command> [surfaceId] [args...]   (send a raw V1 line; used by shell integration)',
-        passthrough: true,
     },
     // Declared agent state (issue #128)
     'report-agent': {
@@ -2333,8 +1922,7 @@ exports.COMMAND_SPECS = {
 /**
  * Reject flags the command does not declare, instead of running with defaults.
  *
- * Only `--` flags are judged: single-dash tokens belong to passthrough commands
- * (ssh options) and bare words are positional arguments.
+ * Only `--` flags are judged: bare words are positional arguments.
  */
 function checkFlags(command, args, spec) {
     if (spec.passthrough)
@@ -2401,10 +1989,8 @@ const COMMANDS = {
     bridge: cmdBridge,
     token: cmdToken,
     remote: cmdRemote,
-    workspace: cmdWorkspace,
     // Workspace
     'new-workspace': cmdNewWorkspace,
-    ssh: cmdSsh,
     'close-workspace': async (args) => print(await sendV2('workspace.close', { id: args[1] })),
     'select-workspace': async (args) => print(await sendV2('workspace.select', { id: args[1] })),
     'rename-workspace': async (args) => print(await sendV2('workspace.rename', { id: args[1], title: args[2] })),
@@ -2476,10 +2062,6 @@ const COMMANDS = {
     },
     prompts: cmdPrompts,
     'trigger-flash': async (args) => print(await sendV2('surface.trigger_flash', { id: args[1] })),
-    // Browser
-    browser: cmdBrowser,
-    // Agent
-    agent: cmdAgent,
     // Markdown
     markdown: cmdMarkdown,
     // Notifications
@@ -2513,15 +2095,10 @@ const COMMANDS = {
     log: async (args) => print(await sendV2('sidebar.log', { level: args[1], message: args.slice(2).join(' ') })),
     'sidebar-state': async () => print(await sendV2('sidebar.get_state')),
     'crash-report': cmdCrashReport,
-    diff: async (args) => {
-        const file = args.find((a, i) => args[i - 1] === '--file') || '';
-        print(await sendV2('diff.refresh', { file }));
-    },
     hook: cmdHook,
     'opencode-tui': cmdOpencodeTui,
     'agent-activity': cmdAgentActivity,
     // Devcontainer support (issue #19)
-    'raw-v1': cmdRawV1,
     ...AGENT_STATE_COMMANDS,
 };
 async function main() {
@@ -2579,14 +2156,13 @@ Endpoint:   identify, capabilities — inspect before using a command family.
             On a host, the same remotea command runs these inside a remotea terminal and
             administers the host outside one (remotea --help there).
             Desktop --remote connects a desktop TCP CLI bridge, not a host session server.
-            Local processes end with their window; host sessions detach on desktop close.
+            Terminals run on remote hosts: their sessions detach when the desktop app closes.
 
 System:     ping, identify, capabilities, list-windows, focus-window <id>, new-window
-Links:      open <url>   (open it in the remotea browser panel, per Settings → Browser → Links)
+Links:      open <url>   (open it in the system browser)
 Workspace:  new-workspace, close-workspace, select-workspace, rename-workspace, list-workspaces
             current-workspace | whoami [--surface <id>]   (the workspace THIS pane is in)
-Remote:     ssh [ssh options] <user@host> [--title T]   (remote terminal in a new workspace)
-            bridge [--port P] [--host H] [--wsl]   (expose this remotea's pipe over TCP, default 127.0.0.1:9787)
+Remote:     bridge [--port P] [--host H] [--wsl]   (expose this remotea's pipe over TCP, default 127.0.0.1:9787)
             token                          (print this instance's auth token, for --token)
             remote status [--json]         (Phone access / desktop phone console: on/off, where, devices)
 Global:     --remote host[:port] --token <T>   (drive a desktop CLI endpoint through an SSH tunnel;
@@ -2602,13 +2178,8 @@ Terminal:   send <text>, send-key <key>, read-screen [--lines N] [--surface <id>
             prompts [--surface <id>] [--limit N] [--json]
             (the prompts this pane was given — the one thing read-screen cannot
              recover, since an agent TUI repaints over its own scrollback)
-Browser:    browser open|snapshot|click|type|fill|screenshot|get-text|eval|wait|back|forward|reload
-            browser engine [web|agent]   (print, or switch, which engine drives this browser surface)
-            browser <verb> [--surface <id>]   # which pane's browser to drive
-Agent:      agent spawn [--cmd C] [--label L] [--cwd D] [--pane P] [--replace-tab] | spawn-batch|status|list|kill
 Markdown:   markdown <file>   (open a file in a new markdown view)
             markdown set <id> --content <text> | --file <path>
-Diff:       diff [--file <path>]
 Notify:     notify <text>, list-notifications, clear-notifications
 Sidebar:    set-status, set-progress, log, sidebar-state
 Hook:       hook --event <type> --tool <name> [--agent <id>] [--prompt <text>]
@@ -2630,7 +2201,7 @@ Locales:    locales [list|reload|path] (community UI translations in ~/.remotea/
 
 Help:       remotea help <command>       (per-command usage; works for every command)
             remotea <command> --help     (same, except for free-form commands such as
-                                       send / notify / log / ssh / browser / markdown,
+                                       send / notify / log / markdown,
                                        where --help is part of the text you are sending)
 `);
 }

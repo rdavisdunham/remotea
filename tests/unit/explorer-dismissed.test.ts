@@ -59,7 +59,7 @@ describe('workspaceHasTerminalCwd decides whether the explorer may open unasked'
   });
 
   it('ignores a non-terminal surface, which the explorer cannot root on', () => {
-    expect(workspaceHasTerminalCwd(withCwd(createLeaf(undefined, 'browser'), { cwd: 'C:\\repo' }))).toBe(false);
+    expect(workspaceHasTerminalCwd(withCwd(createLeaf(undefined, 'markdown'), { cwd: 'C:\\repo' }))).toBe(false);
   });
 
   it('looks into every pane of a split', () => {

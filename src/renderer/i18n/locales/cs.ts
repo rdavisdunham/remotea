@@ -51,7 +51,7 @@ export const cs: Translation = {
   "settings.tab.prompts": "Historie zadání",
   "settings.tab.profiles": "Spouštěcí profily",
 
-  "settings.workspacePanel.confirmAppCloseHint": "Zeptat se před zavřením tohoto okna. Místní terminály a jejich agenti se ukončí. Terminály na hostiteli se odpojí; zavření okna nežádá jejich ukončení. Při aktualizaci, restartu ani vypnutí Windows se potvrzení nezobrazuje; místní procesy se přesto ukončí.",
+  "settings.workspacePanel.confirmAppCloseHint": "Zeptat se před zavřením tohoto okna. Terminály na hostiteli se odpojí a běží dál; zavření okna nežádá jejich ukončení. Při aktualizaci, restartu ani vypnutí Windows se potvrzení nezobrazuje.",
   // Nastavení — rám okna
   'settings.title': 'Nastavení',
   'settings.tab.general': 'Obecné',
@@ -59,7 +59,6 @@ export const cs: Translation = {
   'settings.tab.workspace': 'Pracovní prostor',
   'settings.tab.terminal': 'Terminál',
   'settings.tab.notifications': 'Oznámení',
-  'settings.tab.browser': 'Prohlížeč',
   'settings.tab.shortcuts': 'Klávesové zkratky',
   // Nastavení — panel Obecné
   'settings.general.languageSection': 'Jazyk',
@@ -79,11 +78,6 @@ export const cs: Translation = {
     'Ovládá postranní panel, panel karet a rám okna. Barvy terminálu se nastavují zvlášť.',
   // Nastavení — panel Obecné — kontextová nabídka Průzkumníka
   'settings.general.shellSection': 'Windows Explorer',
-  'settings.general.contextMenu': 'Přidat „Open in remotea“ do kontextové nabídky složky',
-  'settings.general.contextMenuLabel': 'Open in remotea',
-  'settings.general.contextMenuHint':
-    'Klikněte pravým tlačítkem na složku — nebo na prázdné místo v ní — a otevřete ji jako pracovní prostor, místo vkládání cesty. Ve Windows 11 se položka zobrazuje pod „Zobrazit další možnosti“ (Shift+F10); moderní nabídka nejvyšší úrovně vyžaduje podepsaný balíček MSIX. Zapisuje se pouze do HKCU, takže nejsou potřeba práva správce.',
-  'settings.general.contextMenuFailed': 'Položku kontextové nabídky se nepodařilo aktualizovat.',
   // Nastavení — panel Obecné — vlastní pozadí (issue #89)
   'settings.general.customBgSection': 'Vlastní pozadí',
   'settings.general.customBgEnable': 'Povolit vlastní pozadí',
@@ -112,7 +106,6 @@ export const cs: Translation = {
   'titlebar.settings': 'Nastavení (Ctrl+,)',
   // Horní lišta — odznak aktualizace (issue #88; instalace v aplikaci, issue #125)
   'titlebar.updateAvailable': 'Je k dispozici aktualizace',
-  'titlebar.updateDownload': 'Klikněte pro stažení z GitHubu',
   'titlebar.updateInstall': 'Klikněte pro stažení a instalaci',
   'titlebar.updateChecking': 'Kontrola…',
   'titlebar.updateDownloading': 'Stahování aktualizace',
@@ -148,7 +141,6 @@ export const cs: Translation = {
   'ctx.closeOthers': 'Zavřít ostatní pracovní prostory',
   'ctx.markRead': 'Označit jako přečtené',
   'ctx.markUnread': 'Označit jako nepřečtené',
-  'ctx.status': 'Indikátor stavu',
   'ctx.statusAuto': 'Automaticky (rozpoznáno)',
   'ctx.statusRunning': 'Připnout jako „Běží“',
   'ctx.statusIdle': 'Připnout jako „Nečinný“',
@@ -164,8 +156,6 @@ export const cs: Translation = {
   'markdown.copyPathHint': 'Kliknutím zkopírujete celou cestu',
   'markdown.copiedPath': 'Cesta zkopírována',
   'markdown.reload': 'Znovu načíst z disku',
-  'markdown.reveal': 'Zobrazit v Průzkumníku souborů',
-  'markdown.openInApp': 'Otevřít ve výchozí aplikaci',
   'markdown.moreActions': 'Další akce',
   'markdown.noFile': 'Není podložen souborem',
   'markdown.empty': 'Žádný obsah. Přidejte jej příkazem remotea markdown set, nebo sem přetáhněte soubor.',
@@ -173,7 +163,6 @@ export const cs: Translation = {
   'markdown.error.read': 'Nepodařilo se přečíst soubor',
   'markdown.error.action': 'Akce se nezdařila',
   'markdown.edit': 'Upravit',
-  'markdown.editHint': 'Upravit zdroj přímo na místě (Ctrl+S pro uložení)',
   'markdown.save': 'Uložit',
   'markdown.saveHint': 'Zapsat buffer zpět do souboru (Ctrl+S)',
   'markdown.revert': 'Zahodit změny',
@@ -198,9 +187,7 @@ export const cs: Translation = {
   'markdown.discardAndClose': 'Zahodit a zavřít',
   // SplitPane — výchozí názvy karet (surface-label.ts)
   'surfaceLabel.terminal': 'Terminál',
-  'surfaceLabel.browser': 'Prohlížeč',
   'surfaceLabel.markdown': 'Markdown',
-  'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
   'surfaceLabel.tab': 'Karta',
   // SplitPane — překryvná vrstva náhledu při přetahování s rozdělením
@@ -212,8 +199,6 @@ export const cs: Translation = {
   'surfaceTab.splitLayout': 'Rozvržení rozdělení…',
   'surfaceTab.closePane': 'Zavřít panel ({binding})',
   'surfaceTab.duplicateTab': 'Duplikovat kartu',
-  'surfaceTab.profileProject': 'Profil projektu (.remotea.json)',
-  'surfaceTab.profileGlobal': 'Globální profil',
   'surfaceTab.splitRight': 'Rozdělit vpravo',
   'surfaceTab.splitDown': 'Rozdělit dolů',
   'surfaceTab.rename': 'Přejmenovat',
@@ -229,10 +214,6 @@ export const cs: Translation = {
   'tutorial.step.welcome.title': 'Vítejte ve remotea',
   'tutorial.step.workspaces.title': 'Pracovní prostory',
   'tutorial.step.splitPanes.title': 'Rozdělené panely',
-  'tutorial.step.surfaceTabs.body':
-    'Každý panel může mít více karet — terminály, panely prohlížeče nebo náhledy Markdown. Přetahováním karet mezi panely je můžete přeorganizovat. Nové karty vytvoříte pomocí Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Panel prohlížeče',
-  'tutorial.step.notifications.title': 'Oznámení',
   'tutorial.step.allSet.title': 'Vše je připraveno',
   // Postranní panel — řádek pracovního prostoru: štítky aktivity podle nástroje
   'workspaceRow.tool.bash': 'Spouštění příkazu...',
@@ -276,19 +257,6 @@ export const cs: Translation = {
   'sessionMenu.hoursAgo': 'před {count} h',
   'sessionMenu.daysAgo': 'před {count} dny',
   'sessionMenu.overwrite': 'Přepsat „{name}“',
-  // Nastavení — panel Prohlížeč
-  'settings.browser.searchSection': 'Vyhledávání',
-  'settings.browser.defaultSearchEngine': 'Výchozí vyhledávač',
-  'settings.browser.startupSection': 'Spuštění',
-  'settings.browser.openOnStartup': 'Otevřít panel prohlížeče při spuštění',
-  'settings.browser.linksSection': 'Odkazy',
-  'settings.browser.openLinksExternally': 'Otevírat odkazy v systémovém prohlížeči',
-  'settings.browser.openLinksExternallyHint': 'Kliknuté odkazy v terminálech a markdownu se otevřou ve výchozím prohlížeči místo panelu remotea. Ctrl+kliknutí vždy udělá opak.',
-  'settings.browser.devToolsSection': 'Nástroje pro vývojáře',
-  'settings.browser.devToolsIcon': 'Ikona DevTools',
-  'settings.browser.devToolsIcon.default': 'Výchozí',
-  'settings.browser.devToolsIcon.compact': 'Kompaktní',
-  'settings.browser.devToolsIcon.hidden': 'Skrytá',
   // Nastavení — panel Oznámení
   'settings.notifications.alertsSection': 'Upozornění',
   'settings.notifications.toast': 'Zobrazovat systémová oznámení',
@@ -319,7 +287,6 @@ export const cs: Translation = {
   'shortcutAction.newWindow': 'Nové okno',
   'shortcutAction.closeWorkspace': 'Zavřít pracovní prostor',
   'shortcutAction.closeWindow': 'Zavřít okno',
-  'shortcutAction.openFolder': 'Otevřít složku',
   'shortcutAction.toggleSidebar': 'Přepnout postranní panel',
   'shortcutAction.nextWorkspace': 'Další pracovní prostor',
   'shortcutAction.prevWorkspace': 'Předchozí pracovní prostor',
@@ -327,8 +294,6 @@ export const cs: Translation = {
   'shortcutAction.renameWorkspace': 'Přejmenovat pracovní prostor',
   'shortcutAction.splitRight': 'Rozdělit vpravo',
   'shortcutAction.splitDown': 'Rozdělit dolů',
-  'shortcutAction.splitBrowserRight': 'Rozdělit prohlížeč vpravo',
-  'shortcutAction.splitBrowserDown': 'Rozdělit prohlížeč dolů',
   'shortcutAction.toggleZoom': 'Přepnout zvětšení',
   'shortcutAction.focusLeft': 'Fokus vlevo',
   'shortcutAction.focusRight': 'Fokus vpravo',
@@ -341,7 +306,6 @@ export const cs: Translation = {
   'shortcutAction.jumpToUnread': 'Přejít na nepřečtené',
   'shortcutAction.showNotifications': 'Zobrazit oznámení',
   'shortcutAction.flashFocused': 'Zablikat aktivním panelem',
-  'shortcutAction.openBrowser': 'Otevřít prohlížeč',
   'shortcutAction.browserDevTools': 'DevTools prohlížeče',
   'shortcutAction.browserConsole': 'Konzole prohlížeče',
   'shortcutAction.find': 'Najít',
@@ -355,7 +319,6 @@ export const cs: Translation = {
   'shortcutAction.commandPalette': 'Paleta příkazů',
   'shortcutAction.openMarkdownPanel': 'Otevřít panel Markdown',
   'shortcutAction.toggleMarkdownSource': 'Přepnout zobrazení zdroje Markdown',
-  'shortcutAction.openDiffPanel': 'Otevřít panel Diff',
   'shortcutAction.reopenClosedSurface': 'Znovu otevřít zavřenou kartu',
   'shortcutAction.findNext': 'Najít další',
   'shortcutAction.findPrevious': 'Najít předchozí',
@@ -378,9 +341,6 @@ export const cs: Translation = {
   'explorer.truncated': 'Zobrazeno prvních {count} položek',
   'explorer.notViewable': 'remotea umí otevřít jen textové soubory',
   'explorer.copyPath': 'Kopírovat cestu',
-  'explorer.viewChanges': 'Zobrazit změny',
-  'explorer.reveal': 'Zobrazit v Průzkumníku souborů',
-  'explorer.openInApp': 'Otevřít ve výchozí aplikaci',
   'explorer.error.no_root': 'Tento panel zatím nenahlásil pracovní adresář',
   'explorer.error.remote': 'Tento panel je v relaci SSH',
   'explorer.error.invalid_path': 'Tato cesta není povolena',
@@ -412,25 +372,14 @@ export const cs: Translation = {
   // Nastavení — panel profilů rychlého spuštění
   'settings.quickLaunch.title': 'Profily rychlého spuštění',
   'settings.quickLaunch.hintPart1': 'Předvolby karet jedním kliknutím, zobrazené v rozbalovací nabídce ',
-  'settings.quickLaunch.hintPart2':
-    ' vedle každého panelu. Profil terminálu může zvolit shell, automaticky přejít příkazem ',
-  'settings.quickLaunch.hintPart3':
-    ' do adresáře a spustit startovní příkazy; profil prohlížeče otevírá pevnou adresu URL. Profily specifické pro projekt mohou být uloženy také v souboru',
-  'settings.quickLaunch.hintPart4': ' v kořeni pracovního prostoru.',
-  'settings.quickLaunch.importFromWT': 'Importovat z Windows Terminal',
-  'settings.quickLaunch.noWTProfiles': 'Nebyly nalezeny žádné profily Windows Terminal.',
-  'settings.quickLaunch.importedOne': 'Importován {count} profil z Windows Terminal.',
-  'settings.quickLaunch.importedMany': 'Importováno {count} profilů z Windows Terminal.',
   'settings.quickLaunch.noProfilesYet': 'Zatím žádné profily. Přidejte jeden níže.',
   'settings.quickLaunch.newProfileName': 'Nový profil',
   'settings.quickLaunch.namePlaceholder': 'Název',
   'settings.quickLaunch.iconPlaceholder': 'ikona',
   'settings.quickLaunch.iconTitle': 'Volitelné emoji/znak',
   'settings.quickLaunch.remove': 'Odebrat',
-  'settings.quickLaunch.shellPlaceholder': 'Shell (volitelné, např. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Pracovní adresář (volitelné)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Startovní příkazy (jeden na řádek)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (např. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Přidat profil',
   // Nastavení — nahrávání zkratek
   'settings.shortcutRecorder.pressCombo': 'Stiskněte kombinaci kláves (Escape pro zrušení)',
@@ -442,7 +391,6 @@ export const cs: Translation = {
   'settings.sidebarPanel.showGitBranch': 'Zobrazit větev gitu',
   'settings.sidebarPanel.showWorkingDir': 'Zobrazit pracovní adresář',
   'settings.sidebarPanel.showPR': 'Zobrazit stav PR',
-  'settings.sidebarPanel.showPorts': 'Zobrazit porty',
   'settings.sidebarPanel.showNotificationMessage': 'Zobrazit text oznámení',
   'settings.sidebarPanel.hideAllDetails': 'Skrýt všechny podrobnosti',
   'settings.sidebarPanel.appearanceSection': 'Vzhled',
@@ -492,13 +440,7 @@ export const cs: Translation = {
   'settings.workspacePanel.placement.end': 'Na konec',
   'settings.workspacePanel.autoReorder': 'Automaticky přeřadit při oznámení',
   'settings.workspacePanel.restoreClaudeSessions': 'Obnovit relace Claude Code při obnovení',
-  'settings.workspacePanel.restoreClaudeSessionsHint': 'Když remotea obnoví relaci, spustí znovu každý terminál, ve kterém běžel Claude Code, příkazem `claude --resume` v původním adresáři. Ve výchozím stavu vypnuto: každý takový panel hned spustí agenta. Panely, jejichž konverzaci už Claude nemá, se přeskočí, a Claude, který jste řádně ukončili, se neobnoví.',
-  'settings.workspacePanel.autoOpenDiff': 'Automaticky otevřít kartu Diff při úpravách agenta',
-  'settings.workspacePanel.autoOpenDiffHint':
-    'Když agent upravuje nebo zapisuje soubory, remotea otevře kartu Diff ve spodním panelu. Vypnutím této volby se přestane zobrazovat.',
-  'settings.workspacePanel.shellSection': 'Shell',
-  'settings.workspacePanel.defaultShell': 'Výchozí shell',
-  'settings.workspacePanel.shell.systemDefault': 'Výchozí systémový',
+  'settings.workspacePanel.restoreClaudeSessionsHint': 'Když remotea obnoví relaci, spustí znovu každý terminál, ve kterém běžel Claude Code, příkazem `claude --resume` v původním adresáři. Ve výchozím stavu vypnuto: každý takový panel hned spustí agenta. Claude, který jste řádně ukončili, se neobnoví.',
   // Záložní karta ErrorBoundary
   'errorBoundary.labelFailed': '{label} selhalo',
   'errorBoundary.somethingWrong': 'Něco se pokazilo',
@@ -516,72 +458,6 @@ export const cs: Translation = {
   'cheatSheet.category.terminal': 'Terminál',
   'cheatSheet.category.view': 'Zobrazení',
   'cheatSheet.category.other': 'Ostatní',
-  // Panel Diff
-  'diffPane.failedToLoad': 'Nepodařilo se načíst změněné soubory',
-  'diffPane.loadingChanges': 'Načítání změn...',
-  'diffPane.changed': 'Změněno',
-  'diffPane.refresh': 'Obnovit',
-  'diffPane.noChanges': 'Nebyly zjištěny žádné změny',
-  'diffPane.selectFile': 'Vyberte soubor pro zobrazení změn',
-  'diffPane.waitingForChanges': 'Čekání na změny...',
-  'diffPane.hint': 'Zde se zobrazí rozdíly, jakmile agent upraví soubory',
-  'diffPane.noDiffAvailable': 'Pro {file} není k dispozici žádný diff',
-  // Git zobrazení projektu (#362)
-  'git.baseTitle': 'Báze pro porovnání',
-  'git.pickBase': 'Vyberte bázi…',
-  'git.localBranches': 'Lokální větve',
-  'git.remoteBranches': 'Vzdálené větve',
-  'git.base': 'Báze',
-  'git.since': 'od {hash}',
-  'git.commitCount': 'Commitů: {count}',
-  'git.uncommittedNote': '+ {count} necommitnutých (Pracovní)',
-  'git.files': 'Soubory',
-  'git.commits': 'Commity',
-  'git.pickBaseHint': 'Vyberte bázovou větev pro revizi commitů tohoto worktree',
-  'git.loading': 'Načítání…',
-  'git.noBranchChanges': 'Od báze nejsou žádné commitnuté změny',
-  'git.noCommits': 'Od báze nejsou žádné commity',
-  'git.selectCommit': 'Vyberte commit',
-  'git.filesChanged': 'Změněné soubory',
-  'git.noFiles': 'Žádné změny souborů',
-  'git.parents': 'rodiče',
-  'git.parent': 'rodič',
-  'git.rootCommit': 'kořenový commit',
-  'git.vsFirstParent': 'vůči prvnímu rodiči {hash}',
-  'git.comparing': 'Porovnání {range}',
-  'git.selectCommitHint': 'Vyberte commit — Ctrl+klik na druhý je porovná',
-  'git.show': 'Zobrazit',
-  'git.scope.all': 'Všechny větve',
-  'git.scope.local': 'Lokální větve',
-  'git.scope.worktree': 'Jen tento worktree',
-  'git.loadMore': 'Načíst další',
-  'git.primary': 'hlavní strom',
-  'git.locked': 'zamčeno',
-  'git.missing': 'chybí',
-  'git.hasTerminal': 'Má otevřený terminál',
-  'git.detached': 'odpojeno @ {hash}',
-  'git.section.staged': 'Připravené',
-  'git.section.unstaged': 'Změny',
-  'git.section.untracked': 'Nesledované',
-  'git.clean': 'čisté',
-  'git.noFolder': 'Zatím není co zkoumat — otevřete tuto kartu z terminálu uvnitř repozitáře',
-  'git.notRepo': 'Tato složka není uvnitř Git repozitáře',
-  'git.mode.working': 'Pracovní',
-  'git.mode.branch': 'Větev',
-  'git.mode.graph': 'Graf',
-  'git.goToTerminalTitle': 'Přejít na terminál otevřený v tomto worktree',
-  'git.noTerminal': 'V tomto worktree není otevřený terminál',
-  'git.goToTerminal': 'Přejít na terminál',
-  'git.noWorktree': 'Žádný worktree k revizi',
-  'git.selectFile': 'Vyberte soubor pro zobrazení diffu',
-  'git.noTextDiff': 'Žádné textové změny (binární, jen režim, nebo prázdné)',
-  'git.cleanTree': 'Žádné necommitnuté změny',
-  'git.vsHead': 'index vs HEAD',
-  'git.newFile': 'nový soubor',
-  'git.vsIndex': 'pracovní strom vs index',
-  'git.section.conflicted': 'Konflikty',
-  'surfaceLabel.git': 'Git',
-  'shortcutAction.openGitPanel': 'Otevřít zobrazení Git',
   // Terminál — režim kopírování, panel hledání, upozornění zvonkem
   'terminal.bell': 'Zvonek terminálu',
   'terminal.uploadFailed': 'Nahrání na {host} selhalo: {reason}',
@@ -606,13 +482,6 @@ export const cs: Translation = {
   'confirmClose.cancel': 'Zrušit',
   'confirmClose.confirmOne': 'Zavřít relaci',
   'confirmClose.confirmMany': 'Zavřít {count} relací',
-  // Panel prohlížeče — adresní řádek
-  'addressBar.back': 'Zpět',
-  'addressBar.forward': 'Vpřed',
-  'addressBar.stop': 'Zastavit',
-  'addressBar.reload': 'Obnovit',
-  'addressBar.openDevTools': 'Otevřít DevTools pro tuto stránku',
-  'addressBar.devTools': 'DevTools',
   // Paleta příkazů — přepínač režimu postranního panelu (dodatečný text)
   'palette.modeTrace': 'Režim: TRACE — živý obvod postranního panelu',
   'palette.modeClassic': 'Režim: klasický postranní panel',
@@ -648,7 +517,6 @@ export const cs: Translation = {
   'app.agentFinished': 'Agent dokončil práci',
   'app.sessionSaved': 'Relace „{name}“ uložena',
   'app.expandSidebar': 'Rozbalit postranní panel (Ctrl+B)',
-  'app.closeBrowserPanel': 'Zavřít panel prohlížeče',
   'app.broadcastInputTooltip': 'Zadaný vstup se odesílá do všech panelů terminálu v tomto pracovním prostoru',
   'app.broadcastInputBanner': 'Odesílání vstupu do všech panelů ZAPNUTO — psaní jde do všech panelů (Ctrl+Alt+B pro zastavení)',
   // Úložiště pracovních prostorů — výchozí název při vytvoření bez zadání
@@ -665,11 +533,6 @@ export const cs: Translation = {
   'notificationSound.custom': 'Vlastní soubor',
   'notificationSound.none': 'Žádný',
   // SplitPane — odznak profilu v nabídce nové karty (dodatečný text)
-  'surfaceTab.profileBadge': 'projekt',
-  // Nastavení — souhlas s integrací agentů (issue #132)
-  'settings.integration.section': 'Integrace agentů',
-  'settings.integration.instructions': 'Instrukce pro agenty',
-  'settings.integration.hooks': 'Stavové hooky',
   // Postranní panel — odpověď zablokovanému agentovi mimo jeho panel (issue #128)
   'workspaceRow.answerSent': 'Odesláno — čeká se…',
   'workspaceRow.answerTitle': 'Odpovědět bez přepnutí na tento panel',
@@ -797,7 +660,6 @@ export const cs: Translation = {
   'titlebar.restore': 'Obnovit',
   'titlebar.close': 'Zavřít',
   'settings.general.transparencyRestart': 'Změna se projeví po restartu remotea.',
-  'palette.openWorkspaceFile': 'Otevřít soubor pracovního prostoru… (remotea.workspace.json)',
   'titlebar.focusMode': 'Režim soustředění: ztlumit všechny panely kromě aktivního',
   // Historie verzí
   'settings.tab.changelog': 'Historie verzí',
@@ -820,15 +682,6 @@ export const cs: Translation = {
     'Každý příkaz zadejte na samostatný řádek. Spustí se při spuštění tohoto panelu — při obnovení nebo otevření uložené relace či rozložení. Nyní se nic nespustí.',
   'surfaceTab.startupCommandSave': 'Uložit',
   'workspaceRow.question': 'Otázka pro vás',
-  // Prohlížeč — úvodní stránka a vývojové servery
-  'settings.browser.defaultUrl': 'Úvodní stránka',
-  'settings.browser.defaultUrlHint':
-    'Stránka, kterou panel prohlížeče otevře v pracovním prostoru před první navigací. Adresa musí začínat http:// nebo https://. Prázdná hodnota použije úvodní stránku remotea. Lze nastavit také v ~/.remotea/config.toml jako [browser] default-url.',
-  'settings.browser.autoOpenDevServer': 'Automaticky otevírat vývojové servery v panelu prohlížeče',
-  'settings.browser.autoOpenDevServerHint':
-    'Panel prohlížeče automaticky přejde na vývojový server (Vite, Next, …), jakmile se spustí. Ve výchozím stavu zapnuto. Po vypnutí se nalezené porty nadále zobrazují u pracovního prostoru, ale žádná stránka se sama neotevře. Lze nastavit také v ~/.remotea/config.toml jako [browser] auto-open.',
-  'settings.browser.mouseAppLinksHint':
-    'Pokud program v panelu používá myš (OpenCode, vim se zapnutou myší), běžné kliknutí obsluhuje tento program. Ctrl+kliknutí otevře odkaz podle nastavení výše.',
   // Číselné klávesové zkratky
   'settings.keyboard.indexSection': 'Zkratky s číselnými klávesami',
   'settings.keyboard.workspaceIndex': 'Vybrat pracovní prostor podle čísla',
@@ -880,22 +733,18 @@ export const cs: Translation = {
   'settings.workspacePanel.restoreOpencodeSessionsHint':
     'Znovu otevře relaci OpenCode každé obnovené karty pomocí „opencode -s“ v původním adresáři. Vyžaduje integraci OpenCode v remotea (serverový plugin, nebo TUI plugin nainstalovaný pomocí `remotea opencode-tui` pro OpenCode 2). Běžně ukončené relace OpenCode se neotevřou. Pokud byla relace mezitím smazána, OpenCode místo ní zahájí novou. OpenCode 2 na vzdáleném nebo sdíleném serveru zachytává TUI plugin; po aktualizaci remotea spusťte v daném prostředí znovu `remotea opencode-tui`.',
   'settings.workspacePanel.restoreQwenSessionsHint':
-    'Znovu spustí Qwen Code v každé obnovené kartě, kde běžel, pomocí „qwen --resume“ v původním adresáři. Vyžaduje hooky remotea pro Qwen (zapnuté stavové hooky) a Qwen Code 0.14 nebo novější. Karty, jejichž relace už Qwen nemá, se přeskočí. Řádně ukončené relace Qwen se neobnovují.',
+    'Znovu spustí Qwen Code v každé obnovené kartě, kde běžel, pomocí „qwen --resume“ v původním adresáři. Vyžaduje hooky remotea pro Qwen (zapnuté stavové hooky) a Qwen Code 0.14 nebo novější. Řádně ukončené relace Qwen se neobnovují.',
   'settings.workspacePanel.restoreAgySessionsHint':
     'Znovu otevře konverzaci agy každé obnovené karty pomocí „agy --conversation“ v původním adresáři. Vyžaduje plugin remotea pro agy (zapnuté stavové hooky) a Node.js. Konverzace se zaznamená při zahájení nebo při první zprávě po obnovení. Relace agy ukončené návratem do příkazového řádku se znovu neotevřou.',
   'settings.workspacePanel.restoreOmpSessions': 'Pokračovat v relacích omp při obnovení',
   'settings.workspacePanel.restoreOmpSessionsHint':
-    'Znovu otevře konkrétní relaci omp každé obnovené karty pomocí „omp --resume <path>“ v původním adresáři. Vyžaduje rozšíření remotea pro omp (zapnuté stavové hooky). Běžně ukončené relace omp se neotevřou. Pokud byl soubor relace mezitím smazán, obnovení se přeskočí a nová relace se nevytvoří.',
+    'Znovu otevře konkrétní relaci omp každé obnovené karty pomocí „omp --resume <path>“ v původním adresáři. Vyžaduje rozšíření remotea pro omp (zapnuté stavové hooky). Běžně ukončené relace omp se neotevřou.',
   'settings.workspacePanel.restoreCodexSessionsHint':
-    'Znovu otevře původní konverzaci Codex v každé obnovené kartě. Zapněte tuto volbu a poté spusťte codex v novém terminálu remotea. Vyžaduje Node.js a nativní Codex CLI pro Windows v PowerShellu nebo příkazovém řádku. Běžně ukončené relace se neotevřou.',
+    'Znovu otevře původní konverzaci Codex v každé obnovené kartě. Spustí v ní `codex resume`. Konverzaci každé karty zaznamenávají háčky agenta nainstalované na hostiteli terminálu. Běžně ukončené relace se neotevřou.',
   'settings.workspacePanel.explorerOpenByDefault': 'Zobrazovat průzkumník souborů ve výchozím stavu',
   'settings.workspacePanel.explorerOpenByDefaultHint':
     'Otevírá průzkumník souborů napravo v každém pracovním prostoru s aktuálními počty přidaných a odstraněných řádků u souborů a přehledem souborů upravovaných agentem. Funguje v libovolné složce: repozitář Git se porovnává s posledním commitem, ostatní složky se stavem při otevření panelu. Když průzkumník v pracovním prostoru zavřete, zůstane v něm zavřený. Vypnutím této volby ho skryjete všude. Pokud terminály pracovního prostoru ještě neoznámily adresář, průzkumník se neotevře.',
   'settings.workspacePanel.defaultCwd': 'Výchozí adresář',
-  'settings.workspacePanel.defaultCwdPlaceholder': 'Aktuální adresář (např. ~\\projects)',
-  'settings.workspacePanel.browse': 'Procházet…',
-  'settings.workspacePanel.defaultCwdHint':
-    'Adresář nového terminálu, pokud není určen jinak. Rozdělené panely, „Open in remotea“, --cwd a obnovené relace si ponechávají vlastní adresář. ~ a %VARIABLES% se rozbalí; prázdná hodnota zachová dosavadní chování.',
   // Pracovní prostor — rozložení a uložené předvolby
   'settings.workspacePanel.newWorkspaceSection': 'Nový pracovní prostor',
   'settings.workspacePanel.newWorkspaceHint':
@@ -924,35 +773,6 @@ export const cs: Translation = {
   'settings.workspacePanel.removeCommandLine': 'Odstranit tento řádek',
   'settings.workspacePanel.addCommandLine': 'Přidat řádek',
   'settings.workspacePanel.restoreAppDefault': 'Obnovit výchozí nastavení aplikace',
-  // Prohlížeč — režim webu a ovládání agentem
-  'addressBar.engineGroup': 'Režim prohlížeče',
-  'addressBar.engineWeb': 'web',
-  'addressBar.engineAgent': 'agent',
-  'addressBar.engineWebTitle': 'Procházejte web v tomto panelu. remotea ovládá stránku přímo — nic dalšího se neinstaluje.',
-  'addressBar.engineAgentTitle':
-    'Předejte tuto kartu skutečnému Chromu mimo remotea a zde sledujte, co v něm agent dělá. Vyžaduje jednorázovou instalaci.',
-  'addressBar.backAgent': 'Historie není dostupná, když prohlížeč ovládá agent',
-  'addressBar.reloadViewer': 'Znovu načíst přehled aktivity (neobnoví stránku, kterou používá agent)',
-  'browser.blank.title': 'Není otevřená žádná stránka',
-  'browser.blank.hint': 'Zadejte adresu URL nahoře nebo nastavte úvodní stránku v Nastavení → Prohlížeč.',
-  'agentBrowser.setupTitle': 'Nechte agenta ovládat skutečný Chrome',
-  'agentBrowser.setupBody':
-    'agent-browser přidělí této kartě skutečný Chrome místo vestavěného panelu: vlastní profily, rozšíření i přístup k webům, které vložený prohlížeč odmítají. Uvidíte živý náhled a chronologický přehled všech příkazů, které agent spouští.',
-  'agentBrowser.setupCost': 'Jednorázové stažení přibližně 240 MB (nástroj a jeho vlastní Chrome).',
-  'agentBrowser.installHint':
-    'Instalace otevře terminálový panel a spustí v něm tyto příkazy, abyste při případných potížích mohli sledovat výstup.',
-  'agentBrowser.installing':
-    'Instalace probíhá v terminálovém panelu níže — sledujte její průběh. Tato karta se po dokončení sama přepne.',
-  'agentBrowser.installFailed':
-    'remotea nemohl otevřít terminálový panel pro instalaci. Spusťte oba výše uvedené příkazy v libovolném terminálu a poté znovu vyberte režim agent.',
-  'agentBrowser.install': 'Nainstalovat',
-  'agentBrowser.waiting': 'Čekání…',
-  'agentBrowser.cancel': 'Zrušit',
-  'agentBrowser.noDashTitle': 'Přehled aktivity se nespustil',
-  'agentBrowser.noDashBody':
-    'Agent z této karty nadále ovládá skutečný Chrome — všechny příkazy prohlížeče fungují. Nedostupný je pouze živý náhled a přehled aktivity na http://127.0.0.1:4848. Tento port může používat jiný program.',
-  'agentBrowser.retry': 'Zkusit znovu',
-  'agentBrowser.backToWeb': 'Zpět do vestavěného prohlížeče',
   // Přehled a navigace agentů — počty bez závislosti na skloňování
   'agentRoster.needYou': 'Čeká na vás: {count}',
   'agentRoster.allBusy': 'Pracuje: {count}',
@@ -981,7 +801,6 @@ export const cs: Translation = {
   'settings.workspacePanel.closeToTray': 'Zavírat do oznamovací oblasti',
   'settings.workspacePanel.closeToTrayHint':
     'Tlačítko × okna nebo Alt+F4 skryje poslední okno remotea do oznamovací oblasti místo ukončení, takže relace terminálu i agenti dál běží. Kliknutím na ikonu ho vrátíte; „Ukončit remotea“ v její nabídce aplikaci skutečně ukončí. Má přednost před potvrzením výše.',
-  'agentNavigator.silentProbed': 'rozpoznán — nehlásí stav',
   'agentNavigator.hint': '↑↓ pohyb · enter přejít · a/b/q/w/i/u filtr · esc zavřít',
   'agentNavigator.workspacesWithAgents': 'pracovní prostory',
   // Kancelář agentů

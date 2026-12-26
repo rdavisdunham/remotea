@@ -51,13 +51,6 @@ export default function GeneralSettings() {
   const setAppearancePrefs = useStore((s) => s.setAppearancePrefs);
   const t = useT();
 
-  // The Explorer verb's state lives in the registry, NOT in remotea's prefs — the
-  // user can remove the keys with regedit or another tool, and a persisted
-  // boolean would then confidently show a checkbox that matches nothing. Read
-  // the real thing on mount, and re-read whatever the write actually achieved.
-  const [contextMenu, setContextMenu] = useState(false);
-  const [contextMenuBusy, setContextMenuBusy] = useState(false);
-  const [contextMenuError, setContextMenuError] = useState(false);
   // Explorer restart for the icon cache (issues #137/#226). Main owns the
   // confirm; "busy" only covers the moment the dialog is up plus a beat after,
   // so a double-click cannot queue two restarts.
@@ -69,33 +62,6 @@ export default function GeneralSettings() {
       if (result?.ran) await new Promise((r) => setTimeout(r, 3000));
     } finally {
       setIconCacheBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-    window.remotea?.system?.getContextMenu?.()
-      .then((on: boolean) => { if (!cancelled) setContextMenu(!!on); })
-      .catch(() => { /* registry unreadable — leave the toggle showing off */ });
-    return () => { cancelled = true; };
-  }, []);
-
-  const applyContextMenu = async (next: boolean) => {
-    setContextMenuBusy(true);
-    setContextMenuError(false);
-    try {
-      const res = await window.remotea?.system?.setContextMenu?.(
-        next,
-        t('settings.general.contextMenuLabel'),
-      );
-      // Trust the reported state over the requested one: a half-written set of
-      // registry keys must leave the checkbox showing what is actually there.
-      setContextMenu(res ? res.enabled : next);
-      setContextMenuError(!!res && !res.ok);
-    } catch {
-      setContextMenuError(true);
-    } finally {
-      setContextMenuBusy(false);
     }
   };
 
@@ -194,21 +160,6 @@ export default function GeneralSettings() {
       <p className="settings-hint">{t('settings.general.inactivePaneDimHint')}</p>
 
       <h3 className="settings-section-title">{t('settings.general.shellSection')}</h3>
-
-      <div className="settings-row">
-        <label className="settings-label">{t('settings.general.contextMenu')}</label>
-        <input
-          type="checkbox"
-          className="settings-toggle"
-          checked={contextMenu}
-          disabled={contextMenuBusy}
-          onChange={(e) => { applyContextMenu(e.target.checked); }}
-        />
-      </div>
-
-      <p className="settings-hint">
-        {contextMenuError ? t('settings.general.contextMenuFailed') : t('settings.general.contextMenuHint')}
-      </p>
 
       <div className="settings-row">
         <label className="settings-label">{t('settings.general.iconCache')}</label>

@@ -1,5 +1,7 @@
 import { v4 as uuid } from 'uuid';
-import { SplitNode, PaneId, SurfaceId, SurfaceType, SurfaceRef, WorkspaceId, WorkspaceLayout } from '../../shared/types';
+import { SplitNode, PaneId, SurfaceId, SurfaceType, SurfaceRef, WorkspaceId, WorkspaceLayout, SURFACE_TYPES } from '../../shared/types';
+import { isFormerlyLocalLaunch, isWindowsPath } from '../../shared/execution-location';
+import { isRemoteShellSpec } from '../../shared/remote-shell-spec';
 
 // ─── Leaf factory ────────────────────────────────────────────────────────────
 
@@ -121,10 +123,16 @@ export function buildDefaultSplitTree(): SplitNode {
 // the tab comes back permanently blank. So: collect every old id with the new
 // id it will get, THEN rewrite, so a reference can be resolved no matter which
 // pane of the tree its target lives in.
+//
+// A layout saved by an older build can hold tabs this build cannot open: a kind
+// it no longer has, or a terminal saved on this computer. They are left out
+// first, so a workspace made from the layout never gets a tab that cannot
+// start; a layout that held nothing else becomes one terminal.
 export function instantiateLayout(template: SplitNode): SplitNode {
+  const usable = dropUnrestorableSurfaces(template).tree ?? createLeaf();
   const idMap = new Map<SurfaceId, SurfaceId>();
-  collectMintedIds(template, idMap);
-  return applyMintedIds(template, idMap);
+  collectMintedIds(usable, idMap);
+  return applyMintedIds(usable, idMap);
 }
 
 function collectMintedIds(template: SplitNode, idMap: Map<SurfaceId, SurfaceId>): void {
@@ -434,6 +442,96 @@ export function dropEphemeralSurfaces(tree: SplitNode): SplitNode {
   };
 }
 
+/** What `dropSurfaces` left: the tree (null when no tab survived) and how many tabs it removed. */
+export interface DroppedSurfaces {
+  tree: SplitNode | null;
+  dropped: number;
+}
+
+/**
+ * Load pass: remove every tab `shouldDrop` matches. A pane left with no tab is
+ * removed and its sibling takes the space; a tree left with no pane comes back
+ * as null, for the caller to decide what an empty workspace means.
+ *
+ * Unlike dropEphemeralSurfaces this never keeps a last tab to hold a pane open:
+ * the tabs it removes are ones the app cannot show at all.
+ *
+ * A tree nothing was removed from is returned as the same object.
+ */
+export function dropSurfaces(tree: SplitNode, shouldDrop: (surface: SurfaceRef) => boolean): DroppedSurfaces {
+  if (tree.type === 'leaf') {
+    const surfaces = tree.surfaces.filter((s) => !shouldDrop(s));
+    const dropped = tree.surfaces.length - surfaces.length;
+    if (dropped === 0) return { tree, dropped };
+    if (surfaces.length === 0) return { tree: null, dropped };
+    // The tab that was active stays active; if it was removed, the one that
+    // moved into its place is.
+    const keptBeforeActive = tree.surfaces.slice(0, tree.activeSurfaceIndex).filter((s) => !shouldDrop(s)).length;
+    const activeSurfaceIndex = Math.max(0, Math.min(keptBeforeActive, surfaces.length - 1));
+    return { tree: { ...tree, surfaces, activeSurfaceIndex }, dropped };
+  }
+  const first = dropSurfaces(tree.children[0], shouldDrop);
+  const second = dropSurfaces(tree.children[1], shouldDrop);
+  const dropped = first.dropped + second.dropped;
+  if (dropped === 0) return { tree, dropped };
+  if (!first.tree || !second.tree) return { tree: first.tree ?? second.tree, dropped };
+  return { tree: { ...tree, children: [first.tree, second.tree] }, dropped };
+}
+
+const KNOWN_SURFACE_TYPES: ReadonlySet<string> = new Set(SURFACE_TYPES);
+
+/**
+ * `dropSurfaces` for the tabs saved state can hold that this build cannot
+ * open: a tab whose kind is not one the app has (`SURFACE_TYPES`), and a
+ * terminal saved while it ran on this computer (`isFormerlyLocalLaunch`).
+ * `workspaceShell` is the shell the tab's workspace was saved with, which a
+ * terminal with no shell of its own inherited. A terminal neither of them
+ * places is judged by what it was last started with: the build that still ran
+ * terminals here wrote that on every tab it started, and gave a tab a shell
+ * of its own only when it ran on a host.
+ *
+ * A terminal that is kept loses what cannot follow it to a host: a Windows
+ * folder, and a record of having been started with a local shell (a split of
+ * the tab would otherwise ask for that shell).
+ */
+export function dropUnrestorableSurfaces(tree: SplitNode, workspaceShell?: string): DroppedSurfaces {
+  const pass = dropSurfaces(tree, (s) =>
+    !KNOWN_SURFACE_TYPES.has(s.type)
+    || (s.type === 'terminal'
+      && isFormerlyLocalLaunch(s.shell || workspaceShell || s.launchShell || s.resolvedShell, s.cwd)));
+  return pass.tree ? { tree: clearLocalTerminalState(pass.tree), dropped: pass.dropped } : pass;
+}
+
+/** A tree nothing was changed in is returned as the same object. */
+function clearLocalTerminalState(tree: SplitNode): SplitNode {
+  if (tree.type === 'leaf') {
+    const surfaces = tree.surfaces.map(withoutLocalTerminalState);
+    return surfaces.some((s, i) => s !== tree.surfaces[i]) ? { ...tree, surfaces } : tree;
+  }
+  const first = clearLocalTerminalState(tree.children[0]);
+  const second = clearLocalTerminalState(tree.children[1]);
+  if (first === tree.children[0] && second === tree.children[1]) return tree;
+  return { ...tree, children: [first, second] };
+}
+
+const isLocalShell = (shell: string | undefined): boolean => !!shell && !isRemoteShellSpec(shell);
+
+/** A surface with nothing to clear is returned as the same object. */
+function withoutLocalTerminalState(s: SurfaceRef): SurfaceRef {
+  if (s.type !== 'terminal') return s;
+  const stale = {
+    cwd: !!s.cwd && isWindowsPath(s.cwd),
+    launchShell: isLocalShell(s.launchShell),
+    resolvedShell: isLocalShell(s.resolvedShell),
+  };
+  if (!stale.cwd && !stale.launchShell && !stale.resolvedShell) return s;
+  const kept = { ...s };
+  if (stale.cwd) delete kept.cwd;
+  if (stale.launchShell) delete kept.launchShell;
+  if (stale.resolvedShell) delete kept.resolvedShell;
+  return kept;
+}
+
 /**
  * Strip the code viewer's in-memory buffer on the way to disk.
  *
@@ -510,40 +608,6 @@ export function mergeStartupCommands(newTree: SplitNode, oldTree: SplitNode): Sp
     }
   });
   return result;
-}
-
-// ─── replaceSoleTerminalSurface (agent spawn --replace-tab) ──────────────────
-// Swap a pane's single default terminal tab for `newSurface`, so an agent can
-// occupy a freshly-gridded pane without leaving the idle shell behind as a
-// dead tab. Only fires when the leaf has EXACTLY one surface and it's a
-// terminal — anything else (user tabs, browser/markdown surfaces) falls back
-// to append semantics. Returns the replaced surface id so the caller can kill
-// its PTY; `replacedSurfaceId: null` means the tree is unchanged.
-
-export function replaceSoleTerminalSurface(
-  tree: SplitNode,
-  paneId: PaneId,
-  newSurface: { id: SurfaceId; type: SurfaceType },
-): { tree: SplitNode; replacedSurfaceId: SurfaceId | null } {
-  const leaf = findLeaf(tree, paneId);
-  if (!leaf || leaf.surfaces.length !== 1 || leaf.surfaces[0].type !== 'terminal') {
-    return { tree, replacedSurfaceId: null };
-  }
-  const replacedSurfaceId = leaf.surfaces[0].id;
-
-  const replaceInNode = (node: SplitNode): SplitNode => {
-    if (node.type === 'leaf') {
-      if (node.paneId !== paneId) return node;
-      return { ...node, surfaces: [newSurface], activeSurfaceIndex: 0 };
-    }
-    const [left, right] = node.children;
-    const newLeft = replaceInNode(left);
-    const newRight = replaceInNode(right);
-    if (newLeft === left && newRight === right) return node;
-    return { ...node, children: [newLeft, newRight] };
-  };
-
-  return { tree: replaceInNode(tree), replacedSurfaceId };
 }
 
 // ─── buildGridLayout ──────────────────────────────────────────────────────────

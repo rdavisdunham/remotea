@@ -1077,6 +1077,7 @@ kept by a resume after a restart:
 |---|---|---|
 | Claude (2.1.x) | `claude [--mcp-config <file>] --model <m> --permission-mode auto [args] "$ERIDANI_PROMPT"` | `claude [--mcp-config <file>] --allowedTools 'Read' 'Grep' 'Glob' 'Bash(git status *)' 'Bash(git log *)' 'Bash(git diff *)' 'Bash(git show *)' 'Bash(ls *)' 'Bash(cat *)' 'Bash(rg *)' 'mcp__eridani__*' --disallowedTools 'Edit' 'Write' 'NotebookEdit' --model <m> --permission-mode dontAsk [args] "$ERIDANI_PROMPT"` |
 | Codex (0.166) | `codex [-c …] --disable daemon_auto_start -m <m> [args] "$ERIDANI_PROMPT"` | `codex [-c …] --disable daemon_auto_start -m <m> --sandbox read-only --ask-for-approval never [args] "$ERIDANI_PROMPT"` |
+| Antigravity (1.6.4) | `agy --model <m> --mode auto [args] -i "$ERIDANI_PROMPT"` | none: rejected `mode_unsupported` |
 
 `dontAsk` denies every tool outside the allow list without a prompt, so
 nothing waits on a terminal dialog that remotea does not relay (that is why
@@ -1275,6 +1276,7 @@ harness and a working launcher); "loop" is `loop` (turns captured, and
 | claude | yes | yes (Stop `last_assistant_message`) | yes: `ask` (AskUserQuestion) | yes | per target | yes (`claude --resume`) | yes | `capture` |
 | codex | yes | yes (Stop `last_assistant_message`, `turn_id`; rollout fallback) | yes: `approval` (PermissionRequest, allow once / deny); `request_user_input` stays in the terminal | yes | per target | yes (`codex resume`) | yes | `answer` |
 | opencode | yes (remotea plugin) | no | no | no | no | no | no | `capture` |
+| agy | yes (remotea plugin: working, idle) | no | no | no | per target, writable only | yes (`agy --conversation`) | no | `capture` |
 
 `question` is computed, never assumed (harness-adapters.ts): a kind is
 advertised only when the installed version is in the range its capability
@@ -1328,10 +1330,50 @@ OpenCode 1.17.20 (`opencode --version`): the remotea plugin is installed and
 reports status (observe). Its `question.asked` / `permission.asked` events
 reach the plugin, and `opencode --help` lists `--prompt`, `--session`,
 `--continue` and `--model`, but nothing here was run: Eridani cannot spawn
-OpenCode (no launch path, `SPAWN_HARNESSES` is claude and codex), so no
+OpenCode (no launch path, `SPAWN_HARNESSES` is claude, codex and agy), so no
 OpenCode session is ever bound to a run and nothing could be held. hello
 probes `opencode --version` like the others so `installed`/`version` are
 facts; every control is off.
+
+Antigravity 1.6.4 (`agy --version`), checked against the real CLI. The
+remotea plugin (`~/.gemini/config/plugins/remotea/`) hooks three events and
+sends each as a `hook.event` with `provider: 'agy'` and the conversation id:
+`SessionStart`, `PreInvocation` (only the first model call of a turn, sent as
+`UserPromptSubmit` with the prompt) and `Stop`. That gives working and idle,
+the prompt history, and the handle a lost session resumes with
+(`agy --conversation <id>`). A subagent's events are dropped.
+
+What it cannot do, and what remotea does about it:
+
+- **No `needs_you`.** agy has no hook for a permission prompt, so a session
+  waiting at one stays `working`. Nothing is inferred from the screen.
+- **No `Stop` after an interrupt or a denied tool.** Escape typed through the
+  app ends the run like any typed Escape; an interrupt remotea did not see
+  leaves the session `working` until the next prompt, or until the stall
+  watchdog reports it.
+- **No capture, questions, context or loop.** `Stop` carries no final message,
+  and no agy hook can answer a prompt or add context.
+- **No read-only launch.** `--mode plan` still asks to run commands instead
+  of refusing them, so a `spawn` with `mode` is rejected `mode_unsupported`.
+- **No managed sessions.** A `spawn` with `execution: 'managed'` and
+  `harness: 'agy'` is rejected at the link (`agy has no managed sessions`).
+- **No Eridani MCP server.** agy takes no per-launch MCP config, so the
+  spawn result says `mcp: {configured: false, reason}`.
+- **Folder trust.** In a folder agy has not been told to trust, it asks
+  before anything runs, and the spawn's prompt waits on that dialog. Trust the
+  worktree root once (`trustedWorkspaces` in
+  `~/.gemini/antigravity-cli/settings.json`, or answer the dialog).
+- **Not reported to Eridani yet.** Eridani refuses a `status` frame, and a
+  whole `sessions.snapshot`, that names a provider it does not know. Until it
+  learns `agy`, remotea sends no `status` for an agy session and lists it in
+  the snapshot with no provider. The apps still see its state.
+
+A spawn is `agy --model <m> --mode auto [args] -i "$ERIDANI_PROMPT"`; a
+resume is `agy --conversation <id> --model <m> [--effort <e>] --mode auto
+[args]`. A `spawn` with `resume_session_id` continues that conversation when
+agy still has it (`~/.gemini/antigravity-cli/conversations/<id>.db`), else
+starts fresh. `target.setup` does not use agy to inspect a repository
+(`--harness` takes claude or codex); `--agy` enables it on a target.
 
 ### Context (SessionStart)
 
@@ -1847,7 +1889,7 @@ Checks, by section (ids are stable; `<t>` is a target id, `<h>` a harness,
 | listener | `listener.port`, `listener.token`, `listener.hooks` | Port 7717 accepts and `/healthz` answers; the token file exists and is 0600; the hook bridge accepts. |
 | collector | `collector.mode`, `collector.sqlite`, `collector.scan` | Mode (parity, authoritative, off), `node:sqlite` available for Codex sessions, the last scan's age and result. |
 | eridani | `eridani.link`, `eridani.backlog`, `eridani.journal`, `eridani.rejected` | Configured, link state, last welcome, `degraded_reason`, outbox backlog, journal health, frames refused for good. |
-| hooks | `hooks.helper`, `hooks.claude`, `hooks.codex`, `hooks.codex.trust`, `hooks.opencode` | The helper is current (`hook_version`); per agent, our hook entries installed vs expected; Codex hook trust from `~/.codex/config.toml` (`hooks.state` trusted hash, not disabled); the OpenCode plugin matches the bundled one. |
+| hooks | `hooks.helper`, `hooks.claude`, `hooks.codex`, `hooks.codex.trust`, `hooks.opencode`, `hooks.agy` | The helper is current (`hook_version`); per agent, our hook entries installed vs expected; Codex hook trust from `~/.codex/config.toml` (`hooks.state` trusted hash, not disabled); the OpenCode plugin matches the bundled one; the Antigravity plugin carries the bundled version marker. |
 | targets | `targets`, `targets.isolation`, `target.<t>.config`, `target.<t>.repo`, `target.<t>.template`, `target.<t>.worktree_root`, `target.<t>.base`, `target.<t>.prepare.<p>`, `target.<t>.migrations`, `target.<t>.limits.disk`, `target.<t>.launch.<h>`, `target.<t>.verify.<v>`, `target.<t>.verify.<v>.deps`, `target.<t>.verify.<v>.db`, `target.<t>.mcp` | Per target: the repository; each enabled harness's launcher; each verify entry (ready and reason, isolation when the server reports it, else whether `bwrap` is on the service `PATH`; the program resolvable under the service `PATH`; `node_modules` present for a Node runner (npm, npx, pnpm, yarn, bun, node, vitest, jest, tsc) in a `package.json` project, `.venv` for a bare Python runner (pytest, python, alembic) in a Python project, unless the entry installs first; a database URL key (`*DATABASE_URL`, `*DB_URL`, `*_DSN`, `PGHOST`…) in the entry's `env` when the command runs pytest, alembic, manage.py, prisma and the like in a repository with `alembic.ini`: the key name only, never the value; a wrapper script is not judged; a Node runner counts as installed when the target has `prepare` steps); the MCP key for spawned agents. S-Q3: an entry of `targets` ignored as invalid (`config`, fail); the template as a whole (`template`: ok, or fail "not advertised as ready" with the reasons) and each of its problems not covered by another item ([Target templates](#target-templates-s-q3)). |
 | disk | `disk.config`, `disk.temp`, `disk.worktrees.<t>` | Free space where the config, temp files and each target's worktrees live: warn under 5 GiB or 5% free, fail under 1 GiB or 1%. |
 | uploads | `uploads.budget` | Pasted and dropped files in `/tmp/remotea-drop-*` against the upload budget (the server's `uploads-status.json` when it writes one, else a count). |

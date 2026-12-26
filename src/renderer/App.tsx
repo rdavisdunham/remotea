@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
 import { setFocusedPaneReader, markRemoteLayoutReady } from './remote-sessions/sync';
-import { remoteSessionsWillPopulate } from './remote-sessions/startup';
+import { openWhenNothingRestored } from './remote-sessions/startup';
+import { refreshRemoteHosts } from './remote-sessions/status';
 import { startGpuProbe } from './utils/gpu-watchdog';
 import { installWheelZoom, nextPaneZoom, paneIdAt } from './utils/wheel-zoom';
 import { useShallow } from 'zustand/react/shallow';
@@ -13,13 +14,10 @@ import { cwdReportPatch } from '../shared/paths';
 import { classifyClaudeNotification } from '../shared/claude-notification';
 import SplitContainer from './components/SplitPane/SplitContainer';
 import { TerminalHost } from './components/Terminal/KeptAliveTerminal';
-import { updateRatio, getAllPaneIds, findLeaf, replaceSoleTerminalSurface, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, workspaceHasTerminalCwd } from './store/split-utils';
+import { updateRatio, getAllPaneIds, findLeaf, freezeSurfaceCwds, dropEphemeralSurfaces, dropCodeContent, workspaceHasTerminalCwd } from './store/split-utils';
 import { forgetProgressTurn } from './utils/progress-turn';
 import { type ShellState, forgetSurfaceShellState, previousSurfaceShellState, recordSurfaceShellState, treeSurfaceIds, workspaceShellState } from './utils/surface-shell-state';
-import { DEFAULT_DEV_PORTS, mergeDevPorts, matchDevPorts, firstNewDevPort } from './dev-ports';
 import { aggregateProgress } from './store/progress-slice';
-import { isDiffTabDismissed } from './store/surface-slice';
-import { autoOpenDiffPane } from './utils/auto-open-diff';
 import Sidebar from './components/Sidebar/Sidebar';
 import { applyPrCommand } from './pr-metadata';
 import Titlebar from './components/Titlebar/Titlebar';
@@ -41,20 +39,17 @@ import ConfirmCloseDialog from './components/ConfirmCloseDialog';
 import RemoteCloseDialog from './components/RemoteCloseDialog';
 import RecoveryDialog from './components/RecoveryDialog';
 import RemoteHooksPrompt from './components/RemoteHooksPrompt';
-import ConfirmWorktreeCloseDialog from './components/ConfirmWorktreeCloseDialog';
 import SaveLayoutDialog from './components/SaveLayoutDialog';
 import ConfirmCloseSurfaceDialog from './components/ConfirmCloseSurfaceDialog';
-import BrowserPane from './components/Browser/BrowserPane';
-import { rememberedPanelUrl, shouldRememberPanelUrl } from './utils/browser-start-page';
-import { activeHistoryUrl } from '../shared/browser-history';
 import { inactivePaneDimAlpha } from '../shared/inactive-pane-dim';
 import { ExplorerPanel } from './components/Explorer/ExplorerPanel';
 import Tutorial from './components/Tutorial/Tutorial';
+import ConnectScreen from './components/Connections/ConnectScreen';
 import { TOGGLE_TEA_EVENT } from './components/Tea/tea-events';
 import SplitPreviewOverlay from './components/SplitPane/SplitPreviewOverlay';
 import { initPipeBridge } from './pipe-bridge';
 import {
-  TERMINAL_MIN_WIDTH, PANEL_HANDLE_WIDTH, EXPLORER_MIN_WIDTH, BROWSER_MIN_WIDTH,
+  TERMINAL_MIN_WIDTH, PANEL_HANDLE_WIDTH, EXPLORER_MIN_WIDTH,
   panelReservedWidth, clampPanelWidth,
 } from './panel-layout';
 import { setKeyRemaps } from './key-remaps';
@@ -79,8 +74,7 @@ import { installRemoteRendererHandler } from './utils/remote-snapshot';
 import { formatRemoteNotice } from './utils/remote-notice';
 import { SESSION_SAVE_NOW_EVENT } from './utils/session-save-now';
 import { followOutputFor, togglePinnedPromptFor, togglePromptOutlineFor } from './store/prompt-actions';
-import { v4 as uuid } from 'uuid';
-import { FOCUS_SURFACE_EVENT, gitSurfacesIn, openGitView, toggleGitView } from './components/Git/open-git';
+import { FOCUS_SURFACE_EVENT } from './utils/focus-surface';
 import { liveShortcutText, shortcutTooltip } from './shortcuts';
 import { DEFAULT_SHORTCUTS } from './store/settings-slice';
 import { useT } from './i18n';
@@ -94,11 +88,6 @@ const DEFAULT_SIDEBAR_WIDTH = 240;
 function getAllSurfaces(tree: SplitNode): string[] {
   if (tree.type === 'leaf') return tree.surfaces.map(s => s.id);
   return [...getAllSurfaces(tree.children[0]), ...getAllSurfaces(tree.children[1])];
-}
-
-function findLeafFromTree(node: SplitNode, paneId: PaneId): (SplitNode & { type: 'leaf' }) | null {
-  if (node.type === 'leaf') return node.paneId === paneId ? node : null;
-  return findLeafFromTree(node.children[0], paneId) || findLeafFromTree(node.children[1], paneId);
 }
 
 /** Apply `~/.remotea/config.toml`'s `[terminal]` section onto the terminal prefs slice. */
@@ -131,32 +120,6 @@ function applyUserConfigTerminal(state: ReturnType<typeof useStore.getState>, te
 // cognitive-complexity budget. `fireNotification` (utils/notifications.ts) is
 // the single place that both adds the in-app bell entry and raises the OS toast
 // (via the renderer → main NOTIFICATION_FIRE chokepoint).
-
-// Effective runtime values — seeded from the built-in defaults, then widened/
-// toggled by ~/.remotea/config.toml at startup and on `remotea reload-config`.
-let activeDevPorts: number[] = DEFAULT_DEV_PORTS;
-
-/**
- * Apply `~/.remotea/config.toml`'s `[browser]` section: dev-port detection + auto-open.
- * Resets to the built-in defaults first so `remotea reload-config` is idempotent —
- * deleting a key (or the whole section) from the file reverts its effect instead
- * of leaving the previous run's values sticky until restart.
- */
-function applyUserConfigBrowser(state: any, browser: any): void {
-  activeDevPorts = DEFAULT_DEV_PORTS;
-  if (!browser) return;
-  if (Array.isArray(browser.devPorts) && browser.devPorts.length) {
-    activeDevPorts = mergeDevPorts(DEFAULT_DEV_PORTS, browser.devPorts);
-  }
-  // Like defaultUrl below, auto-open is a persisted PREF (Settings offers it too),
-  // so file-wins-at-startup and app-wins-at-runtime both fall out of writing it
-  // to the same place rather than to a module-level runtime value.
-  if (typeof browser.autoOpen === 'boolean') state.setBrowserPrefs({ autoOpenDevServer: browser.autoOpen });
-  // The start page (#212) is a persisted PREF, not a module-level runtime value
-  // like the two above, because Settings offers it too — so file-wins-at-startup
-  // and app-wins-at-runtime both fall out of writing it to the same place.
-  if (typeof browser.defaultUrl === 'string') state.setBrowserPrefs({ defaultUrl: browser.defaultUrl });
-}
 
 /**
  * Apply `[workspace]` (issue #212): how many panes a new workspace opens with
@@ -212,7 +175,9 @@ async function restoreAutoSaved(t: T, setWidth: SetWidth): Promise<'restored' | 
     if (autoSaved && Array.isArray(autoSaved.workspaces) && autoSaved.workspaces.length > 0) {
       useStore.getState().replaceAllWorkspaces(autoSaved.workspaces, autoSaved.activeIndex, t);
       if (autoSaved.sidebarWidth) setWidth(autoSaved.sidebarWidth);
-      return 'restored';
+      // Every saved tab can be one this build cannot open. Then nothing was
+      // restored, and startup goes on as it does with nothing saved.
+      return useStore.getState().workspaces.length > 0 ? 'restored' : 'none';
     }
     return (autoSaved as { fresh?: boolean } | null | undefined)?.fresh ? 'fresh' : 'none';
   } catch {
@@ -239,7 +204,8 @@ async function restoreNamedSession(t: T, setWidth: SetWidth): Promise<boolean> {
     useStore.getState().replaceAllWorkspaces(session.workspaces, undefined, t);
     if (session.sidebarWidth) setWidth(session.sidebarWidth);
     if (session.terminalPrefs) useStore.getState().setTerminalPrefs(session.terminalPrefs);
-    return true;
+    // As in restoreAutoSaved: a session with no tab left restored nothing.
+    return useStore.getState().workspaces.length > 0;
   } catch {
     return false;
   }
@@ -287,48 +253,6 @@ function markSessionIdleOnStop(
     const existing = prev[key] || { lastTool: '', toolCount: 0, lastSeen: 0 };
     return { ...prev, [key]: { ...existing, lastSeen: 0 } };
   });
-}
-
-/**
- * Auto-open a diff tab in the workspace's BOTTOM pane when an agent edits/writes
- * files. Opt-out via Settings → Workspace (issue #66): users who find the tab
- * popping up and stealing focus disruptive can turn it off entirely.
- */
-function maybeAutoOpenDiffTab(tool: string, ownerWs: WorkspaceInfo): void {
-  const state = useStore.getState();
-  // A diff tab the user closed stays closed (issue #141). Without this, every
-  // Edit/Write put it back minutes later with no user action — and on a large
-  // repo its polling is what made typing lag, so "close it" was not a fix.
-  const paneId = autoOpenDiffPane(tool, ownerWs, {
-    enabled: state.workspacePrefs.autoOpenDiffTab,
-    dismissed: isDiffTabDismissed(ownerWs.id),
-  });
-  if (paneId) state.addSurface(ownerWs.id, paneId, 'diff', { auto: true });
-}
-
-function handlePortsUpdate(cmd: any, updateWorkspaceMetadata: StoreAction): void {
-  try {
-    const portsByPid = JSON.parse(cmd.args?.[0] || '{}');
-    const allPorts = Object.values(portsByPid).flat() as number[];
-    const devPorts = matchDevPorts(allPorts, activeDevPorts);
-    if (devPorts.length > 0) {
-      const currentWs = useStore.getState().activeWorkspaceId;
-      const ws = useStore.getState().workspaces.find(w => w.id === currentWs);
-      // Auto-navigate to a newly-appeared dev port — one this workspace hasn't seen
-      // yet — rather than blindly devPorts[0]. Otherwise a freshly-started server
-      // never opens when other recognized ports are already listening (netstat order
-      // is arbitrary), and the guard permanently suppresses navigation thereafter.
-      const newPort = firstNewDevPort(devPorts, ws?.ports || []);
-      const { autoOpenDevServer, inAppBrowser } = useStore.getState().browserPrefs;
-      const autoOpenDevPort = inAppBrowser && autoOpenDevServer;
-      if (autoOpenDevPort && currentWs && newPort !== undefined) {
-        window.remotea?.browser?.navigate?.(`browser-${currentWs}`, `http://localhost:${newPort}`);
-      }
-    }
-    for (const ws of useStore.getState().workspaces) {
-      updateWorkspaceMetadata(ws.id, { ports: devPorts.length > 0 ? devPorts : undefined });
-    }
-  } catch { /* a malformed ports report: keep the last known ports */ }
 }
 
 /** `remotea notify <text>` — works even outside a pane (falls back to active workspace). */
@@ -511,38 +435,6 @@ function handleAgentLifecycleEvent(event: any, addNotification: NotificationSlic
   fireNotification(sid, wsId, text, addNotification);
 }
 
-/**
- * --replace-tab agent spawn (PR #85): swap the pane's sole idle default
- * terminal for the agent surface instead of appending, so orchestration panes
- * don't keep an unused shell tab. Guards: exactly one surface, terminal type
- * (enforced in replaceSoleTerminalSurface), and not itself an agent surface.
- * Returns true when the spawn was handled via replacement.
- */
-export function tryReplaceTabSpawn(event: any, ws: WorkspaceInfo, setAgentMeta: (surfaceId: any, meta: any) => void): boolean {
-  if (!event.replaceTab) return false;
-  const state = useStore.getState();
-  const leaf = findLeaf(ws.splitTree, event.paneId);
-  const sole = leaf?.surfaces.length === 1 ? leaf.surfaces[0] : undefined;
-  if (!sole || state.agentMeta.get(sole.id)) return false;
-  const { tree, replacedSurfaceId } = replaceSoleTerminalSurface(
-    ws.splitTree, event.paneId, { id: event.surfaceId, type: 'terminal' },
-  );
-  if (!replacedSurfaceId) return false;
-  state.updateSplitTree(event.workspaceId, tree);
-  setAgentMeta(event.surfaceId, { agentId: event.agentId, label: event.label, status: 'running' });
-  // Intentionally not pushed onto the reopen-closed stack — the replaced
-  // surface is an idle default shell, not user work.
-  window.remotea?.pty?.kill(replacedSurfaceId);
-  // This kills the PTY directly instead of routing through closeSurface, so
-  // it must run the same ownership-gated PR-badge clear closeSurface would
-  // have run — otherwise a replaced tab that happened to hold the PR badge
-  // leaves `prSurfaceId` pointing at a surface that no longer exists, and
-  // since clear_pr is only honoured from its owner (see pr-metadata.ts), the
-  // badge becomes unclearable by anything, ever.
-  state.clearPrIfSurfaceOwner(event.workspaceId, [replacedSurfaceId]);
-  return true;
-}
-
 export default function App() {
   const [paneZooms, setPaneZooms] = useState<Record<string, number>>({});
   // Per-pane zoom, like Windows Terminal's per-pane font size (#420): Ctrl+wheel
@@ -580,10 +472,13 @@ export default function App() {
     markRead,
     markAllRead,
     selectSurface,
-    setAgentMeta,
     addNotification,
     toggleSidebar,
+    connectScreenOpen,
+    closeConnectScreen,
   } = useStore(useShallow((s) => ({
+    connectScreenOpen: s.connectScreenOpen,
+    closeConnectScreen: s.closeConnectScreen,
     workspaces: s.workspaces,
     activeWorkspaceId: s.activeWorkspaceId,
     createWorkspace: s.createWorkspace,
@@ -599,7 +494,6 @@ export default function App() {
     markRead: s.markRead,
     markAllRead: s.markAllRead,
     selectSurface: s.selectSurface,
-    setAgentMeta: s.setAgentMeta,
     addNotification: s.addNotification,
     toggleSidebar: s.toggleSidebar,
   })));
@@ -747,17 +641,6 @@ export default function App() {
   // this layer but --ui-bg-1, and fading toward the app's own chrome colour is
   // not a look anyone asked for.
   const customBgOpacity = customBgLayerAlpha(appearancePrefs, transparencyPending);
-  // Browser startup is opt-in through Settings.
-  const [browserOpen, setBrowserOpen] = useState(() => {
-    const { inAppBrowser, openOnStartup } = useStore.getState().browserPrefs;
-    return inAppBrowser && openOnStartup;
-  });
-  // Subscribed rather than read once: the start page (#212) can change under a
-  // `remotea reload-config`, and a panel already mounted for a workspace that has
-  // been nowhere should pick it up.
-  const browserPrefs = useStore((s) => s.browserPrefs);
-  const [browserWidth, setBrowserWidth] = useState(420);
-  const [isResizingBrowser, setIsResizingBrowser] = useState(false);
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [explorerWidth, setExplorerWidth] = useState(260);
   const [isResizingExplorer, setIsResizingExplorer] = useState(false);
@@ -773,7 +656,6 @@ export default function App() {
   const agentStates = useStore(s => s.agentStates);
   // Track when each workspace entered "running" state (for notification threshold)
   const runningStartTimes = useRef<Record<string, number>>({});
-  // Browser URL tracking is now per-workspace via WorkspaceInfo.browserUrl
 
   // Remote console (#254): answer main's terminal snapshot / modes requests for
   // the surfaces this window hosts. One IPC listener, no store subscription —
@@ -845,23 +727,20 @@ export default function App() {
   // restart users with no manually-saved snapshot lost their workspaces.
   useEffect(() => {
     (async () => {
+      // The host list first: reading it settles the default host, which the
+      // steps below read, and which every terminal they create opens on.
+      await refreshRemoteHosts();
       const outcome = await restoreAutoSaved(t, setSidebarWidth);
       if (outcome === 'restored') return;
       // 'fresh' means main deliberately wants this window empty — a named
       // session must not be cloned into it (issue #143).
       if (outcome !== 'fresh' && await restoreNamedSession(t, setSidebarWidth)) return;
-      // remotea: a fresh device whose default shell is remote gets its
-      // workspaces from the server (sync places them); a default workspace
-      // here would only start new, empty sessions next to them.
-      if (outcome !== 'fresh' && await remoteSessionsWillPopulate()) return;
-      // Nothing to restore — create the default workspace. No splitTree here on
-      // purpose: createWorkspace resolves it, and since #212 that resolution is
-      // the SAME one every other entry point gets (the default layout if one is
-      // marked, else the configured pane count/arrangement). Passing a shape in
-      // is what let first launch, the sidebar `+` and the CLI disagree.
-      if (useStore.getState().workspaces.length === 0) {
-        createWorkspace(undefined, t);
-      }
+      // Nothing to restore. remotea: a fresh device gets its workspaces from
+      // the default host when it has sessions (sync places them); a default
+      // workspace here would only start new, empty sessions next to them.
+      // Otherwise one new workspace on that host, or the connect screen when
+      // there is no host.
+      await openWhenNothingRestored(t, outcome === 'fresh');
     })().finally(() => {
       // remotea: only now may remote sessions be placed — earlier, they would
       // be added a second time on top of the layout being restored.
@@ -869,47 +748,9 @@ export default function App() {
     });
   }, []);
 
-  // Expose helpers for main process queries + pipe bridge
+  // Expose the pipe bridge: store operations for V2 pipe handlers
   useEffect(() => {
-    (window as any).__remotea_getActiveWorkspaceId = () => useStore.getState().activeWorkspaceId;
-    // Pane loads for one workspace — the ACTIVE one only when none is named.
-    //
-    // It used to read the active workspace unconditionally, which is half of
-    // #242: `agent spawn_batch --workspace <other>` honoured the flag for the
-    // record it wrote and ignored it for the panes it picked, so every agent
-    // landed in the active workspace's panes while being filed under the other.
-    // A named workspace this window does not have answers `[]`, so main can ask
-    // the next one — a workspace is not a window (#143).
-    (window as any).__remotea_getPaneLoads = (workspaceId?: string) => {
-      const state = useStore.getState();
-      const wsId = workspaceId || state.activeWorkspaceId;
-      const ws = state.workspaces.find((w) => w.id === wsId);
-      if (!ws) return [];
-      return getAllPaneIds(ws.splitTree).map((pid) => {
-        const leaf = findLeafFromTree(ws.splitTree, pid);
-        return { paneId: pid, tabCount: leaf ? leaf.surfaces.length : 0 };
-      });
-    };
-    // Which workspace owns this pane (#242). The split tree lives here and main
-    // has no copy, so this is the only thing that can answer it — the same
-    // reason `__remotea_getBrowserEngine` exists. Returns null rather than the
-    // active workspace when the pane is unknown: "I don't have it" and "it's
-    // this one" must stay distinguishable, or main cannot tell a pane in
-    // another window from a stale id.
-    (window as any).__remotea_getWorkspaceIdForPane = (paneId: string) => {
-      if (!paneId) return null;
-      for (const ws of useStore.getState().workspaces) {
-        if (getAllPaneIds(ws.splitTree).includes(paneId as any)) return ws.id;
-      }
-      return null;
-    };
-    // Initialize pipe bridge — exposes store operations for V2 pipe handlers
     initPipeBridge();
-    return () => {
-      delete (window as any).__remotea_getActiveWorkspaceId;
-      delete (window as any).__remotea_getPaneLoads;
-      delete (window as any).__remotea_getWorkspaceIdForPane;
-    };
   }, []);
 
   // Load ~/.remotea/config.toml on startup and listen for `remotea reload-config`.
@@ -922,7 +763,6 @@ export default function App() {
     const apply = (result: any) => {
       const state = useStore.getState();
       applyUserConfigTerminal(state, result?.terminal);
-      applyUserConfigBrowser(state, result?.browser);
       applyUserConfigWorkspace(state, result?.workspace);
       // `[keys]` remaps (issue #146) — main has already parsed and validated
       // them, so this is a straight hand-off to the terminal key handler.
@@ -1026,50 +866,13 @@ export default function App() {
     return () => { stop(); unsub?.(); };
   }, []);
 
-  // Listen for agent spawn events from main process
-  useEffect(() => {
-    if (!window.remotea?.agent?.onUpdate) return;
-    const unsub = window.remotea.agent.onUpdate((event: any) => {
-      if (event.type === 'exited') {
-        // Flip the sidebar agent line to done; no-op for unknown surfaces.
-        const existing = useStore.getState().agentMeta.get(event.surfaceId);
-        if (existing && existing.status !== 'exited') {
-          setAgentMeta(event.surfaceId, { ...existing, status: 'exited', exitCode: event.exitCode });
-        }
-        return;
-      }
-      if (event.type === 'spawned') {
-        const { surfaceId, paneId, workspaceId, label } = event;
-        const state = useStore.getState();
-        const ws = state.workspaces.find((w) => w.id === workspaceId);
-        if (!ws) return;
-
-        if (tryReplaceTabSpawn(event, ws, setAgentMeta)) return;
-
-        const addSurfaceToLeaf = (node: SplitNode): SplitNode => {
-          if (node.type === 'leaf' && node.paneId === paneId) {
-            return { ...node, surfaces: [...node.surfaces, { id: surfaceId, type: 'terminal' }], activeSurfaceIndex: node.surfaces.length };
-          }
-          if (node.type === 'branch') {
-            return { ...node, children: [addSurfaceToLeaf(node.children[0]), addSurfaceToLeaf(node.children[1])] as [SplitNode, SplitNode] };
-          }
-          return node;
-        };
-        state.updateSplitTree(workspaceId, addSurfaceToLeaf(ws.splitTree));
-        setAgentMeta(surfaceId, { agentId: event.agentId, label, status: 'running' });
-      }
-    });
-    return unsub;
-  }, [setAgentMeta]);
-
-  // Listen for real-time metadata updates from shell integration (pipe server → IPC → here)
+  // Listen for real-time metadata updates (main → IPC → here)
   useEffect(() => {
     if (!window.remotea?.metadata?.onUpdate) return;
     const deps: MetaDeps = { updateWorkspaceMetadata, addNotification, runningStartTimes, t };
     const unsub = window.remotea.metadata.onUpdate((cmd: any) => {
       if (!cmd) return;
-      // ports_update and notify have no (required) surfaceId — handle globally.
-      if (cmd.command === 'ports_update') { handlePortsUpdate(cmd, updateWorkspaceMetadata); return; }
+      // notify has no (required) surfaceId — handle globally.
       if (cmd.command === 'notify') { handleNotifyCommand(cmd, addNotification, t); return; }
       if (cmd.command === 'remote_notice') { handleRemoteNotice(cmd, addNotification, t); return; }
       // set_workspace_status is keyed on workspaceId (not surfaceId) — a
@@ -1136,7 +939,6 @@ export default function App() {
   }, []);
 
   // Listen for Claude Code hook events — tie to active workspace
-  // Also auto-create diff surface when Edit/Write tools fire
   useEffect(() => {
     if (!window.remotea?.hook?.onEvent) return;
     const unsub = window.remotea.hook.onEvent((event: any) => {
@@ -1144,7 +946,7 @@ export default function App() {
       // Stop = agent finished its turn. These have no `tool`, so handle first.
       // remotea: `replay` is a remote session's latest state, restated when this
       // app attached to it. It updates what the pane shows, but it already
-      // happened: no second notification, prompt-log entry or diff tab.
+      // happened: no second notification or prompt-log entry.
       const replay = event?.replay === true;
       if (event?.event === 'Notification' || event?.event === 'Stop') {
         if (!replay) handleAgentLifecycleEvent(event, addNotification, t);
@@ -1189,14 +991,6 @@ export default function App() {
         };
       });
       if (starting || replay) return;
-
-      // Diff tab opens in the workspace that OWNS the pane (issue #63). A
-      // surfaceId that doesn't resolve here belongs to another window —
-      // opening a diff tab in whatever workspace is focused would misfire.
-      const ownerWs = event.surfaceId
-        ? workspaceForSurface(event.surfaceId)
-        : state.workspaces.find(w => w.id === state.activeWorkspaceId);
-      if (ownerWs) maybeAutoOpenDiffTab(event.tool, ownerWs);
     });
     return unsub;
   }, []);
@@ -1316,9 +1110,6 @@ export default function App() {
             // is a single value for the whole workspace, so on its own it sends
             // every restored terminal to the same place.
             splitTree: dropCodeContent(dropEphemeralSurfaces(freezeSurfaceCwds(ws.splitTree))),
-            browserUrl: ws.browserUrl,
-            browserHistory: ws.browserHistory,
-            browserWidth: ws.browserWidth,
             explorerOpen: ws.explorerOpen,
             explorerDismissed: ws.explorerDismissed,
             explorerWidth: ws.explorerWidth,
@@ -1326,7 +1117,6 @@ export default function App() {
             explorerShowHidden: ws.explorerShowHidden,
             remoteGroups: ws.remoteGroups,
             eridaniTask: ws.eridaniTask,
-            worktree: ws.worktree,
           })),
         }],
       };
@@ -1344,39 +1134,19 @@ export default function App() {
 
   // Auto-focus first pane whenever the active workspace changes or gains its first pane
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
-  // The titlebar Git button's lit state: derived from the tree, so a Git tab
-  // closed with its own × turns the button off as well.
-  const gitViewOpen = !!activeWorkspace && gitSurfacesIn(activeWorkspace).length > 0;
-  const handleToggleGit = useCallback(() => {
-    if (!activeWorkspaceId) return;
-    toggleGitView(useStore.getState(), activeWorkspaceId, focusedPaneId, `pane-${uuid()}` as PaneId);
-  }, [activeWorkspaceId, focusedPaneId]);
-  // During drag use live browserWidth state; otherwise use the persisted value from the
-  // workspace (falls back to browserWidth for workspaces that have never been resized).
+  // During drag use live explorerWidth state; otherwise use the persisted value
+  // from the workspace (falls back to explorerWidth for workspaces that have
+  // never been resized).
   //
   // A persisted width is clamped AGAIN here, against the window as it is right
   // now. The drag clamp only ever saw the monitor the drag happened on: a width
-  // chosen at 3840px comes back verbatim at 1366px, flexShrink:0, with a second
-  // unclamped panel next to it — and restore is the one path where the user did
-  // not choose the bad width. Same reservation arithmetic as the drag (see
-  // panel-layout.ts), so the two can never disagree.
-  const rawBrowserWidth = activeWorkspace?.browserWidth ?? browserWidth;
+  // chosen at 3840px comes back verbatim at 1366px, flexShrink:0 — and restore
+  // is the one path where the user did not choose the bad width. Same
+  // reservation arithmetic as the drag (see panel-layout.ts), so the two can
+  // never disagree.
   const rawExplorerWidth = activeWorkspace?.explorerWidth ?? explorerWidth;
-  const displayBrowserWidth = isResizingBrowser ? browserWidth : clampPanelWidth(rawBrowserWidth, {
-    reserved: panelReservedWidth({
-      sidebarWidth: sidebarVisible ? sidebarWidth : 0,
-      otherPanelOpen: explorerOpen,
-      otherPanelWidth: rawExplorerWidth,
-    }),
-    min: BROWSER_MIN_WIDTH,
-    viewportWidth,
-  });
   const displayExplorerWidth = isResizingExplorer ? explorerWidth : clampPanelWidth(rawExplorerWidth, {
-    reserved: panelReservedWidth({
-      sidebarWidth: sidebarVisible ? sidebarWidth : 0,
-      otherPanelOpen: browserOpen,
-      otherPanelWidth: rawBrowserWidth,
-    }),
+    reserved: panelReservedWidth({ sidebarWidth: sidebarVisible ? sidebarWidth : 0 }),
     min: EXPLORER_MIN_WIDTH,
     viewportWidth,
   });
@@ -1481,8 +1251,9 @@ export default function App() {
   const handleCreateWorkspace = useCallback(() => {
     // No splitTree: createWorkspace resolves the one shared answer (#212). No
     // title either: it names the workspace after the tabs it opens with.
+    // null: there is no host to open it on, and the connect screen is up.
     const newId = createWorkspace(undefined, t);
-    selectWorkspace(newId);
+    if (newId) selectWorkspace(newId);
   }, [createWorkspace, selectWorkspace, t]);
 
   // Same result as the palette's `New Workspace: {name}`.
@@ -1513,9 +1284,6 @@ export default function App() {
         // reported, where losing a worktree's drive makes the session
         // unidentifiable after a restore.
         splitTree: dropCodeContent(dropEphemeralSurfaces(freezeSurfaceCwds(ws.splitTree))),
-        browserUrl: ws.browserUrl || '',
-        browserHistory: ws.browserHistory,
-        browserWidth: ws.browserWidth,
         explorerOpen: ws.explorerOpen,
         explorerDismissed: ws.explorerDismissed,
         explorerWidth: ws.explorerWidth,
@@ -1523,9 +1291,6 @@ export default function App() {
         explorerShowHidden: ws.explorerShowHidden,
         remoteGroups: ws.remoteGroups,
         eridaniTask: ws.eridaniTask,
-        // The worktree binding survives a named save like every other field
-        // (#366): dropping it turned a live checkout into an anonymous folder.
-        worktree: ws.worktree,
       })),
       sidebarWidth: sidebarWidthRef.current,
       terminalPrefs: { ...state.terminalPrefs },
@@ -1580,8 +1345,6 @@ export default function App() {
       followOutputFor(terminalSurfaceId);
     } else if (action === 'toggleExplorer') {
       handleToggleExplorer();
-    } else if (action === 'openGitPanel') {
-      if (activeWorkspaceId) openGitView(useStore.getState(), activeWorkspaceId, focusedPaneId);
     } else {
       if (action === 'openHostActivity') setHostActivityOpen(true);
       else if (Object.hasOwn(SHORTCUT_TABLE, action)) dispatchAppAction(action as ShortcutAction);
@@ -1631,9 +1394,9 @@ export default function App() {
     if (paneId) setFocusedPaneId(paneId);
   }, []);
 
-  // "Go to worktree terminal" from the Git view (#362): it can switch the
-  // workspace and tab through the store, but the focused PANE is this
-  // component's state, so it asks through the same document-event relay.
+  // A sidebar row, the palette or the pipe asks to focus a tab: the store can
+  // switch the workspace and tab, but the focused PANE is this component's
+  // state, so they ask through a document event.
   useEffect(() => {
     const onFocus = (e: Event) => {
       const { workspaceId, surfaceId } = (e as CustomEvent<{ workspaceId: WorkspaceId; surfaceId: SurfaceId }>).detail ?? {};
@@ -1791,7 +1554,7 @@ export default function App() {
     if (!paneIds.includes(zoomedPaneId)) setZoomedPaneId(null);
   }, [zoomedPaneId, activeWorkspace]);
 
-  useKeyboardShortcuts(focusedPaneId, setSettingsOpenFromShortcut, () => setBrowserOpen(o => !o), handleToggleNotifPanel, setFocusedPaneId, handleToggleZoom, () => handleToggleExplorer(), adjustPaneZoom);
+  useKeyboardShortcuts(focusedPaneId, setSettingsOpenFromShortcut, handleToggleNotifPanel, setFocusedPaneId, handleToggleZoom, () => handleToggleExplorer(), adjustPaneZoom);
 
   // Derive a title for the titlebar: active workspace title or blank
   const titlebarText = (activeWorkspace && workspaceNames.get(activeWorkspace.id)) ?? '';
@@ -1821,8 +1584,6 @@ export default function App() {
         onToggleFocusMode={() => setFocusMode((on) => !on)}
         explorerOpen={explorerOpen}
         onToggleExplorer={() => handleToggleExplorer()}
-        gitOpen={gitViewOpen}
-        onToggleGit={handleToggleGit}
       />
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
@@ -1946,11 +1707,15 @@ export default function App() {
           {/* Every terminal in the window, mounted once and moved into the
               pane slot that shows it (#346). Renders no DOM of its own here. */}
           <TerminalHost />
+          {connectScreenOpen && (
+            <ConnectScreen
+              onOpenHosts={() => openSettings('Hosts')}
+              onClose={workspaces.length > 0 ? closeConnectScreen : undefined}
+            />
+          )}
         </div>
 
-        {/* Right: file explorer panel — before the browser so the order is
-            terminals │ explorer │ browser. The explorer sits adjacent to the
-            terminals because that is what it acts on. */}
+        {/* Right: file explorer panel. */}
         {explorerOpen && (
           <>
             <div
@@ -1965,15 +1730,11 @@ export default function App() {
                 let finalWidth = startWidth;
                 const onMove = (ev: MouseEvent) => {
                   const delta = startX - ev.clientX;
-                  // Reserve the terminal floor, the sidebar (if visible), and
-                  // the browser panel + its handle (if open) — a bare 400px
-                  // ignored both and let this drag alone crush the terminal.
-                  // Shared with the render clamp above via panel-layout.ts.
-                  const reserved = panelReservedWidth({
-                    sidebarWidth: sidebarVisible ? sidebarWidth : 0,
-                    otherPanelOpen: browserOpen,
-                    otherPanelWidth: activeWorkspace?.browserWidth ?? browserWidth,
-                  });
+                  // Reserve the terminal floor and the sidebar (if visible) — a
+                  // bare 400px ignored the sidebar and let this drag crush the
+                  // terminal. Shared with the render clamp above via
+                  // panel-layout.ts.
+                  const reserved = panelReservedWidth({ sidebarWidth: sidebarVisible ? sidebarWidth : 0 });
                   finalWidth = clampPanelWidth(startWidth + delta, {
                     reserved, min: EXPLORER_MIN_WIDTH, viewportWidth: window.innerWidth,
                   });
@@ -1983,8 +1744,7 @@ export default function App() {
                   setIsResizingExplorer(false);
                   document.removeEventListener('mousemove', onMove);
                   document.removeEventListener('mouseup', onUp);
-                  // Commit on mouse-up only — a store write per mousemove is
-                  // what browserWidth avoids the same way.
+                  // Commit on mouse-up only, not a store write per mousemove.
                   if (activeWorkspaceId) {
                     updateWorkspaceMetadata(activeWorkspaceId, { explorerWidth: finalWidth });
                   }
@@ -1998,133 +1758,6 @@ export default function App() {
                 <div style={{ position: 'absolute', inset: 0, zIndex: 10, cursor: 'col-resize', background: 'transparent' }} />
               )}
               <ExplorerPanel onClose={() => handleToggleExplorer(false)} focusedPaneId={focusedPaneId} />
-            </div>
-          </>
-        )}
-
-        {/* Right: browser panel */}
-        {browserOpen && (
-          <>
-            <div
-              className="browser-resize-handle"
-              style={{
-                width: PANEL_HANDLE_WIDTH,
-                cursor: 'col-resize',
-                flexShrink: 0,
-                position: 'relative',
-              }}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                setIsResizingBrowser(true);
-                const startX = e.clientX;
-                const startWidth = activeWorkspace?.browserWidth ?? browserWidth;
-                setBrowserWidth(startWidth);
-                let finalWidth = startWidth;
-                const onMove = (ev: MouseEvent) => {
-                  const delta = startX - ev.clientX;
-                  // Same reservation as the explorer handle, mirrored: the
-                  // terminal floor, the sidebar (if visible), and the
-                  // explorer panel + its handle (if open).
-                  const reserved = panelReservedWidth({
-                    sidebarWidth: sidebarVisible ? sidebarWidth : 0,
-                    otherPanelOpen: explorerOpen,
-                    otherPanelWidth: activeWorkspace?.explorerWidth ?? explorerWidth,
-                  });
-                  finalWidth = clampPanelWidth(startWidth + delta, {
-                    reserved, min: BROWSER_MIN_WIDTH, viewportWidth: window.innerWidth,
-                  });
-                  setBrowserWidth(finalWidth);
-                };
-                const onUp = () => {
-                  setIsResizingBrowser(false);
-                  document.removeEventListener('mousemove', onMove);
-                  document.removeEventListener('mouseup', onUp);
-                  if (activeWorkspaceId) updateWorkspaceMetadata(activeWorkspaceId as any, { browserWidth: finalWidth });
-                };
-                document.addEventListener('mousemove', onMove);
-                document.addEventListener('mouseup', onUp);
-              }}
-            >
-              <div style={{
-                position: 'absolute',
-                left: '50%',
-                top: 0,
-                bottom: 0,
-                width: 1,
-                background: 'rgba(255,255,255,0.04)',
-                transform: 'translateX(-50%)',
-              }} />
-            </div>
-            <div style={{ width: displayBrowserWidth, flexShrink: 0, overflow: 'hidden', position: 'relative' }}>
-              {isResizingBrowser && (
-                <div style={{
-                  position: 'absolute', inset: 0, zIndex: 10,
-                  cursor: 'col-resize', background: 'transparent',
-                }} />
-              )}
-              {/* Browser close button */}
-              <button
-                onClick={() => setBrowserOpen(false)}
-                style={{
-                  position: 'absolute', top: 6, right: 8, zIndex: 20,
-                  background: 'rgba(0,0,0,0.5)', border: 'none', color: '#999',
-                  cursor: 'pointer', fontSize: 14, padding: '2px 6px', lineHeight: 1,
-                  borderRadius: 3, backdropFilter: 'blur(4px)',
-                }}
-                onMouseEnter={(e) => { (e.target as HTMLElement).style.color = '#fff'; (e.target as HTMLElement).style.background = 'rgba(220,50,50,0.7)'; }}
-                onMouseLeave={(e) => { (e.target as HTMLElement).style.color = '#999'; (e.target as HTMLElement).style.background = 'rgba(0,0,0,0.5)'; }}
-                title={t('app.closeBrowserPanel', 'Close browser panel')}
-              >×</button>
-              {/* Per-workspace browser — all stay mounted, only active visible.
-                  Hidden with `visibility`, not `display: none`, like a
-                  workspace's own panes: a webview under `display: none` cannot
-                  be kept painting, so an agent driving another workspace's
-                  panel could not take a screenshot. */}
-              {workspaces.map((ws) => (
-                <div
-                  key={`browser-${ws.id}`}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    visibility: ws.id === activeWorkspaceId ? 'visible' : 'hidden',
-                  }}
-                >
-                  <BrowserPane
-                    surfaceId={`browser-${ws.id}`}
-                    visible={ws.id === activeWorkspaceId}
-                    // `|| undefined`, not `??` (issue #212). A workspace that has
-                    // never opened its browser is saved with `browserUrl: ''`,
-                    // and `''` is a value — it satisfies `??` and defeats
-                    // BrowserPane's default parameter, so a RESTORED workspace
-                    // opened the panel blank while a new one showed the start
-                    // page. Falling through empty is what makes the two agree,
-                    // and what gives `defaultUrl` somewhere to apply.
-                    //
-                    // `rememberedStartPage` drops a remembered URL that is
-                    // remotea's OWN GitHub repo (#232). Nobody chose that value —
-                    // it is the old hardcoded default, written back here by
-                    // `onUrlChange` firing for the initial load, which is how
-                    // the panel ended up reopening github.com/amirlehmam/wmux
-                    // (and, one click later, its issue tracker) on every launch.
-                    initialUrl={rememberedPanelUrl(ws.browserUrl) || browserPrefs.defaultUrl || undefined}
-                    // Guarded the way the split-tree pane already guards it: a
-                    // blank surface and the vendor page are not places the user
-                    // navigated to, so neither is remembered as one.
-                    onUrlChange={(url) => {
-                      if (shouldRememberPanelUrl(url)) updateWorkspaceMetadata(ws.id, { browserUrl: url });
-                    }}
-                    // Back/Forward across a restart (#315). BrowserPane uses it
-                    // only when its active page is the initialUrl above, so the
-                    // #232 rules keep deciding which page opens.
-                    initialHistory={ws.browserHistory}
-                    onHistoryChange={(history) => {
-                      if (shouldRememberPanelUrl(activeHistoryUrl(history))) {
-                        updateWorkspaceMetadata(ws.id, { browserHistory: history });
-                      }
-                    }}
-                  />
-                </div>
-              ))}
             </div>
           </>
         )}
@@ -2157,7 +1790,6 @@ export default function App() {
       <RemoteCloseDialog />
       <RecoveryDialog />
       <RemoteHooksPrompt />
-      <ConfirmWorktreeCloseDialog />
       <ConfirmCloseSurfaceDialog />
       <SaveLayoutDialog />
 

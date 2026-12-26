@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { create } from 'zustand';
 import { createWorkspaceSlice, WorkspaceSlice } from '../../src/renderer/store/workspace-slice';
+import { DEFAULT_HOST } from '../helpers/default-host';
 import { SurfaceId } from '../../src/shared/types';
 
 // Issue #4, small consistency gap flagged by external review: createWorkspace
@@ -13,7 +14,7 @@ import { SurfaceId } from '../../src/shared/types';
 // matter how a workspace gets created.
 
 function makeStore() {
-  return create<WorkspaceSlice>()((...args) => ({ ...createWorkspaceSlice(...args) }));
+  return create<WorkspaceSlice>()((...args) => ({ ...createWorkspaceSlice(...args), ...DEFAULT_HOST }));
 }
 
 describe('createWorkspace PR field consistency', () => {

@@ -1,88 +1,68 @@
-import { describe, it, expect } from 'vitest';
-import {
-  REG_ROOTS,
-  verbKeyFor,
-  commandFor,
-  iconFor,
-  directoryFromArgv,
-} from '../../src/main/shell-context-menu';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
-// The registry writes themselves are execFileSync('reg.exe') and are not worth
-// mocking; what IS worth pinning is the two things that silently produce a
-// context-menu entry that does nothing when they are wrong — the command string
-// and the argv parsing on the receiving end.
+const execFileSync = vi.fn();
+vi.mock('child_process', () => ({ execFileSync: (...args: unknown[]) => execFileSync(...args) }));
 
-describe('registry shape', () => {
-  it('covers folder, folder-background and drive', () => {
-    expect(REG_ROOTS).toContain('Directory');
-    expect(REG_ROOTS).toContain('Directory\\Background');
-    expect(REG_ROOTS).toContain('Drive');
-  });
+import { REG_ROOTS, removeExplorerVerb } from '../../src/main/shell-context-menu';
 
-  it('registers under HKCU so no elevation is needed', () => {
-    for (const root of REG_ROOTS) {
-      expect(verbKeyFor(root)).toMatch(/^HKCU\\Software\\Classes\\/);
+// remotea used to add "Open in remotea" to the Explorer right-click menu. It
+// opened a terminal in a folder on this computer, which the app no longer
+// does, so every start takes the entry away where an older build left it.
+
+/** reg.exe as these tests see it: `registered` are the roots that hold the verb. */
+function fakeRegistry(registered: readonly string[]): { deleted: string[] } {
+  const deleted: string[] = [];
+  execFileSync.mockImplementation((_exe: string, args: string[]) => {
+    const key = args[1];
+    if (args[0] === 'query') {
+      if (!registered.some((root) => key === `HKCU\\Software\\Classes\\${root}\\shell\\remotea\\command`)) {
+        throw new Error('ERROR: The system was unable to find the specified registry key or value.');
+      }
+      return '\r\nHKEY_CURRENT_USER\\...\\command\r\n    (Default)    REG_SZ    "C:\\Apps\\remotea.exe" "%V"\r\n';
     }
+    if (args[0] === 'delete') deleted.push(key);
+    return '';
   });
-});
+  return { deleted };
+}
 
-describe('command string', () => {
-  const EXE = 'C:\\Users\\a\\OneDrive - Pulsa\\Bureau\\remotea\\remotea.exe';
-
-  it('quotes an exe path containing spaces', () => {
-    expect(commandFor(EXE)).toBe(`"${EXE}" "%V"`);
+describe('the Explorer right-click entry at startup', () => {
+  const platform = process.platform;
+  beforeEach(() => {
+    execFileSync.mockReset();
+    Object.defineProperty(process, 'platform', { value: 'win32' });
   });
-
-  // %1 is EMPTY for Directory\Background — the right-click-empty-space gesture,
-  // which is the whole point of the feature. %V resolves for all three roots.
-  it('passes %V, not %1', () => {
-    expect(commandFor(EXE)).toContain('"%V"');
-    expect(commandFor(EXE)).not.toContain('%1');
-  });
-
-  it('points the icon at the exe resources', () => {
-    expect(iconFor(EXE)).toBe(`"${EXE}",0`);
-  });
-});
-
-describe('directoryFromArgv', () => {
-  const isDir = (p: string) => p === 'C:\\work\\proj' || p === 'C:\\Program Files\\x';
-
-  it('finds the folder Explorer passed', () => {
-    expect(directoryFromArgv(['remotea.exe', 'C:\\work\\proj'], isDir)).toBe('C:\\work\\proj');
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: platform });
   });
 
-  it('handles a path with spaces', () => {
-    expect(directoryFromArgv(['remotea.exe', 'C:\\Program Files\\x'], isDir)).toBe('C:\\Program Files\\x');
+  it('is removed from every place an older build registered it', () => {
+    const { deleted } = fakeRegistry(REG_ROOTS);
+    removeExplorerVerb();
+    expect(deleted).toEqual([
+      'HKCU\\Software\\Classes\\Directory\\shell\\remotea',
+      'HKCU\\Software\\Classes\\Directory\\Background\\shell\\remotea',
+      'HKCU\\Software\\Classes\\Drive\\shell\\remotea',
+    ]);
   });
 
-  it('ignores Chromium/Electron switches', () => {
-    expect(
-      directoryFromArgv(['remotea.exe', '--no-sandbox', '--user-data-dir=C:\\x'], isDir),
-    ).toBeNull();
+  it('is removed only where it is registered', () => {
+    const { deleted } = fakeRegistry(['Drive']);
+    removeExplorerVerb();
+    expect(deleted).toEqual(['HKCU\\Software\\Classes\\Drive\\shell\\remotea']);
   });
 
-  it('ignores a path that is not a directory', () => {
-    expect(directoryFromArgv(['remotea.exe', 'C:\\work\\file.txt'], isDir)).toBeNull();
+  it('changes nothing in the registry when it is not registered', () => {
+    const { deleted } = fakeRegistry([]);
+    removeExplorerVerb();
+    expect(deleted).toEqual([]);
+    expect(execFileSync.mock.calls.every(([, args]) => (args as string[])[0] === 'query')).toBe(true);
   });
 
-  it('ignores the dev entry script and the packed app', () => {
-    expect(directoryFromArgv(['electron.exe', '.', 'C:\\work\\proj'], isDir)).toBe('C:\\work\\proj');
-    expect(directoryFromArgv(['remotea.exe', 'C:\\app\\resources\\app.asar'], isDir)).toBeNull();
-  });
-
-  it('never returns the exe itself', () => {
-    // argv[0] is skipped outright — otherwise launching from a directory-like
-    // path would open a workspace on the install dir on every plain launch.
-    expect(directoryFromArgv(['C:\\work\\proj'], isDir)).toBeNull();
-  });
-
-  it('ignores relative paths', () => {
-    expect(directoryFromArgv(['remotea.exe', 'proj'], () => true)).toBeNull();
-  });
-
-  it('survives a throwing stat', () => {
-    expect(directoryFromArgv(['remotea.exe', 'C:\\denied'], () => { throw new Error('EACCES'); }))
-      .toBeNull();
+  it('runs no registry command off Windows', () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    fakeRegistry(REG_ROOTS);
+    removeExplorerVerb();
+    expect(execFileSync).not.toHaveBeenCalled();
   });
 });

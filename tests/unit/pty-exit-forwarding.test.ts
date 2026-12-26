@@ -4,7 +4,6 @@ import path from 'node:path';
 import { IPC_CHANNELS, type SurfaceId } from '../../src/shared/types';
 import type { PtyExitInfo } from '../../src/shared/remote-hosts-types';
 
-vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 const handlers = new Map<string, Function>();
 let targetWindow: unknown;
 vi.mock('electron', () => ({
@@ -19,7 +18,7 @@ vi.mock('../../src/shared/instance', async (original) => ({
   getAppDataDir: () => path.join(os.tmpdir(), 'remotea-pty-exit-forwarding-test'),
 }));
 
-import { ptyManager, registerIpcHandlers, setupAgentPtyForwarding } from '../../src/main/ipc-handlers';
+import { ptyManager, registerIpcHandlers } from '../../src/main/ipc-handlers';
 import { RemoteHostClient } from '../../src/main/remote-hosts/host-client';
 import { remoteTaps } from '../../src/main/remote-console/taps';
 
@@ -50,7 +49,7 @@ beforeAll(() => registerIpcHandlers({} as never));
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); targetWindow = undefined; });
 
-describe.each(['create', 'agent'] as const)('%s PTY forwarding', (route) => {
+describe('PTY_CREATE forwarding', () => {
   it.each([true, false])('handles synchronous pending exit=%s with exactly-once cleanup and output before exit', async (pending) => {
     const { state, off } = fixture(pending);
     const events: unknown[][] = [];
@@ -62,10 +61,8 @@ describe.each(['create', 'agent'] as const)('%s PTY forwarding', (route) => {
     const created = { id: ID, shell: 'remote:desk', remote: true, reused: false };
     vi.spyOn(ptyManager, 'create').mockResolvedValue(created);
 
-    const attach = () => route === 'create'
-      ? handlers.get(IPC_CHANNELS.PTY_CREATE)!({ sender: wc }, { surfaceId: ID, shell: 'remote:desk' })
-      : setupAgentPtyForwarding(ID, win as never);
-    await expect(Promise.resolve().then(attach)).resolves.toEqual(route === 'create' ? created : undefined);
+    const attach = () => handlers.get(IPC_CHANNELS.PTY_CREATE)!({ sender: wc }, { surfaceId: ID, shell: 'remote:desk' });
+    await expect(Promise.resolve().then(attach)).resolves.toEqual(created);
     if (!pending) {
       expect(state.exit.size).toBe(1);
       const callback = [...state.exit][0];
@@ -76,7 +73,7 @@ describe.each(['create', 'agent'] as const)('%s PTY forwarding', (route) => {
     expect(events).toEqual([
       [IPC_CHANNELS.PTY_DATA, ID, 'first'],
       [IPC_CHANNELS.PTY_DATA, ID, 'tail'],
-      [IPC_CHANNELS.PTY_EXIT, ID, 7, ...(route === 'create' ? [INFO] : [])],
+      [IPC_CHANNELS.PTY_EXIT, ID, 7, INFO],
     ]);
     expect(tapExit).toHaveBeenCalledExactlyOnceWith(ID, 7);
     expect(unbind).toHaveBeenCalledExactlyOnceWith(ID);
@@ -84,12 +81,10 @@ describe.each(['create', 'agent'] as const)('%s PTY forwarding', (route) => {
     expect(off.exit).toHaveBeenCalledTimes(1);
     expect(state.data.size).toBe(0);
     expect(state.exit.size).toBe(0);
-    if (route === 'create') {
-      expect(off.size).toHaveBeenCalledTimes(1);
-      expect(off.resync).toHaveBeenCalledTimes(1);
-      expect(state.sizeCbs.size).toBe(0);
-      expect(state.resync.size).toBe(0);
-    }
+    expect(off.size).toHaveBeenCalledTimes(1);
+    expect(off.resync).toHaveBeenCalledTimes(1);
+    expect(state.sizeCbs.size).toBe(0);
+    expect(state.resync.size).toBe(0);
     vi.runAllTimers();
     expect(events).toHaveLength(3);
   });

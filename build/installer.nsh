@@ -41,9 +41,7 @@
 ; relocating within a scope is a thing the user is choosing on purpose.
 ;
 ; This does NOT make the install path an invariant, and nothing in remotea may
-; treat it as one — a user can still relocate deliberately. The agent-context
-; block handles that by interpolating `process.resourcesPath` fresh on every
-; startup rather than recording it once (see src/main/agent-instructions.ts).
+; treat it as one — a user can still relocate deliberately.
 
 !ifndef BUILD_UNINSTALLER
   !macro customInstallMode

@@ -22,10 +22,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Graphite"
     },
     {
-      "key": "settings.general.contextMenuLabel",
-      "label": "Open in remotea"
-    },
-    {
       "key": "settings.general.languageSection",
       "label": "Language"
     },
@@ -76,18 +72,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "settings.general.shellSection",
       "label": "Windows Explorer"
-    },
-    {
-      "key": "settings.general.contextMenu",
-      "label": "Add \"Open in remotea\" to the folder context menu"
-    },
-    {
-      "key": "settings.general.contextMenuFailed",
-      "label": "Could not update the context menu entry."
-    },
-    {
-      "key": "settings.general.contextMenuHint",
-      "label": "Right-click a folder — or its empty space — to open it as a workspace, instead of pasting the path. On Windows 11 it appears under \"Show more options\" (Shift+F10); the modern top-level menu requires a signed MSIX package. Writes only to HKCU, so no admin rights are needed."
     },
     {
       "key": "settings.general.iconCache",
@@ -308,14 +292,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Connect your first host"
     },
     {
-      "key": "remote.host.tokenNote",
-      "label": "This token is for the desktop app only. Eridani links and phone pairing each use their own."
-    },
-    {
-      "key": "remote.host.add",
-      "label": "Add a host"
-    },
-    {
       "key": "remote.host.edit",
       "label": "Edit"
     },
@@ -337,23 +313,23 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "remote.host.shellSpec",
-      "label": "In launch profiles and workspace files, this host is"
+      "label": "In launch profiles, this host is"
     },
     {
       "key": "remote.host.or",
       "label": "or"
     },
     {
-      "key": "remote.host.aboutTitle",
-      "label": "How hosts behave"
-    },
-    {
-      "key": "remote.host.lifetime",
-      "label": "Host terminals run on that machine’s Remotea server and can continue while the desktop is disconnected, if the host and service stay available. WSL on this same PC is still a host; PC sleep or shutdown can stop it. Disconnected process status is unknown. Devices share host sessions; each keeps its own arrangement."
+      "key": "remote.host.add",
+      "label": "Add a host"
     },
     {
       "key": "remote.host.setupTitle",
       "label": "Setting up another host"
+    },
+    {
+      "key": "remote.host.tokenNote",
+      "label": "This token is for the desktop app only. Eridani links and phone pairing each use their own."
     },
     {
       "key": "remote.host.eridani",
@@ -438,10 +414,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "settings.sidebarPanel.showPR",
       "label": "Show PR status"
-    },
-    {
-      "key": "settings.sidebarPanel.showPorts",
-      "label": "Show ports"
     },
     {
       "key": "settings.sidebarPanel.showNotificationMessage",
@@ -563,7 +535,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.confirmAppCloseHint",
-      "label": "Ask before closing this window with × or Alt+F4. Local terminals in the window end, including agents. Host terminals detach; closing the window does not request that they stop. Updates, restarts and Windows shutdown never prompt; local processes still end."
+      "label": "Ask before closing this window with × or Alt+F4. Terminals on remote hosts detach and keep running; closing the window does not ask them to stop. Updates, restarts and Windows shutdown never prompt."
     },
     {
       "key": "settings.workspacePanel.closeToTray",
@@ -611,15 +583,15 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.restoreClaudeSessionsHint",
-      "label": "When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. Panes whose conversation Claude no longer has are skipped, and a Claude you exited cleanly is not resumed."
+      "label": "When remotea restores a session, re-launch each terminal that was running Claude Code with `claude --resume`, in the directory it was in. Off by default: every such pane starts an agent at once. A Claude you exited cleanly is not resumed."
     },
     {
       "key": "settings.workspacePanel.restoreCodexSessions",
-      "label": "Resume local Codex conversations when restoring"
+      "label": "Resume Codex conversations when restoring"
     },
     {
       "key": "settings.workspacePanel.restoreCodexSessionsHint",
-      "label": "Reopens the exact Codex conversation in each restored tab. Enable this, then launch codex in a new remotea terminal. Requires Node.js and the native Windows Codex CLI in PowerShell or Command Prompt. Sessions you exit normally are not reopened."
+      "label": "Reopens the exact Codex conversation in each restored tab. It runs `codex resume` there. The agent hooks installed on the terminal's host record which conversation a tab has. Sessions you exit normally are not reopened."
     },
     {
       "key": "settings.workspacePanel.restoreOpencodeSessions",
@@ -643,7 +615,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.restoreQwenSessionsHint",
-      "label": "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. Tabs whose session Qwen no longer has are skipped, and a Qwen you exited cleanly is not resumed."
+      "label": "Re-launches each restored tab that was running Qwen Code with `qwen --resume`, in the directory it was in. Needs the remotea Qwen hooks (Status hooks on) and Qwen Code 0.14 or later. A Qwen you exited cleanly is not resumed."
     },
     {
       "key": "settings.workspacePanel.restoreOmpSessions",
@@ -651,7 +623,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.restoreOmpSessionsHint",
-      "label": "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened. If a session file was deleted since, the pane skips resume safely without creating a new session."
+      "label": "Reopens each restored tab's exact omp session with `omp --resume <path>`, in the directory it was in. Needs the remotea omp extension (Status hooks on). An omp session you quit normally is not reopened."
     },
     {
       "key": "settings.workspacePanel.detectAgentScreens",
@@ -668,14 +640,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "settings.workspacePanel.explorerOpenByDefaultHint",
       "label": "Opens the file explorer on the right of every workspace, with live +/- line counts per file and the files your agent is editing. Works in any folder: a git repo is compared to its last commit, any other folder to how it looked when the panel opened. Closing it in a workspace keeps it closed there; turn this off to hide it everywhere. A workspace whose terminals have not reported a folder yet does not open it."
-    },
-    {
-      "key": "settings.workspacePanel.autoOpenDiff",
-      "label": "Auto-open diff tab on agent edits"
-    },
-    {
-      "key": "settings.workspacePanel.autoOpenDiffHint",
-      "label": "When an agent edits or writes files, remotea pops a diff tab in the bottom pane. Turn this off to stop it appearing."
     },
     {
       "key": "settings.workspacePanel.keepAwakeMode",
@@ -707,7 +671,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.shellSection",
-      "label": "Shell"
+      "label": "Default launch"
     },
     {
       "key": "settings.workspacePanel.defaultCwd",
@@ -715,19 +679,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.workspacePanel.defaultCwdPlaceholder",
-      "label": "Current directory (e.g. ~\\projects)"
-    },
-    {
-      "key": "execution.browseLocal",
-      "label": "Browse selects a folder on this computer. Enter a host path for remote launches."
-    },
-    {
-      "key": "settings.workspacePanel.browse",
-      "label": "Browse…"
+      "label": "Home directory (e.g. ~/projects)"
     },
     {
       "key": "settings.workspacePanel.defaultCwdHint",
-      "label": "Where a new terminal opens when nothing else decides. Splits, \"Open in remotea\", --cwd and restored sessions keep their own directory. ~ and %VARIABLES% are expanded; leave empty to keep the old behaviour."
+      "label": "Where a new terminal opens on its host when nothing else decides. Splits, --cwd and restored sessions keep their own directory. Enter a host path beginning with / or ~/; leave empty to start in the host’s default directory."
     },
     {
       "key": "settings.workspacePanel.newWorkspaceSection",
@@ -798,10 +754,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Remove"
     },
     {
-      "key": "execution.browser",
-      "label": "Browser runs on this computer. localhost refers to this computer; a host service needs a reachable URL or explicit port forwarding."
-    },
-    {
       "key": "execution.inherit",
       "label": "Inherit workspace launch"
     },
@@ -823,11 +775,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "execution.location",
-      "label": "Execution location"
-    },
-    {
-      "key": "execution.local",
-      "label": "This computer"
+      "label": "Host"
     },
     {
       "key": "execution.missingHost",
@@ -838,28 +786,24 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Saved host: {host} (configuration not confirmed)"
     },
     {
-      "key": "execution.shell",
-      "label": "Shell / command"
-    },
-    {
       "key": "execution.command",
       "label": "Host command (empty for login shell)"
     },
     {
-      "key": "execution.inheritHint",
-      "label": "Location and shell follow the workspace or default launch at launch time. Select a location to pin this profile."
-    },
-    {
       "key": "execution.directoryScope",
-      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only. Shells and commands are not translated between environments."
-    },
-    {
-      "key": "execution.localReadiness",
-      "label": "Local terminals use the desktop PTY manager. Desktop agent automation launches here and requires an installed runtime. Native desktop Eridani execution is unavailable."
+      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only."
     },
     {
       "key": "execution.hostReadiness",
-      "label": "Terminal and file operations use the session host. Full Git review, desktop worktrees and opening files in desktop apps are unavailable here. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+      "label": "Terminal and file operations use the session host. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+    },
+    {
+      "key": "execution.inheritHint",
+      "label": "Host and command follow the workspace or default launch at launch time. Select a host to pin this profile."
+    },
+    {
+      "key": "execution.local",
+      "label": "This computer"
     },
     {
       "key": "execution.remote",
@@ -1304,104 +1248,10 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Could not use that audio file."
     }
   ],
-  "Browser": [
-    {
-      "key": "settings.browser.inAppBrowser",
-      "label": "Use the in-app browser"
-    },
-    {
-      "key": "settings.browser.inAppBrowserHint",
-      "label": "Off: links open in your system browser, and the browser panel stays out of the new-tab menu, the command palette and its shortcuts. On: links open in the browser panel, with the settings below. Browser tabs already in a saved layout open either way."
-    },
-    {
-      "key": "settings.browser.searchSection",
-      "label": "Search"
-    },
-    {
-      "key": "settings.browser.defaultSearchEngine",
-      "label": "Default search engine"
-    },
-    {
-      "key": "settings.browser.startupSection",
-      "label": "Startup"
-    },
-    {
-      "key": "settings.browser.openOnStartup",
-      "label": "Open browser panel on startup"
-    },
-    {
-      "key": "settings.browser.defaultUrl",
-      "label": "Start page"
-    },
-    {
-      "key": "settings.alignment.invalidStartUrl",
-      "label": "Enter a valid URL with http:// or https://, or leave empty. The previous valid start page is retained."
-    },
-    {
-      "key": "settings.browser.defaultUrlHint",
-      "label": "Where a workspace's browser panel opens before it has been anywhere. Needs a scheme (http:// or https://). Leave empty for remotea's own page. Also settable in ~/.remotea/config.toml as [browser] default-url."
-    },
-    {
-      "key": "settings.browser.autoOpenDevServer",
-      "label": "Auto-open dev servers in the browser panel"
-    },
-    {
-      "key": "settings.browser.autoOpenDevServerHint",
-      "label": "When on, the browser panel navigates to a dev server (Vite, Next, …) on its own the moment one starts. On by default — turn it off and detected ports are still shown on the workspace row, but nothing opens without you. Also settable in ~/.remotea/config.toml as [browser] auto-open."
-    },
-    {
-      "key": "settings.browser.linksSection",
-      "label": "Links"
-    },
-    {
-      "key": "settings.browser.openLinksExternally",
-      "label": "Open links in the system browser"
-    },
-    {
-      "key": "settings.browser.openLinksExternallyHint",
-      "label": "Clicked links in terminals and markdown go to your default browser instead of the remotea panel. Ctrl+click always does the opposite."
-    },
-    {
-      "key": "settings.browser.mouseAppLinksHint",
-      "label": "In a pane whose program uses the mouse (OpenCode, vim with mouse on), a plain click belongs to that program. Ctrl+click opens the link with the setting above."
-    },
-    {
-      "key": "settings.browser.devToolsSection",
-      "label": "Developer Tools"
-    },
-    {
-      "key": "settings.browser.devToolsIcon",
-      "label": "DevTools icon"
-    },
-    {
-      "key": "settings.browser.devToolsIcon.default",
-      "label": "Default"
-    },
-    {
-      "key": "settings.browser.devToolsIcon.compact",
-      "label": "Compact"
-    },
-    {
-      "key": "settings.browser.devToolsIcon.hidden",
-      "label": "Hidden"
-    }
-  ],
   "Profiles": [
     {
       "key": "settings.quickLaunch.newProfileName",
       "label": "New profile"
-    },
-    {
-      "key": "settings.quickLaunch.noWTProfiles",
-      "label": "No Windows Terminal profiles found."
-    },
-    {
-      "key": "settings.quickLaunch.importedOne",
-      "label": "Imported {count} profile from Windows Terminal."
-    },
-    {
-      "key": "settings.quickLaunch.importedMany",
-      "label": "Imported {count} profiles from Windows Terminal."
     },
     {
       "key": "settings.quickLaunch.title",
@@ -1413,19 +1263,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.quickLaunch.hintPart2",
-      "label": " dropdown next to each pane. A terminal profile can pick a shell, auto-"
+      "label": " dropdown next to each pane. A terminal profile can pick a host, auto-"
     },
     {
       "key": "settings.quickLaunch.hintPart3",
-      "label": " into a directory and run startup commands; a browser profile opens a fixed URL. Project-specific profiles can also live in a committed"
-    },
-    {
-      "key": "settings.quickLaunch.hintPart4",
-      "label": " at a workspace root."
-    },
-    {
-      "key": "settings.quickLaunch.importFromWT",
-      "label": "Import from Windows Terminal"
+      "label": " into a directory and run startup commands."
     },
     {
       "key": "settings.quickLaunch.noProfilesYet",
@@ -1456,28 +1298,16 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Startup commands (one per line)"
     },
     {
-      "key": "execution.browser",
-      "label": "Browser runs on this computer. localhost refers to this computer; a host service needs a reachable URL or explicit port forwarding."
-    },
-    {
-      "key": "settings.quickLaunch.urlPlaceholder",
-      "label": "URL (e.g. https://localhost:3000)"
-    },
-    {
       "key": "settings.quickLaunch.addProfile",
       "label": "+ Add profile"
     },
     {
       "key": "execution.location",
-      "label": "Execution location"
+      "label": "Host"
     },
     {
       "key": "execution.inherit",
       "label": "Inherit workspace launch"
-    },
-    {
-      "key": "execution.local",
-      "label": "This computer"
     },
     {
       "key": "execution.missingHost",
@@ -1488,28 +1318,24 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Saved host: {host} (configuration not confirmed)"
     },
     {
-      "key": "execution.shell",
-      "label": "Shell / command"
-    },
-    {
       "key": "execution.command",
       "label": "Host command (empty for login shell)"
     },
     {
-      "key": "execution.inheritHint",
-      "label": "Location and shell follow the workspace or default launch at launch time. Select a location to pin this profile."
-    },
-    {
       "key": "execution.directoryScope",
-      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only. Shells and commands are not translated between environments."
-    },
-    {
-      "key": "execution.localReadiness",
-      "label": "Local terminals use the desktop PTY manager. Desktop agent automation launches here and requires an installed runtime. Native desktop Eridani execution is unavailable."
+      "label": "Directory and startup commands apply on {location}. Changing this selection affects future launches only."
     },
     {
       "key": "execution.hostReadiness",
-      "label": "Terminal and file operations use the session host. Full Git review, desktop worktrees and opening files in desktop apps are unavailable here. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+      "label": "Terminal and file operations use the session host. Agent runtime and Eridani readiness are unknown until reported by the host; choosing a host does not install an agent."
+    },
+    {
+      "key": "execution.inheritHint",
+      "label": "Host and command follow the workspace or default launch at launch time. Select a host to pin this profile."
+    },
+    {
+      "key": "execution.local",
+      "label": "This computer"
     },
     {
       "key": "execution.remote",
@@ -1928,6 +1754,10 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Device name"
     },
     {
+      "key": "settings.remote.pair.allTerminals",
+      "label": "Share all terminal tabs and work summaries"
+    },
+    {
       "key": "settings.remote.pair.scope",
       "label": "Access"
     },
@@ -2092,14 +1922,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Read task guide"
     },
     {
-      "key": "help.task.start.title",
-      "label": "Start on this computer"
-    },
-    {
-      "key": "help.task.start.body",
-      "label": "Create a workspace and select a local shell in Settings → Workspace. Local Windows terminals and installed coding agents work without a host or Eridani. Closing their owning window ends local processes."
-    },
-    {
       "key": "help.task.hosts.title",
       "label": "Connect a host"
     },
@@ -2113,7 +1935,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.workspace.body",
-      "label": "A workspace groups panes and tabs; a pane can contain terminals, browsers or documents. Each device keeps its arrangement. Launch profiles supply location, shell, directory and startup commands; startup commands execute when a terminal starts."
+      "label": "A workspace groups panes and tabs; a pane can contain terminals or documents. Each device keeps its arrangement. Launch profiles supply host, command, directory and startup commands; startup commands execute when a terminal starts."
     },
     {
       "key": "help.task.agents.title",
@@ -2121,7 +1943,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.agents.body",
-      "label": "Settings → Agent integration configures instructions, status hooks and optional plugins on this computer, with consent. Host integration is separate: run remotea hooks status on the host. Working, Needs you and Idle describe activity, not task acceptance. Prompt history records supported captured input, not system instructions. Resume continues a supported provider conversation in a new process."
+      "label": "On a remote host, that host’s server sets up agent status hooks: the app offers to install them when a connected host reports them missing, and remotea hooks status on the host shows what is installed. The app sets up no agent on this computer. Working, Needs you and Idle describe activity, not task acceptance. Prompt history records supported captured input, not system instructions. Resume continues a supported provider conversation in a new process."
     },
     {
       "key": "help.task.eridani.title",
@@ -2133,11 +1955,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.files.title",
-      "label": "Use files, Git and browser tools"
+      "label": "Use files"
     },
     {
       "key": "help.task.files.body",
-      "label": "File and Git operations belong to a location and directory. Host filesystem access does not imply desktop worktree or Git feature parity. Git review is read-only; editing files can detect concurrent changes. The browser runs on this computer: localhost refers here, so use a reachable host URL or a configured tunnel. Browser engine settings affect desktop automation."
+      "label": "The file explorer, code tabs and markdown tabs read and edit files on the terminal’s host, in the terminal’s directory. Change counts come from Git on that host. Editing files can detect concurrent changes. Links open in this computer's browser: localhost refers here, so use a reachable host URL or a configured tunnel."
     },
     {
       "key": "help.task.return.title",
@@ -2145,7 +1967,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.return.body",
-      "label": "Hide on this device removes a host view without requesting termination. End session on this host affects every attached device; inspect the close summary. Reconnect attaches to a reachable host session. Workspace snapshots save all workspaces, tabs and terminal preferences in this window; restoring applies those preferences and rebuilds local processes, not process memory. Layout presets create one workspace. Recovery decisions and provider conversation resume are separate."
+      "label": "Hide on this device removes a host view without requesting termination. End session on this host affects every attached device; inspect the close summary. Reconnect attaches to a reachable host session. Workspace snapshots save all workspaces, tabs and terminal preferences in this window; restoring applies those preferences, not process memory. Layout presets create one workspace. Recovery decisions and provider conversation resume are separate."
     },
     {
       "key": "help.task.phone.title",
@@ -2161,7 +1983,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.cli.body",
-      "label": "The desktop package exposes remotea and injects working remotea compatibility shims. On a host, remotea administers the server; remotea may reach only a status bridge. Run remotea identify and remotea capabilities before using a command family. A successful ping does not establish browser or workspace control. Desktop --remote addresses a desktop CLI bridge, not a session-server WebSocket."
+      "label": "The desktop package ships the remotea CLI and puts no remotea command on PATH. On a host, remotea administers the server; remotea may reach only a status bridge. Run remotea identify and remotea capabilities before using a command family. A successful ping does not establish browser or workspace control. Desktop --remote addresses a desktop CLI bridge, not a session-server WebSocket."
     },
     {
       "key": "help.task.customize.title",
@@ -2169,129 +1991,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.customize.body",
-      "label": "Settings search finds controls and their scope. User TOML configuration can override UI preferences after reload; custom locale files fall back to English. F1 shows live shortcuts; Settings → Shortcuts and the command palette reflect rebinding. TRACE, agent navigator/office, prompt outline, browser engines and snapshots remain available. Report desktop/host versions and redacted diagnostics; never include tokens. Windows desktop and Linux/WSL host are current support boundaries."
-    }
-  ],
-  "Agents": [
-    {
-      "key": "settings.integration.instructions",
-      "label": "Agent instructions"
-    },
-    {
-      "key": "settings.integration.hooks",
-      "label": "Status hooks"
-    },
-    {
-      "key": "settings.integration.orchestrator",
-      "label": "OpenCode status and task plugin"
-    },
-    {
-      "key": "settings.integration.browserMcp",
-      "label": "Connect agent MCP tools to the desktop browser"
-    },
-    {
-      "key": "settings.integration.section",
-      "label": "Agent integration"
-    },
-    {
-      "key": "settings.integration.enable",
-      "label": "Configure coding-agent integrations on this computer"
-    },
-    {
-      "key": "settings.integration.hint",
-      "label": "With consent, Remotea manages instructions, status hooks and selected plugins in this computer’s agent configuration files (Claude Code, OpenCode, Kiro, omp, pi, Grok, Qwen and Antigravity as supported per feature). Turning a feature off removes Remotea-owned entries. Host setup and Eridani MCP credentials are separate; enabling integration is not a live readiness test."
-    },
-    {
-      "key": "settings.integration.configuredHint",
-      "label": "Checkboxes describe the saved configuration choice. Observed files below are checked separately; a saved choice does not prove installation or agent readiness."
-    },
-    {
-      "key": "settings.integration.savedChoice",
-      "label": "Saved configuration choice"
-    },
-    {
-      "key": "settings.integration.choice.unset",
-      "label": "Not decided (no changes requested)"
-    },
-    {
-      "key": "settings.integration.choice.granted",
-      "label": "Allowed"
-    },
-    {
-      "key": "settings.integration.choice.declined",
-      "label": "Declined"
-    },
-    {
-      "key": "settings.integration.readFailed",
-      "label": "Could not read integration configuration or file status. The previous observations may be stale. Refresh to retry."
-    },
-    {
-      "key": "settings.integration.writeFailed",
-      "label": "The integration change could not be saved or applied. The previous configuration remains shown. Refresh to read the current choice, or retry your change."
-    },
-    {
-      "key": "settings.integration.checking",
-      "label": "Checking files…"
-    },
-    {
-      "key": "settings.integration.refresh",
-      "label": "Refresh file status (read only)"
-    },
-    {
-      "key": "settings.integration.retryApply",
-      "label": "Retry applying saved choice"
-    },
-    {
-      "key": "settings.integration.observedTitle",
-      "label": "Observed integration files on this desktop"
-    },
-    {
-      "key": "settings.integration.runtimeNotProbed",
-      "label": "Runtime not probed: agent executables, Node.js, live hooks, browser MCP connectivity and Eridani readiness have not been tested. Remote host setup is separate. New agent sessions may be needed."
-    },
-    {
-      "key": "settings.integration.checkedAt",
-      "label": "Last checked: {time}"
-    },
-    {
-      "key": "settings.integration.stateMeaning",
-      "label": "Present means the managed section or file matches this build; modified means it differs, not necessarily that it is broken. Missing can be expected for disabled features or providers without a user directory. Refresh never repairs files; retry applies the saved choice and can add or remove files. Custom environment overrides are resolved only from the desktop process."
-    },
-    {
-      "key": "settings.integration.writeOperation",
-      "label": "Last apply failed (file read/write)"
-    },
-    {
-      "key": "settings.integration.removeOperation",
-      "label": "Last removal failed (file read/write)"
-    },
-    {
-      "key": "settings.integration.fileReadErrors",
-      "label": "Some integration files could not be read. Expand the provider details for error codes, then refresh to retry."
-    },
-    {
-      "key": "settings.integration.fileCounts",
-      "label": "{present} present · {missing} missing · {modified} modified · {errors} read errors"
-    },
-    {
-      "key": "settings.integration.desktopEnvironment",
-      "label": "desktop user environment"
-    },
-    {
-      "key": "settings.integration.file.present",
-      "label": "Present"
-    },
-    {
-      "key": "settings.integration.file.missing",
-      "label": "Missing managed content"
-    },
-    {
-      "key": "settings.integration.file.modified",
-      "label": "Modified / differs from this build"
-    },
-    {
-      "key": "settings.integration.file.error",
-      "label": "Read error"
+      "label": "Settings search finds controls and their scope. User TOML configuration can override UI preferences after reload; custom locale files fall back to English. F1 shows live shortcuts; Settings → Shortcuts and the command palette reflect rebinding. TRACE, agent navigator/office, prompt outline and snapshots remain available. Report desktop/host versions and redacted diagnostics; never include tokens. Windows desktop and Linux/WSL host are current support boundaries."
     }
   ]
 } as const;
@@ -2300,7 +2000,6 @@ export const PREFERENCE_FIELDS = {
     "showGitBranch",
     "showWorkingDir",
     "showPR",
-    "showPorts",
     "showNotificationMessage",
     "hideAllDetails",
     "activeTabIndicator",
@@ -2316,7 +2015,6 @@ export const PREFERENCE_FIELDS = {
     "defaultShell",
     "defaultCwd",
     "showWelcomeScreen",
-    "autoOpenDiffTab",
     "explorerOpenByDefault",
     "confirmWorkspaceClose",
     "confirmAppClose",
@@ -2361,15 +2059,6 @@ export const PREFERENCE_FIELDS = {
     "agentInputNotify",
     "agentStopNotify",
     "bellNotify"
-  ],
-  "BrowserPrefs": [
-    "inAppBrowser",
-    "searchEngine",
-    "devToolsIcon",
-    "openOnStartup",
-    "openLinksExternally",
-    "defaultUrl",
-    "autoOpenDevServer"
   ],
   "PromptPrefs": [
     "enabled",

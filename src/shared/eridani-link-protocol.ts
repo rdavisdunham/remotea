@@ -259,7 +259,7 @@ export interface HarnessCaps extends LaunchConformanceFields {
   launch_flags?: string[];
 }
 
-export type HarnessName = 'claude' | 'codex' | 'opencode';
+export type HarnessName = 'claude' | 'codex' | 'opencode' | 'agy';
 export type CapabilityMatrix = Partial<Record<HarnessName, HarnessCaps>>;
 
 export type AgentRunStateName = 'working' | 'needs_you' | 'idle' | 'exited';
@@ -450,11 +450,11 @@ export interface HelloTarget {
    * probe succeeded (always a subset of `enabled`). Empty when `template`
    * says the target is not ready (S-Q3).
    */
-  harnesses: Array<'claude' | 'codex'>;
+  harnesses: Harness[];
   /** caps_version 2: the harnesses the target's `launch` enables (permission, whether or not installed). */
-  enabled?: Array<'claude' | 'codex'>;
+  enabled?: Harness[];
   /** caps_version 2: the probe of each enabled harness's launcher on this target. */
-  launch?: Partial<Record<'claude' | 'codex', HelloLaunch>>;
+  launch?: Partial<Record<Harness, HelloLaunch>>;
   /** Verification ids the target defines (`verify` commands name one). */
   verify: string[];
   /** caps_version 2: one entry per verify id, in the same order. */
@@ -916,7 +916,13 @@ export interface ContextResponseBody {
 
 // ── Commands (Eridani → remotea, stage C) ──────────────────────────────────
 
-export type Harness = 'claude' | 'codex';
+/**
+ * The harnesses a `spawn` may name. Antigravity (`agy`) runs in a terminal
+ * session only: it has no managed sessions, no read-only launch and no
+ * per-run MCP, and its turns are not captured.
+ */
+export const HARNESSES = ['claude', 'codex', 'agy'] as const;
+export type Harness = typeof HARNESSES[number];
 
 export interface SpawnCommand extends OpFields, AutomationHoldFields {
   plan_revision?: number;
@@ -1555,7 +1561,8 @@ export function commandShapeError(m: Record<string, unknown>): string | null {
     case 'spawn': {
       if (!isStr(m.run_id, 128) || !RUN_ID_RE.test(m.run_id)) return 'bad run_id';
       if (!isInt(m.generation) || !isInt(m.attempt, 1)) return 'bad generation/attempt';
-      if (m.harness !== 'claude' && m.harness !== 'codex') return 'unsupported harness';
+      if (!(HARNESSES as readonly unknown[]).includes(m.harness)) return 'unsupported harness';
+      if (m.harness === 'agy' && m.execution === 'managed') return 'agy has no managed sessions';
       if (!isStr(m.model, 80) || !MODEL_RE.test(m.model)) return 'bad model';
       const t = m.target;
       if (!isObj(t) || !isStr(t.id, 64) || !isStr(t.branch, 200) || !BRANCH_RE.test(t.branch)) return 'bad target';

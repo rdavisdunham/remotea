@@ -3,7 +3,6 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import type { SessionData } from '../../src/main/session-persistence';
-import type { WorktreeMetadata } from '../../src/shared/types';
 
 // Use a temp directory for tests
 const TEST_DIR = path.join(os.tmpdir(), 'remotea-test-sessions-' + process.pid);
@@ -160,10 +159,10 @@ describe('handleVersionChange (issue #35)', () => {
 
   // Issue #145: "autobackup does its own thing". The backup is what the user
   // gets restored after an update, so it has to be as complete as the manual
-  // save it stands in for. It used to copy 5 of the 8 fields the auto-save
-  // writes, and the missing browserUrl was visible as every workspace's browser
-  // reverting to the default page on the first launch of a new version.
-  it('carries browser state, width and pinning into the backup', () => {
+  // save it stands in for. It used to copy a subset of the fields the auto-save
+  // writes, and the missing ones were visible as pinned workspaces coming back
+  // unpinned on the first launch of a new version.
+  it('carries pinning into the backup', () => {
     mod.handleVersionChange('1.1.0');
     mod.saveSession({
       version: 1,
@@ -175,9 +174,6 @@ describe('handleVersionChange (issue #35)', () => {
           {
             id: 'ws-1', title: 'Docs', pinned: true, shell: 'pwsh.exe', cwd: 'C:\\proj',
             splitTree: { type: 'leaf' },
-            browserUrl: 'https://example.com/dashboard',
-            browserHistory: { entries: [{ url: 'https://example.com/', title: 'Home' }, { url: 'https://example.com/dashboard', title: 'Dash' }], index: 1 },
-            browserWidth: 640,
           },
         ],
       }],
@@ -186,15 +182,10 @@ describe('handleVersionChange (issue #35)', () => {
     mod.handleVersionChange('1.1.1');
 
     const ws = mod.loadNamedSession('Auto-backup v1.1.0')!.workspaces[0];
-    expect(ws.browserUrl).toBe('https://example.com/dashboard');
-    expect(ws.browserWidth).toBe(640);
     expect(ws.pinned).toBe(true);
-    // #315: Back/Forward survives the backup like the URL does.
-    expect((ws as any).browserHistory?.index).toBe(1);
-    expect((ws as any).browserHistory?.entries).toHaveLength(2);
   });
 
-  it('normalizes a workspace that never opened a browser', () => {
+  it('normalizes a workspace saved without the optional fields', () => {
     mod.handleVersionChange('1.2.0');
     mod.saveSession({
       version: 1,
@@ -208,8 +199,7 @@ describe('handleVersionChange (issue #35)', () => {
     mod.handleVersionChange('1.2.1');
 
     const ws = mod.loadNamedSession('Auto-backup v1.2.0')!.workspaces[0];
-    expect(ws.browserUrl).toBe('');
-    expect(ws.browserWidth).toBeUndefined();
+    expect(ws.cwd).toBe('');
     expect(ws.pinned).toBe(false);
   });
 
@@ -272,7 +262,7 @@ describe('handleVersionChange (issue #35)', () => {
 });
 
 // Issue #145 already shipped once as "backupAutoSession copies a subset of
-// fields": browserUrl/browserWidth/pinned were silently dropped. The explorer
+// fields": pinned and others were silently dropped. The explorer
 // fields (#Task 4) are the same lifecycle risk, so they get the same coverage.
 // ─────────────────────────────────────────────────────────────────────────────
 // saveSession's atomicity (issue #214).
@@ -394,7 +384,6 @@ describe('explorer panel state persistence', () => {
         activeWorkspaceId: null,
         workspaces: [{
           id: 'ws-1', title: 'ws', pinned: false, shell: 'pwsh', cwd: 'C:\\repo', splitTree: leaf,
-          browserWidth: 420,
           explorerOpen: true,
           explorerWidth: 280,
           explorerExpanded: { 'C:/repo': ['docs', 'docs/nested'] },
@@ -455,19 +444,38 @@ describe('explorer panel state persistence', () => {
   });
 });
 
-describe('worktree metadata persistence (#366)', () => {
+// A session saved by a build that had worktree workspaces carries a `worktree`
+// record on the workspace. It still loads, and the named copies the app writes
+// from it (update backup, auto-save snapshot) no longer carry the record.
+describe('a saved session that carries a worktree record', () => {
   const APPDATA_OVERRIDE = path.join(os.tmpdir(), 'remotea-worktree-session-test-' + process.pid);
   let mod: typeof import('../../src/main/session-persistence');
   let savedAppData: string | undefined;
   const leaf = { type: 'leaf', paneId: 'pane-1', surfaces: [], activeSurfaceIndex: 0 };
-
-  const sampleWorktree: WorktreeMetadata = {
-    repoRoot: 'C:\\projects\\my-repo',
+  const worktree = {
+    repoRoot: '/home/u/repo',
     branch: 'feat/test-worktree',
     baseBranch: 'main',
     baseSha: '0123456789abcdef0123456789abcdef01234567',
-    worktreePath: 'C:\\Users\\user\\.remotea\\wt\\my-repo\\feat-test-worktree-abc123',
+    worktreePath: '/home/u/.remotea/wt/repo/feat-test-worktree-abc123',
   };
+  const saved = (): SessionData => ({
+    version: 1,
+    windows: [{
+      bounds: { x: 0, y: 0, width: 1200, height: 800 },
+      sidebarWidth: 260,
+      activeWorkspaceId: 'ws-1',
+      workspaces: [{
+        id: 'ws-1',
+        title: 'wt-workspace',
+        pinned: false,
+        shell: 'remote:desk',
+        cwd: worktree.worktreePath,
+        splitTree: leaf,
+        worktree,
+      }],
+    }],
+  } as unknown as SessionData);
 
   beforeEach(async () => {
     savedAppData = process.env.APPDATA;
@@ -484,90 +492,29 @@ describe('worktree metadata persistence (#366)', () => {
     fs.rmSync(APPDATA_OVERRIDE, { recursive: true, force: true });
   });
 
-  it('round-trips worktree metadata in saveSession / loadSession', () => {
-    const data: SessionData = {
-      version: 1,
-      windows: [{
-        bounds: { x: 0, y: 0, width: 1200, height: 800 },
-        sidebarWidth: 260,
-        activeWorkspaceId: 'ws-1',
-        workspaces: [{
-          id: 'ws-1',
-          title: 'wt-workspace',
-          pinned: false,
-          shell: 'pwsh',
-          cwd: sampleWorktree.worktreePath,
-          splitTree: leaf,
-          worktree: sampleWorktree,
-        }],
-      }],
-    };
-    mod.saveSession(data);
-    const loaded = mod.loadSession();
-    expect(loaded).not.toBeNull();
-    const ws = loaded!.windows[0].workspaces[0];
-    expect(ws.worktree).toEqual(sampleWorktree);
+  it('loads, with its workspace intact', () => {
+    mod.saveSession(saved());
+    const ws = mod.loadSession()!.windows[0].workspaces[0];
+    expect(ws.title).toBe('wt-workspace');
+    expect(ws.cwd).toBe(worktree.worktreePath);
   });
 
-  // Every update restores from this backup: dropping the binding there is what
-  // let the old startup sweep remove live worktrees.
-  it('keeps worktree metadata in backupAutoSession across version changes', () => {
+  it('is backed up across a version change without the record', () => {
     mod.handleVersionChange('1.0.0');
-    const data: SessionData = {
-      version: 1,
-      windows: [{
-        bounds: { x: 0, y: 0, width: 1200, height: 800 },
-        sidebarWidth: 260,
-        activeWorkspaceId: 'ws-1',
-        workspaces: [{
-          id: 'ws-1',
-          title: 'wt-workspace',
-          pinned: false,
-          shell: 'pwsh',
-          cwd: sampleWorktree.worktreePath,
-          splitTree: leaf,
-          worktree: sampleWorktree,
-        }],
-      }],
-    };
-    mod.saveSession(data);
-
+    mod.saveSession(saved());
     mod.handleVersionChange('1.0.1');
-
-    const name = mod.listNamedSessions().map(s => s.name).find((n) => n.startsWith('Auto-backup'))!;
+    const name = mod.listNamedSessions().map((s) => s.name).find((n) => n.startsWith('Auto-backup'))!;
     expect(name).toBeDefined();
     const backup = mod.loadNamedSession(name)!;
-    expect(backup).not.toBeNull();
     expect(backup.workspaces[0].title).toBe('wt-workspace');
-    expect((backup.workspaces[0] as any).worktree).toEqual(sampleWorktree);
+    expect(backup.workspaces[0]).not.toHaveProperty('worktree');
   });
 
-  it('keeps worktree metadata in writeSessionSnapshot', () => {
-    const data: SessionData = {
-      version: 1,
-      windows: [{
-        bounds: { x: 0, y: 0, width: 1200, height: 800 },
-        sidebarWidth: 260,
-        activeWorkspaceId: 'ws-1',
-        workspaces: [{
-          id: 'ws-1',
-          title: 'wt-workspace',
-          pinned: false,
-          shell: 'pwsh',
-          cwd: sampleWorktree.worktreePath,
-          splitTree: leaf,
-          worktree: sampleWorktree,
-        }],
-      }],
-    };
-
-    const stamp = 1700000000000;
-    const name = mod.writeSessionSnapshot(data, stamp);
+  it('is snapshotted without the record', () => {
+    const name = mod.writeSessionSnapshot(saved(), 1700000000000);
     expect(name).not.toBeNull();
-
     const snapshot = mod.loadNamedSession(name!)!;
-    expect(snapshot).not.toBeNull();
     expect(snapshot.workspaces[0].title).toBe('wt-workspace');
-    expect((snapshot.workspaces[0] as any).worktree).toEqual(sampleWorktree);
+    expect(snapshot.workspaces[0]).not.toHaveProperty('worktree');
   });
 });

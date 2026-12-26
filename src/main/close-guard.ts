@@ -1,13 +1,13 @@
 /**
- * Close-window guard (issue #227): "ask before the red × takes every session
- * down with it".
+ * Close-window guard (issue #227): "ask before the red × closes the window".
  *
  * The workspace guard (#90, `confirmWorkspaceClose`) protects one session from
  * a stray click on the sidebar ×. Nothing protected the WINDOW: the caption's
  * × — or Alt+F4, or a mis-aimed click on a machine so loaded the pointer barely
- * moves, which is how #227 was reported — ends every PTY in it at once, and the
- * agents in them with it. Opt-in, like #90: most people quit remotea by closing
- * the window and must not be asked every time.
+ * moves, which is how #227 was reported — closes every tab in it at once.
+ * Terminals on remote hosts are only detached and keep running, but the
+ * window and its place on screen are gone. Opt-in, like #90: most people quit
+ * remotea by closing the window and must not be asked every time.
  *
  * This module is the DECISION only. The effect — `event.preventDefault()` and
  * a native `dialog.showMessageBox` — lives in `window-manager.ts`, because a
@@ -94,30 +94,25 @@ export interface CloseDialogCopy {
 }
 
 /**
- * What the dialog says. Distinguishes the last window — which quits remotea and
- * ends every session — from one of several, which ends only its own.
+ * What the dialog says. Distinguishes the last window, which quits remotea,
+ * from one of several.
  *
- * `ptyCount` is the app-wide live PTY count, which is exact for the last
- * window and is the concrete cost, so it goes in the text rather than being
- * left to the user's memory of what was open. Main does not track PTYs per
- * window, so for a secondary window the text names no number rather than a
- * wrong one.
+ * Terminals run on remote hosts, and closing a window or quitting only
+ * detaches them, so the text says they keep running instead of naming a cost
+ * that is not there.
  */
-export function closeDialogCopy(opts: { lastWindow: boolean; ptyCount: number }): CloseDialogCopy {
+export function closeDialogCopy(opts: { lastWindow: boolean }): CloseDialogCopy {
+  const remote = 'Terminals on remote hosts keep running, and remotea reconnects to them the next time it opens.';
   if (opts.lastWindow) {
-    const n = Math.max(0, Math.floor(opts.ptyCount));
-    const sessions = n === 1 ? '1 terminal session' : `${n} terminal sessions`;
     return {
       message: 'Quit remotea?',
-      detail: n === 0
-        ? 'This closes the last remotea window.'
-        : `${sessions} will be terminated, including any agents running in them. The layout is saved and restored on the next launch, but the processes are not.`,
+      detail: `This closes the last remotea window. ${remote}`,
       confirmLabel: 'Quit remotea',
     };
   }
   return {
     message: 'Close this window?',
-    detail: 'The terminal sessions in this window will be terminated. Other remotea windows stay open.',
+    detail: `${remote} Other remotea windows stay open.`,
     confirmLabel: 'Close window',
   };
 }

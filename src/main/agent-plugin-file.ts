@@ -12,8 +12,8 @@
  * The second is the one that must not be reimplemented per agent. Removing a
  * file the user wrote under a name remotea happens to use is unrecoverable data
  * loss, and it is the kind of guard a second copy loses first: the copy written
- * for omp had already dropped `trimEnd()` from the block splice (see
- * agent-instructions.ts), which is the same failure mode with a cosmetic
+ * for omp had already dropped `trimEnd()` from the block splice,
+ * which is the same failure mode with a cosmetic
  * consequence instead of a destructive one.
  */
 

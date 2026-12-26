@@ -229,6 +229,12 @@ describe('remotea eridani setup', () => {
     await expect(runSetup(parseSetupArgs(['--url', LINK_URL, '--mcp-key', 'sk-not-eridani', '--yes']), w.deps())).rejects.toThrow(/not an Eridani bot key/);
   });
 
+  it('--agy enables Antigravity on the targets setup adds', async () => {
+    const w = world();
+    await runSetup(flags(w, ['--agy']), w.deps());
+    expect(loadTargets(w.dir)[0].launch).toEqual({ agy: {} });
+  });
+
   it('writes user-level entries only for installed harnesses, and only when asked', async () => {
     const w = world([]);
     const r = await runSetup(flags(w, ['--user-mcp']), w.deps());

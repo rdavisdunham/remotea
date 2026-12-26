@@ -105,11 +105,6 @@ export default function HostActivityDialog({ onClose, onSettings }: {
         </header>
         <div className="host-activity__body">
           <section className="host-activity__card">
-            <h3>{t('activity.local')}</h3>
-            <p>{t('activity.localHint')}</p>
-            <button onClick={() => settings('Workspace')}>{t('activity.launchSettings')}</button>
-          </section>
-          <section className="host-activity__card">
             <h3>{t('activity.phone')}</h3>
             <p>{phone ? (phone.running ? t('activity.phoneRunning') : phone.config.enabled ? t('activity.phoneStopped') : t('activity.phoneOff')) : t('activity.phoneUnknown')}</p>
             <p>{t('activity.phoneHint')}</p>

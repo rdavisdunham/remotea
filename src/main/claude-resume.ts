@@ -1,6 +1,3 @@
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
 import type { SurfaceId } from '../shared/types';
 
 // ─── Restore Claude Code sessions on workspace restore (issue #186) ──────────
@@ -131,70 +128,4 @@ export function stampClaudeSessionIds<T>(tree: T, lookup: SessionIdLookup): T {
     if (next === prev) return s;
     return next ? { ...s, claudeSessionId: next } : withoutSessionId(s);
   });
-}
-
-// ─── Pruning (load time) ─────────────────────────────────────────────────────
-
-/**
- * Every session id Claude Code still has a transcript for.
- *
- * Claude stores one `<session-id>.jsonl` per conversation under
- * `~/.claude/projects/<encoded-cwd>/`. The directory name encodes the project
- * path, but we deliberately do NOT try to match a pane's cwd to an encoded
- * directory: the encoding is Claude's private detail, and a pane whose folder
- * moved would then silently lose a resumable session. Existence anywhere is
- * enough — `--resume` resolves the id itself.
- *
- * Returns null when the projects directory cannot be read at all (Claude not
- * installed, no permission). Null means "cannot tell", which the caller must
- * treat as "keep everything" — pruning on an unreadable directory would throw
- * away every id the first time remotea ran without Claude present.
- */
-export function listKnownTranscriptIds(home = os.homedir()): Set<string> | null {
-  const root = path.join(home, '.claude', 'projects');
-  let projects: fs.Dirent[];
-  try {
-    projects = fs.readdirSync(root, { withFileTypes: true });
-  } catch {
-    return null;
-  }
-  const ids = new Set<string>();
-  for (const project of projects) {
-    if (!project.isDirectory()) continue;
-    let entries: string[];
-    try {
-      entries = fs.readdirSync(path.join(root, project.name));
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (entry.endsWith('.jsonl')) ids.add(entry.slice(0, -'.jsonl'.length));
-    }
-  }
-  return ids;
-}
-
-/**
- * Drop stamped ids whose transcript is gone, before any of them reaches a
- * shell. Without this, deleting a conversation (or carrying a session.json to
- * a new machine) makes every restored pane open Claude and immediately error
- * out — a worse first impression than the plain shell this replaced.
- *
- * Reports how many were dropped so startup can log it rather than silently
- * changing what the user gets back.
- */
-export function pruneDeadClaudeSessions<T>(
-  tree: T,
-  known: Set<string> | null,
-): { tree: T; dropped: number } {
-  if (!known) return { tree, dropped: 0 };
-  let dropped = 0;
-  const next = mapSurfaces(tree, (s) => {
-    const id = s.claudeSessionId;
-    if (typeof id !== 'string') return s;
-    if (isValidClaudeSessionId(id) && known.has(id)) return s;
-    dropped++;
-    return withoutSessionId(s);
-  });
-  return { tree: next, dropped };
 }

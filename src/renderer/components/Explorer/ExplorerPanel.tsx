@@ -18,9 +18,6 @@ import { explorerErrorKey } from './explorer-errors';
 import { ExplorerTree } from './ExplorerTree';
 import { openInPreviewTab } from './open-preview';
 import { useExplorerDiff } from './use-explorer-diff';
-import { statFor } from './explorer-diff';
-import { openDiffView } from '../Diff/open-diff';
-import { openGitView } from '../Git/open-git';
 import '../../styles/explorer.css';
 import type { PaneId, SurfaceId } from '../../../shared/types';
 
@@ -68,7 +65,7 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
     );
   }, [workspace, focusedPaneId]);
 
-  // A pane with no terminal at all (a markdown- or browser-only pane) has no
+  // A pane with no terminal at all (a markdown-only pane) has no
   // root to offer. Holding the last good one beats blanking the panel: the
   // user's browsing context survives a detour into such a pane.
   //
@@ -426,39 +423,6 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
     window.remotea?.clipboard?.writeText?.(absolutePathOf(relPath))?.catch(() => { /* ignore */ });
   }, [absolutePathOf]);
 
-  // Reveal / open-in-app go through the EXPLORER's own jailed channels, not
-  // `markdown.*`: those are gated main-side on the markdown extension
-  // whitelist, so every ordinary source file the tree offers came back
-  // `unsupported_type` and the click did nothing at all. Main answers in
-  // ExplorerErrorCode, and a refusal is shown under the tree rather than
-  // discarded — a silently dropped shell action is indistinguishable from a
-  // dead menu item.
-  const runShellAction = useCallback((
-    action: 'reveal' | 'openInApp',
-    relPath: string,
-  ) => {
-    if (!surfaceId) { setOpenError('no_root'); return; }
-    setOpenError(null);
-    // No `void` — the second `.then` argument below is the rejection handler.
-    window.remotea.explorer[action](surfaceId, relPath).then(
-      (res: { code?: ExplorerErrorCode } | null) => {
-        if (res && 'error' in res) setOpenError(res.code ?? 'read_failed');
-      },
-      () => setOpenError('read_failed'),
-    );
-  }, [surfaceId]);
-
-  // Open (or focus) the Diff view for THIS root, optionally on one file (#325).
-  // `absRoot` rather than the reported cwd: it is what the +N/-N column was
-  // computed against, so the tab lists exactly the files the tree marked.
-  // A folder row opens the view unselected — it has no single file to show.
-  const viewChanges = useCallback((row: ExplorerRow | null) => {
-    if (!activeWorkspaceId || !absRoot) return;
-    if (location.kind === 'remote') { setOpenError('remote'); return; }
-    const file = row && row.entry.kind === 'file' ? row.relPath : null;
-    openDiffView(useStore.getState(), activeWorkspaceId, focusedPaneId, absRoot, file);
-  }, [activeWorkspaceId, focusedPaneId, absRoot, location.kind]);
-
   const rootLabel = absRoot ? (absRoot.split(/[\\/]/).filter(Boolean).pop() ?? absRoot) : '';
 
   return (
@@ -478,16 +442,6 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
         >
           <svg {...ICON}><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M13.5 2.5v3h-3" /></svg>
         </button>
-        {diff.baseline === 'git' && activeWorkspaceId && (
-          <button
-            className="explorer-panel__action"
-            title={t('shortcutAction.openGitPanel', 'Open Git view')}
-            aria-label={t('shortcutAction.openGitPanel', 'Open Git view')}
-            onClick={() => location.kind === 'remote' ? setOpenError('remote') : openGitView(useStore.getState(), activeWorkspaceId, focusedPaneId)}
-          >
-            <svg {...ICON}><circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle cx="11.5" cy="5.5" r="1.5" /><path d="M4.5 5v6M11.5 7c0 2.5-3.5 2-7 4" /></svg>
-          </button>
-        )}
         <button
           className={`explorer-panel__action${showHidden ? ' explorer-panel__action--on' : ''}`}
           title={showHidden
@@ -521,12 +475,7 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
           A column of numbers that silently means one or the other is a column
           the user cannot act on. */}
       {diff.total.files > 0 && (
-        <button
-          type="button"
-          className="explorer-panel__diffbar"
-          title={t('shortcutAction.openDiffPanel', 'Open diff panel')}
-          onClick={() => viewChanges(null)}
-        >
+        <div className="explorer-panel__diffbar">
           <span className="explorer-panel__diffbar-count">
             {t('explorer.changedFiles', '{count} changed')
               .replace('{count}', String(diff.total.files))}
@@ -549,7 +498,7 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
               ? t('explorer.baselineGit', 'vs HEAD')
               : t('explorer.baselineSnapshot', 'this session')}
           </span>
-        </button>
+        </div>
       )}
       <div className="explorer-panel__body">
         {error && (
@@ -568,8 +517,6 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
             onContextMenu={handleContextMenu}
             diffStats={diff.stats}
             touched={diff.touched}
-            onViewChanges={viewChanges}
-            viewChangesLabel={t('explorer.viewChanges', 'View changes')}
           />
         )}
         {truncated && (
@@ -584,7 +531,7 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
             `error` does would throw away the tree the user is browsing. */}
         {openError && (
           <div className="explorer-panel__message">
-            {openError === 'remote' ? t('execution.desktopOnly') : t(explorerErrorKey(openError), openError)}
+            {t(explorerErrorKey(openError), openError)}
           </div>
         )}
       </div>
@@ -601,36 +548,6 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
             onClick={() => { copyPath(contextMenu.row.relPath); closeContextMenu(); }}
           >
             {t('explorer.copyPath', 'Copy path')}
-          </div>
-          {/* Only on a row the diff actually lists — a "View changes" that
-              opens an empty diff is a dead menu item by another name. */}
-          {contextMenu.row.entry.kind === 'file' && statFor(diff.stats, contextMenu.row.relPath) && (
-            <div
-              className="ctx-menu__item"
-              role="menuitem"
-              onClick={() => { viewChanges(contextMenu.row); closeContextMenu(); }}
-            >
-              {t('explorer.viewChanges', 'View changes')}
-            </div>
-          )}
-          {/* Enabled for EVERY entry — folders and binaries included. Reveal
-              only selects the item in Explorer, and "open in the default app"
-              is the one action that is MORE useful on a file remotea cannot
-              render itself. `viewable` means "remotea can show this as text",
-              which was never the right question for either. */}
-          <div
-            className="ctx-menu__item"
-            role="menuitem"
-            onClick={() => { runShellAction('reveal', contextMenu.row.relPath); closeContextMenu(); }}
-          >
-            {t('explorer.reveal', 'Reveal in File Explorer')}
-          </div>
-          <div
-            className="ctx-menu__item"
-            role="menuitem"
-            onClick={() => { runShellAction('openInApp', contextMenu.row.relPath); closeContextMenu(); }}
-          >
-            {t('explorer.openInApp', 'Open in default app')}
           </div>
           {!contextMenu.row.entry.viewable && contextMenu.row.entry.kind === 'file' && (
             <div className="explorer-panel__ctx-hint">

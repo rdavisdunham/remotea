@@ -23,7 +23,7 @@
  * So the size has to be *held*, not merely set. While a replay is in flight
  * every size sync asks permission and is refused; the refusal is remembered, so
  * releasing performs the one sync that was owed. The pane then grows once, on
- * both sides in step, which is the case `windowsPty` makes correct.
+ * both sides in step.
  *
  * Deliberately knows nothing about terminals: this is the ordering rule, and it
  * is the part worth testing without a DOM.

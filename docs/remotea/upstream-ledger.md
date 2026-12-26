@@ -14,6 +14,8 @@ Every ruling follows one of these rules:
 
 The owner kept the browser panel and all languages on 2026-11-18. Before that, browser-only fixes were skipped, a fix that also touched the browser kept only its non-browser part, and only the English, Czech, French and Traditional Chinese hunks were taken. The browser fixes and the browser parts of mixed fixes were then ported, as the rows below say. The other languages still lack the strings the earlier ports added, so those strings show in English there.
 
+The browser panel was removed on 2026-12-26. From then on an upstream browser fix is ruled skipped under the "fix for an upstream feature remotea doesn't have" rule, and a mixed fix keeps only its non-browser part. The browser rows below marked ported record what was done at the time; that code is gone with the panel.
+
 Totals: 55 ported, 38 skipped, 82 not applicable.
 
 The **ported as** column names the remotea commit. Each port's message ends with `(cherry picked from commit …)` and, where the port differs from upstream, a "remotea port notes" list saying what was left out or resolved by hand.

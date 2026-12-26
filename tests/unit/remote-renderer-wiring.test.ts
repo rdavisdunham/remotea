@@ -23,10 +23,10 @@ describe('remote insertion renderer wiring', () => {
     expect(source).toContain('translatorRef.current, result');
   });
 
-  it('lets only the accepted PTY owner initialize the SSH destination', () => {
+  it('lets only the accepted PTY owner set which agent the pane runs', () => {
     const guardedOwnership = /if \(acceptedOwner\) \{([\s\S]*?)\n\s*\}/.exec(ipcSource)?.[1] ?? '';
     expect(guardedOwnership).toContain('ownSurface(id, _event.sender)');
-    expect(guardedOwnership).toContain('sshDetector.setSurfaceShell(');
-    expect(ipcSource.match(/sshDetector\.setSurfaceShell\(/g)).toHaveLength(1);
+    expect(guardedOwnership).toContain('agentIdentity.setSurfaceShell(');
+    expect(ipcSource.match(/agentIdentity\.setSurfaceShell\(/g)).toHaveLength(1);
   });
 });

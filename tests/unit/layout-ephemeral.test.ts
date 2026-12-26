@@ -11,7 +11,11 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from '../../src/renderer/store';
+import { DEFAULT_HOST_SPEC } from '../helpers/default-host';
 import { instantiateLayout } from '../../src/renderer/store/split-utils';
+
+// Every terminal these tests add opens on the default host.
+useStore.getState().setWorkspacePrefs({ defaultShell: DEFAULT_HOST_SPEC });
 
 function leafOf(tree: any): any {
   return tree.type === 'leaf' ? tree : leafOf(tree.children[0]);
@@ -24,7 +28,7 @@ function activeLeaf(ws: any): any {
 
 /** A workspace whose pane carries one kept terminal plus one ephemeral preview. */
 function setupWithPreview(dirty = false): { ws: any; pane: any } {
-  const ws = useStore.getState().createWorkspace({ title: 'ws', shell: 'pwsh' });
+  const ws = useStore.getState().createWorkspace({ title: 'ws' });
   useStore.getState().selectWorkspace(ws);
   const pane = activeLeaf(ws).paneId;
   const surfaceId = useStore.getState().addSurface(ws, pane, 'markdown', { ephemeral: true })!;
@@ -87,7 +91,7 @@ describe('saveCurrentLayoutAsPreset', () => {
 describe('updateLayoutFromCurrent', () => {
   it('does not persist an ephemeral preview tab when overwriting a layout', () => {
     // A layout captured with no preview open...
-    const ws = useStore.getState().createWorkspace({ title: 'clean', shell: 'pwsh' });
+    const ws = useStore.getState().createWorkspace({ title: 'clean' });
     useStore.getState().selectWorkspace(ws);
     const id = useStore.getState().saveCurrentLayoutAsPreset('base')!;
 

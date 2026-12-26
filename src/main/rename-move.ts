@@ -38,8 +38,6 @@ export interface MoveRegistry {
   /** The command the old verb runs under `root`, or null when it is not registered. */
   oldCommand: (root: string) => string | null;
   removeOld: (root: string) => void;
-  /** Registers the new verb for every root. */
-  installNew: () => void;
 }
 
 export interface DesktopMoveDeps {
@@ -48,8 +46,6 @@ export interface DesktopMoveDeps {
   appDataDir: string;
   /** Null off Windows. */
   registry: MoveRegistry | null;
-  /** Rewrites the agent configs (old entries out, new in); a result per target. */
-  agentConfigs: () => StepResult[];
   /** Existing old plugin files that nothing proves are remotea's. */
   oldPlugins: () => string[];
   /** Asked once with the list; false keeps them. */
@@ -148,13 +144,12 @@ function registryStep(reg: MoveRegistry | null, readFile: (p: string) => string 
         left.push(`${root} (runs ${exe || 'nothing'})`);
       }
     }
-    if (removed.length) reg.installNew();
   } catch (err) {
     return { step, status: 'failed', detail: (err as Error).message };
   }
   if (!removed.length && !left.length) return { step, status: 'skipped', detail: `no shell\\${LEGACY_REGISTRY_VERB} entry` };
   const parts = [];
-  if (removed.length) parts.push(`moved shell\\${LEGACY_REGISTRY_VERB} to shell\\remotea for ${removed.join(', ')}`);
+  if (removed.length) parts.push(`removed shell\\${LEGACY_REGISTRY_VERB} for ${removed.join(', ')}`);
   if (left.length) parts.push(`left shell\\${LEGACY_REGISTRY_VERB}, not remotea's: ${left.join('; ')}`);
   return { step, status: 'done', detail: parts.join('; ') };
 }
@@ -180,7 +175,7 @@ async function pluginsStep(deps: DesktopMoveDeps): Promise<StepResult> {
 
 /** The steps that are safe to run again after a finished move. */
 async function tidySteps(deps: DesktopMoveDeps, readFile: (p: string) => string | null): Promise<StepResult[]> {
-  return [...deps.agentConfigs(), registryStep(deps.registry, readFile), await pluginsStep(deps)];
+  return [registryStep(deps.registry, readFile), await pluginsStep(deps)];
 }
 
 export async function runDesktopMove(deps: DesktopMoveDeps): Promise<MoveResult> {
@@ -250,11 +245,11 @@ export async function runDesktopMove(deps: DesktopMoveDeps): Promise<MoveResult>
     return stop();
   }
 
-  // 4-6. Agent configs, the right-click entry, unproven plugins. A failure is
+  // 4-5. The right-click entry, unproven plugins. A failure is
   // reported and does not hold back the marker.
   steps.push(...(await tidySteps(deps, readFile)));
 
-  // 7. Marker last.
+  // 6. Marker last.
   const at = (deps.now ?? (() => new Date()))();
   fs.writeFileSync(marker, JSON.stringify({ movedAt: at.toISOString(), steps }, null, 2) + '\n', 'utf-8');
   steps.push({ step: 'marker', status: 'done', detail: marker });
