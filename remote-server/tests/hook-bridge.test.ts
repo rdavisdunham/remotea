@@ -10,7 +10,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { HookBridge, handleBridgeRequest, hookEnv, hookToken } from '../src/hook-bridge';
-import { applyCodexHooks, installHooks, removeHooks, hooksStatus } from '../src/hooks-install';
+import { agentHookChecks, applyCodexHooks, installHooks, removeHooks, hooksStatus } from '../src/hooks-install';
 import { Hub } from '../src/hub';
 import { Registry } from '../src/registry';
 import { DiagLog } from '../src/diag-log';
@@ -113,11 +113,14 @@ describe('remotea-hook.js through the bridge', () => {
     expect(relayed[0]).toMatchObject({ method: 'hook.event', params: { event: 'Stop' } });
   });
 
-  it('Antigravity: remotea\'s agy hook reports the conversation over the bridge', async () => {
+  it('Antigravity: remotea\'s agy hook reports a turn over the bridge as hook events', async () => {
     const { relayed, env } = await bridge();
     const conv = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
-    expect(await runHook(['SessionStart'], env, { conversationId: conv }, AGY_HOOK)).toBe(0);
-    expect(relayed).toEqual([{ id: SURF, method: 'pane.report_agent_session', params: { surfaceId: SURF, sessionId: conv, provider: 'agy' } }]);
+    expect(await runHook(['PreInvocation'], env, { conversationId: conv, rootConversationId: conv, invocationNum: 0, lastUserInput: 'go', cwd: '/work' }, AGY_HOOK)).toBe(0);
+    expect(await runHook(['Stop'], env, { conversationId: conv, rootConversationId: conv, continuationActive: false }, AGY_HOOK)).toBe(0);
+    expect(relayed.map((r) => [r.id, r.method])).toEqual([[SURF, 'hook.event'], [SURF, 'hook.event']]);
+    expect(relayed[0].params).toMatchObject({ surfaceId: SURF, event: 'UserPromptSubmit', provider: 'agy', sessionId: conv, prompt: 'go', cwd: '/work' });
+    expect(relayed[1].params).toMatchObject({ surfaceId: SURF, event: 'Stop', provider: 'agy', sessionId: conv });
   });
 
   it('Stop forwards the final response (≤16k, flagged when cut) and Codex\'s turn id and rollout', async () => {
@@ -374,6 +377,30 @@ describe('hooks install', () => {
       removeHooks(paths);
       expect(fs.existsSync(plugin)).toBe(false);
     }
+  });
+
+  it('the doctor\'s view of Antigravity\'s plugin: not installed here, missing, an older version, current', () => {
+    const { home, paths } = tempHome();
+    const agy = () => agentHookChecks(paths).find((r) => r.agent === 'agy');
+    const script = path.join(home, '.gemini', 'config', 'plugins', 'remotea', 'remotea-agy-hook.cjs');
+    const bundled = /remotea-plugin-version:\s*(\S+)/.exec(fs.readFileSync(AGY_HOOK, 'utf8'))![1];
+    expect(agy()).toMatchObject({ present: false, entries: 0, expected: 1 });
+
+    fs.mkdirSync(path.join(home, '.gemini', 'antigravity-cli'), { recursive: true });
+    expect(agy()).toMatchObject({ file: script, present: true, entries: 0, expected: 1, version: { installed: null, bundled } });
+
+    // What an earlier remotea left: its own file, another version.
+    fs.mkdirSync(path.dirname(script), { recursive: true });
+    fs.writeFileSync(script, '// remotea-plugin-version: 3\n');
+    expect(agy()).toMatchObject({ present: true, entries: 1, version: { installed: '3', bundled } });
+
+    // A file of that name that is not remotea's is not counted as ours.
+    fs.writeFileSync(script, 'module.exports = {};\n');
+    expect(agy()).toMatchObject({ entries: 0, version: { installed: null, bundled } });
+    fs.rmSync(script);
+
+    installHooks(paths);
+    expect(agy()).toMatchObject({ present: true, entries: 1, expected: 1, version: { installed: bundled, bundled } });
   });
 
   it('pi, omp, Grok, Qwen and agy: each gets remotea\'s own file or entries, and loses only those', () => {

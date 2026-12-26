@@ -39,8 +39,8 @@ import { answerableKinds, type AdapterHooks } from './harness-adapters';
 import { buildEnv, loginShell, shellArgs } from './pty-spawn';
 import { verifyEnv } from './verify-runner';
 
-export type SpawnHarness = 'claude' | 'codex';
-export const SPAWN_HARNESSES: readonly SpawnHarness[] = ['claude', 'codex'];
+export type SpawnHarness = 'claude' | 'codex' | 'agy';
+export const SPAWN_HARNESSES: readonly SpawnHarness[] = ['claude', 'codex', 'agy'];
 /**
  * Harnesses hello describes without Eridani being able to start them: probed
  * by their bare name only (no target can launch them), so `installed` and
@@ -182,11 +182,25 @@ const NOT_PROBED: LauncherProbe = { ok: false, version: null, error: 'not probed
 export const NO_ADAPTER_HOOKS: AdapterHooks = Object.freeze({ claudeAsk: false, codexApproval: false });
 
 /**
+ * Antigravity (agy 1.6.4 checked): its plugin reports each turn's start and
+ * end (observe) and the conversation id, which `agy --conversation` reopens
+ * (resume). Nothing else is wired: the Stop hook carries no response text (no
+ * capture, so no loop), no hook fires for a permission prompt or a question,
+ * SessionStart context is not injected, and Escape ends a turn without a hook
+ * saying so (no `steer`). `--mode auto` is what every launch carries.
+ */
+const AGY_SUPPORTED: Omit<HarnessCaps, 'version'> = Object.freeze({
+  observe: true, capture: false, question: false, question_kinds: [], context: false, resume: true, loop: false,
+  permission: 'capture', launch_flags: ['--mode', 'auto'],
+});
+
+/**
  * What remotea's code supports per harness (protocol support). `question` is
  * true only for the kinds whose adapter was verified on this version and whose
  * hook is wired (harness-adapters.ts).
  */
 function supported(harness: SpawnHarness, version: string | null, hooks: AdapterHooks): Omit<HarnessCaps, 'version'> {
+  if (harness === 'agy') return AGY_SUPPORTED;
   const kinds = answerableKinds(harness, version, hooks);
   const base = { observe: true, capture: true, question: kinds.length > 0, question_kinds: kinds, context: true, resume: true, steer: 'interrupt' as const, loop: true };
   return harness === 'claude'

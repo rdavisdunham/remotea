@@ -128,7 +128,7 @@ export interface ExecutionTarget {
   worktreeRoot: string;
   /** The branch new worktrees start from when a spawn names none. */
   base: string;
-  launch: { claude?: LaunchSpec; codex?: LaunchSpec };
+  launch: { claude?: LaunchSpec; codex?: LaunchSpec; agy?: LaunchSpec };
   verify: VerifySpec[];
   migrations?: MigrationsSpec;
   /**
@@ -175,9 +175,9 @@ export function targetError(t: unknown): string | null {
   if (path.resolve(o.worktreeRoot as string) === path.resolve(o.repo as string)) return 'worktreeRoot must not be the repository itself';
   if (o.base !== undefined && !(typeof o.base === 'string' && BRANCH_RE.test(o.base))) return 'base: a branch name';
   const launch = o.launch;
-  if (!launch || typeof launch !== 'object') return 'launch: { claude?: {}, codex?: {} }';
+  if (!launch || typeof launch !== 'object') return 'launch: { claude?: {}, codex?: {}, agy?: {} }';
   for (const [h, spec] of Object.entries(launch as Record<string, unknown>)) {
-    if (h !== 'claude' && h !== 'codex') return `launch.${h}: only claude and codex`;
+    if (h !== 'claude' && h !== 'codex' && h !== 'agy') return `launch.${h}: only claude, codex and agy`;
     if (!spec || typeof spec !== 'object') return `launch.${h}: an object`;
     const sp = spec as LaunchSpec;
     if (sp.bin !== undefined && !(typeof sp.bin === 'string' && BIN_RE.test(sp.bin))) return `launch.${h}.bin: a program name or absolute path`;

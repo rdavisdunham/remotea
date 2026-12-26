@@ -63,7 +63,7 @@ import { loadTargets, removeTarget, saveTarget, type ExecutionTarget, type Prepa
 import { templateStatus } from './target-template';
 import { WorktreeManager, cleanupCommands, writersByPath } from './worktrees';
 import { defaultHookPaths } from './hooks-install';
-import { defaultProbe, launchersToProbe, probeKey, type LauncherProbe } from './launch-caps';
+import { defaultProbe, launchersToProbe, probeKey, SPAWN_HARNESSES, type LauncherProbe } from './launch-caps';
 import { TARGET_SETUP_USAGE, parseTargetSetupArgs, runTargetSetup } from './eridani-target-setup';
 import { DEFAULT_VERIFY_TIMEOUT, fmtReadiness, fmtWiring, localReadiness, mcpWiring, parseSetupArgs, readSecret, runSetup, serviceEnv, SETUP_USAGE, stdinLinesOnce, ttyPrompter, noPrompter } from './eridani-setup';
 
@@ -443,7 +443,7 @@ export async function eridaniCommand(dir: string, args: string[], serverRunning:
       process.stderr.write(`usage: remotea eridani setup [--help | <flags>] | connect [--url <wss://…>] [--machine <name>] | status [--json] [--probe] | disconnect [--forget] | collect [--dry-run] [--days N]
        remotea eridani collector [parity|authoritative] | collector scope [remotea|all]
        remotea eridani targets setup <repo-path> [--id <id>] [--worktree-root <path>] [--harness claude|codex] [--model <name>] [--no-harness] [--yes] [--json]   (guided; --help for all flags)
-       remotea eridani targets list [--json] | add --id <id> --repo <path> --worktree-root <path> [--base <branch>] [--claude] [--codex] [--verify <id>=<command>]… [--verify-timeout <s>] [--prepare <id>=<command>]… [--prepare-timeout <s>] [--max-runs <n>] | add --json '<target>' | remove <id>
+       remotea eridani targets list [--json] | add --id <id> --repo <path> --worktree-root <path> [--base <branch>] [--claude] [--codex] [--agy] [--verify <id>=<command>]… [--verify-timeout <s>] [--prepare <id>=<command>]… [--prepare-timeout <s>] [--max-runs <n>] | add --json '<target>' | remove <id>
        remotea eridani worktrees [--json]\n`);
       return sub === undefined ? 0 : 2;
   }
@@ -482,7 +482,7 @@ function targetsCommand(dir: string, args: string[], out: NodeJS.WritableStream)
         return 0;
       }
       for (const t of list) {
-        const harnesses = (['claude', 'codex'] as const).filter((h) => t.launch[h]).join(', ') || 'none';
+        const harnesses = SPAWN_HARNESSES.filter((h) => t.launch[h]).join(', ') || 'none';
         out.write(`${t.id}  ${t.repo}  worktrees in ${t.worktreeRoot}  base ${t.base}  harnesses ${harnesses}\n`);
         for (const p of t.prepare ?? []) out.write(`  prepare ${p.id}: ${p.argv.join(' ')}${p.cwd ? ` (in ${p.cwd})` : ''}, ${p.timeout} s\n`);
         for (const v of t.verify) out.write(`  verify ${v.id}: ${v.argv.join(' ')}${v.cwd ? ` (in ${v.cwd})` : ''}, ${v.timeout} s\n`);
@@ -516,9 +516,8 @@ function targetsCommand(dir: string, args: string[], out: NodeJS.WritableStream)
         });
         const maxRuns = flag(rest, '--max-runs');
         const launch: ExecutionTarget['launch'] = {};
-        if (rest.includes('--claude')) launch.claude = {};
-        if (rest.includes('--codex')) launch.codex = {};
-        if (!launch.claude && !launch.codex) launch.claude = {};
+        for (const h of SPAWN_HARNESSES) if (rest.includes(`--${h}`)) launch[h] = {};
+        if (!Object.keys(launch).length) launch.claude = {};
         target = {
           id, repo: path.resolve(repo), worktreeRoot: path.resolve(root), base: flag(rest, '--base') ?? 'main', launch, verify,
           ...(prepare.length ? { prepare } : {}),

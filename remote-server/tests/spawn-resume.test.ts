@@ -17,7 +17,7 @@ import { QuestionBroker } from '../src/questions-claude';
 import type { CommandContext, CommandResult } from '../src/eridani-link';
 import type { ExecutionTarget } from '../src/eridani-targets';
 import type { WorktreeManager } from '../src/worktrees';
-import { commandShapeError, STAGE_F_AUTHORITATIVE_CAPS, STAGE_F_CAPS, type CommandBody } from '../../src/shared/eridani-link-protocol';
+import { commandShapeError, MODE_UNSUPPORTED, STAGE_F_AUTHORITATIVE_CAPS, STAGE_F_CAPS, type CommandBody } from '../../src/shared/eridani-link-protocol';
 import { fakeSpawner, ManualTimers } from './helpers';
 
 const cleanups: Array<() => unknown> = [];
@@ -36,7 +36,7 @@ const TARGET: ExecutionTarget = {
   repo: '/repo',
   worktreeRoot: '/wt',
   base: 'main',
-  launch: { claude: {}, codex: { bin: '/opt/codex' } },
+  launch: { claude: {}, codex: { bin: '/opt/codex' }, agy: {} },
 };
 
 const WORKTREE = '/wt/eri--task-1';
@@ -63,6 +63,7 @@ class FakeManagedAdapter extends EventEmitter implements RuntimeAdapter {
 
 function setup(opts: { managedFactory?: DispatchDeps['managedFactory'] } = {}) {
   const config = tmpDir();
+  const agy = tmpDir();
   const registry = Registry.load({ file: null, bootId: 'boot-1' });
   const sp = fakeSpawner();
   const hub = new Hub({ registry, spawn: sp.spawn, bootId: 'boot-1', serverId: 'srv', hostname: 'box', timers: new ManualTimers(), probe: () => ({}) });
@@ -76,6 +77,7 @@ function setup(opts: { managedFactory?: DispatchDeps['managedFactory'] } = {}) {
     managedFactory: opts.managedFactory,
     emit: () => {}, linkReady: () => true, log: (m) => logs.push(m),
     claudeConfigDir: config,
+    agyConversationsDir: agy,
   });
   hub.setEridani(dispatch.hubHooks());
   const h = dispatch.handlers();
@@ -85,7 +87,7 @@ function setup(opts: { managedFactory?: DispatchDeps['managedFactory'] } = {}) {
     const ctx: CommandContext = { begin: () => {} };
     return h[cmd.t as string](cmd as CommandBody, ctx);
   };
-  return { config, registry, sp, dispatch, run, logs };
+  return { config, agy, registry, sp, dispatch, run, logs };
 }
 
 const spawnCmd = (over: Record<string, unknown> = {}) => ({
@@ -187,6 +189,55 @@ describe('spawn.resume: native Claude', () => {
     const again = await run(spawnCmd());
     expect(again).toMatchObject({ state: 'executed', detail: 'already started', result: { resumed: true } });
     expect(sp.ptys).toHaveLength(1);
+  });
+});
+
+describe('Antigravity spawns', () => {
+  const AGY_MODEL = 'gemini-4-neon-high';
+
+  it('starts agy in the worktree with the model, the prompt as its first message', async () => {
+    const { run, sp, registry } = setup();
+    const res = await run(spawnCmd({ harness: 'agy', model: AGY_MODEL, resume_session_id: undefined }));
+    const surf = surfFor('run-2', 1, 1);
+    expect(res).toMatchObject({ state: 'executed', result: { surf, worktree: WORKTREE } });
+    expect(sp.last().req.cwd).toBe(WORKTREE);
+    expect(sp.last().req.cmd).toBe(`'agy' --model '${AGY_MODEL}' --mode auto -i "$ERIDANI_PROMPT"`);
+    expect(sp.last().req.env).toMatchObject({ ERIDANI_PROMPT: 'Also handle the empty list', ERIDANI_HARNESS: 'agy' });
+    expect(registry.session(surf)!.eridani).toMatchObject({ harness: 'agy', model: AGY_MODEL });
+  });
+
+  it('resumes the earlier conversation when agy still has it, with the prompt as its next message', async () => {
+    const { agy, run, sp, registry } = setup();
+    fs.writeFileSync(path.join(agy, `${OLD}.db`), '');
+    const res = await run(spawnCmd({ harness: 'agy', model: AGY_MODEL }));
+    const surf = surfFor('run-2', 1, 1);
+    expect(res).toMatchObject({ state: 'executed', result: { resumed: true } });
+    expect(sp.last().req.cmd).toBe(`'agy' --conversation '${OLD}' --model '${AGY_MODEL}' --mode auto -i "$ERIDANI_PROMPT"`);
+    expect(registry.session(surf)!.agent).toMatchObject({ provider: 'agy', sessionId: OLD });
+  });
+
+  it('starts fresh when agy has no such conversation, and says so', async () => {
+    const { run, sp, registry, logs } = setup();
+    const res = await run(spawnCmd({ harness: 'agy', model: AGY_MODEL }));
+    expect(res).toMatchObject({ state: 'executed', result: { resumed: false } });
+    expect(sp.last().req.cmd).toBe(`'agy' --model '${AGY_MODEL}' --mode auto -i "$ERIDANI_PROMPT"`);
+    expect(registry.session(surfFor('run-2', 1, 1))!.agent).toBeUndefined();
+    expect(logs.some((l) => l.includes(`no agy conversation ${OLD}`))).toBe(true);
+  });
+
+  it('a read-only spawn is refused, never started writable', async () => {
+    const { run, sp } = setup();
+    const res = await run(spawnCmd({ harness: 'agy', model: AGY_MODEL, mode: 'plan', resume_session_id: undefined }));
+    expect(res).toMatchObject({ state: 'rejected', detail: MODE_UNSUPPORTED, result: { harness: 'agy', mode: 'plan' } });
+    expect(sp.ptys).toHaveLength(0);
+  });
+
+  it('a managed spawn is refused: agy has no managed sessions', async () => {
+    const { run, sp } = setup({ managedFactory: (spec) => new FakeManagedAdapter(spec) });
+    expect(commandShapeError(spawnCmd({ harness: 'agy', model: AGY_MODEL, execution: 'managed' }))).toBe('agy has no managed sessions');
+    const res = await run(spawnCmd({ harness: 'agy', model: AGY_MODEL, execution: 'managed', resume_session_id: undefined }));
+    expect(res.state).toBe('rejected');
+    expect(sp.ptys).toHaveLength(0);
   });
 });
 

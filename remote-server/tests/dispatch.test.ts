@@ -296,6 +296,25 @@ describe('dispatch: spawn', () => {
     expect(sp.ptys).toHaveLength(1);
   });
 
+  it('agy launches in auto mode with the model, and the prompt as its interactive first message', () => {
+    expect(launchCommand('agy', 'gemini-4-neon-high', {}, true)).toBe(`'agy' --model 'gemini-4-neon-high' --mode auto -i "$ERIDANI_PROMPT"`);
+    expect(launchCommand('agy', 'gemini-4-neon-high', {}, false)).toBe(`'agy' --model 'gemini-4-neon-high' --mode auto`);
+    // Its own program and words; agy takes no per-launch MCP config, so those words are left out.
+    expect(launchCommand('agy', "it's", { bin: '/opt/agy', args: ['--sandbox'] }, true, ['--mcp-config', '/c/x.json']))
+      .toBe(`'/opt/agy' --model 'it'\\''s' --mode auto '--sandbox' -i "$ERIDANI_PROMPT"`);
+    expect(() => launchCommand('agy', 'm', {}, true, [], 'plan')).toThrow('agy has no read-only launch');
+  });
+
+  it('agy reopens a conversation by its id, in auto mode, and never read-only', () => {
+    const id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const b = { harness: 'agy', model: 'gemini-4-neon-high' } as Parameters<typeof resumeLine>[0];
+    expect(resumeLine(b, undefined, id)).toBe(`'agy' --conversation '${id}' --model 'gemini-4-neon-high' --mode auto`);
+    expect(resumeLine({ ...b, effort: 'high' }, { bin: '/opt/agy', args: ['--sandbox'] }, id, ['--mcp-config', '/c/x.json']))
+      .toBe(`'/opt/agy' --conversation '${id}' --model 'gemini-4-neon-high' --effort 'high' --mode auto '--sandbox'`);
+    expect(resumeLine({ ...b, mode: 'plan' }, undefined, id)).toBeNull();
+    expect(resumeLine(b, undefined, 'sess-1')).toBeNull();
+  });
+
   it('codex launches with daemon auto-start disabled and the target binary', () => {
     expect(launchCommand('codex', 'gpt-5', { bin: '/opt/codex' }, true)).toBe(`'/opt/codex' --disable daemon_auto_start -m 'gpt-5' "$ERIDANI_PROMPT"`);
   });

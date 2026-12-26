@@ -84,6 +84,16 @@ export const DEFAULT_HUB_CONFIG: HubConfig = {
   stallMinutes: 15,
 };
 
+/**
+ * Whether Eridani keeps sessions of this agent. It files a session under the
+ * provider's tool and knows Claude Code and Codex only: it refuses a status
+ * that names another provider, and a whole reconcile snapshot that lists one.
+ * So a session running any other agent is described to Eridani without it.
+ */
+function eridaniHolds(agent: AgentHandle | undefined): agent is AgentHandle {
+  return agent?.provider === 'claude' || agent?.provider === 'codex';
+}
+
 /** The command that reopens an agent conversation, or null when the provider has none. */
 export const resumeCommand: (agent: AgentHandle) => string | null = agentResumeCommand;
 
@@ -228,6 +238,7 @@ export class Hub {
         if (!rec) return;
         this.broadcast({ t: 'meta', id: surf as RemoteSurfaceId, agentState: info });
         if (attention !== rec.chatAttention) this.broadcast({ t: 'sessionUpdated', session: rec });
+        if (rec.agent && !eridaniHolds(rec.agent)) return;
         this.statusRev = Math.max(this.statusRev + 1, this.now());
         this.sink?.status({
           surf,
@@ -296,8 +307,8 @@ export class Hub {
       state: r.state === 'live' && this.isLive(r.id) ? 'live' : r.state === 'exited' ? 'exited' : 'lost',
       agent_state: r.agentState?.state ?? null,
       since: r.agentState?.since ?? null,
-      provider: r.agent?.provider ?? null,
-      provider_session_id: r.agent?.sessionId ?? null,
+      provider: eridaniHolds(r.agent) ? r.agent.provider : null,
+      provider_session_id: eridaniHolds(r.agent) ? r.agent.sessionId : null,
       group: r.groupId ?? null,
       title: r.title ?? null,
       cwd: r.lastCwd ?? r.cwd,
@@ -659,7 +670,7 @@ export class Hub {
     // A hook's session id is the agent's own word for which conversation this
     // is — better than the /proc probe's inference, and it arrives at once.
     if (method === 'hook.event' && typeof params.sessionId === 'string' && params.event !== 'SessionEnd') {
-      const provider = params.provider === 'codex' ? 'codex' : params.provider ? null : 'claude';
+      const provider = params.provider === 'codex' ? 'codex' : params.provider === 'agy' ? 'agy' : params.provider ? null : 'claude';
       if (provider) this.noteAgent(id, { provider, sessionId: params.sessionId, seenAt: this.now() });
     }
     if (method === 'hook.event' && typeof params.permissionMode === 'string' && /^[A-Za-z]{1,32}$/.test(params.permissionMode)) {

@@ -1,6 +1,7 @@
-// remotea-plugin-version: 3
+// remotea-plugin-version: 4
 // remotea plugin for the Antigravity CLI (agy) — tells remotea which conversation
-// each pane holds, so a restored tab can reopen it with `agy --conversation`.
+// each pane holds and when a turn starts and ends, so the pane reads working or
+// idle and a restored tab can reopen the conversation with `agy --conversation`.
 // Auto-installed by remotea to ~/.gemini/config/plugins/remotea/. Does nothing outside
 // a remotea pane.
 //
@@ -9,10 +10,23 @@
 // no path and no quotes on purpose: agy 1.4 hands a quoted argument to node with
 // its quotes still on, so `node "C:\...\x.cjs"` cannot be found.
 //
-// Registered for two events, because neither alone covers both ways in:
+// Registered for three events, each reported to remotea as the `hook.event` its
+// other agents send:
 //   SessionStart   a NEW conversation; does not fire on `--conversation <id>`
-//   PreInvocation  before each model call — the first sign of life of a
-//                  resumed conversation, and of one switched to with /resume
+//   PreInvocation  before each model call. The first of a turn (`invocationNum`
+//                  0) is the prompt being sent: reported as UserPromptSubmit.
+//                  It is also the first sign of life of a resumed conversation,
+//                  and of one switched to with /resume.
+//   Stop           the turn ended: reported as Stop.
+//
+// Checked on agy 1.6.4 (Linux), in print mode and in the terminal UI:
+//   - every payload carries `conversationId` and `rootConversationId` (equal
+//     for the conversation the user is in), `cwd`, `lastUserInput`;
+//   - a turn with one tool call fired PreInvocation 0, PreInvocation 1, then
+//     one Stop with `continuationActive: false`, `fullyIdle: true`;
+//   - a turn that stopped at a tool permission no one could answer (print
+//     mode) fired no Stop at all. agy has no hook for a permission prompt, so
+//     a pane waiting on one keeps reading working.
 // agy waits for every hook and expects a JSON object on stdout, so this always
 // prints `{}` and never takes long: one pipe round trip, bounded.
 'use strict';
@@ -25,6 +39,10 @@ const CONVERSATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 const MAX_STDIN = 1024 * 1024;
 const STDIN_DEADLINE_MS = 1000;
 const PIPE_DEADLINE_MS = 1500;
+/** The prompt remotea keeps for a turn; the same cut remotea-hook.js makes. */
+const MAX_PROMPT = 16000;
+/** Hook processes race to remotea, which orders their reports by when each fired. */
+const firedAt = Date.now();
 
 const env = process.env;
 const event = process.argv[2] || '';
@@ -47,17 +65,36 @@ function inRemoteaPane(e) {
 }
 
 /**
- * The conversation to report, or null. PreInvocation fires before EVERY model
- * call of a turn; only the first (`invocationNum` 0, or absent) says anything
- * the previous report did not.
+ * What to tell remotea about this hook run, or null for nothing.
+ * PreInvocation fires before EVERY model call of a turn; only the first
+ * (`invocationNum` 0, or absent) starts one. A Stop that agy is about to
+ * continue from is not the end of the turn. A subagent's conversation (its
+ * root is another conversation) is not the one the pane holds.
  */
-function conversationToReport(raw, fired) {
+function frameFor(raw, fired) {
   let data;
   try { data = JSON.parse(raw); } catch { return null; }
   if (!data || typeof data !== 'object') return null;
-  if (fired === 'PreInvocation' && Number(data.invocationNum || 0) > 0) return null;
   const id = data.conversationId;
-  return typeof id === 'string' && CONVERSATION_ID_RE.test(id) ? id : null;
+  if (typeof id !== 'string' || !CONVERSATION_ID_RE.test(id)) return null;
+  if (typeof data.rootConversationId === 'string' && data.rootConversationId && data.rootConversationId !== id) return null;
+  if (fired === 'SessionStart') return { event: 'SessionStart', sessionId: id };
+  if (fired === 'PreInvocation') {
+    if (Number(data.invocationNum || 0) > 0) return null;
+    const frame = { event: 'UserPromptSubmit', sessionId: id };
+    if (typeof data.lastUserInput === 'string' && data.lastUserInput) frame.prompt = data.lastUserInput.slice(0, MAX_PROMPT);
+    return frame;
+  }
+  if (fired === 'Stop') return data.continuationActive === true ? null : { event: 'Stop', sessionId: id };
+  return null;
+}
+
+/** The folder agy is working in, when the payload names one. */
+function cwdOf(raw) {
+  try {
+    const cwd = JSON.parse(raw).cwd;
+    return typeof cwd === 'string' && cwd.length <= 4096 ? cwd : undefined;
+  } catch { return undefined; }
 }
 
 /**
@@ -75,11 +112,14 @@ function endpoint(e) {
   };
 }
 
-function report(conversationId) {
+function report(what, cwd) {
   const target = endpoint(env);
+  const params = { surfaceId: env.REMOTEA_SURFACE_ID, event: what.event, provider: 'agy', sessionId: what.sessionId, at: firedAt };
+  if (cwd) params.cwd = cwd;
+  if (what.prompt) params.prompt = what.prompt;
   const frame = JSON.stringify({
-    method: 'pane.report_agent_session',
-    params: { surfaceId: env.REMOTEA_SURFACE_ID, sessionId: conversationId, provider: 'agy' },
+    method: 'hook.event',
+    params,
     id: 1,
     token: target.token,
   });
@@ -91,7 +131,7 @@ function report(conversationId) {
 }
 
 if (require.main === module) {
-  if (!inRemoteaPane(env) || (event !== 'SessionStart' && event !== 'PreInvocation')) {
+  if (!inRemoteaPane(env) || (event !== 'SessionStart' && event !== 'PreInvocation' && event !== 'Stop')) {
     finish();
   } else {
     let raw = '';
@@ -101,8 +141,8 @@ if (require.main === module) {
       ended = true;
       clearTimeout(stdinTimer);
       process.stdin.pause();
-      const id = conversationToReport(raw, event);
-      if (id) report(id); else finish();
+      const what = frameFor(raw, event);
+      if (what) report(what, cwdOf(raw)); else finish();
     };
     const stdinTimer = setTimeout(onEnd, STDIN_DEADLINE_MS);
     process.stdin.setEncoding('utf8');
@@ -112,4 +152,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { conversationToReport, inRemoteaPane, endpoint };
+module.exports = { frameFor, inRemoteaPane, endpoint };

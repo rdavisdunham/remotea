@@ -555,6 +555,16 @@ function isSessionProvider(value: unknown): value is AgentSessionProvider {
 }
 
 /** `pane.report_agent_session` — tie the pane to a resumable session handle. */
+/**
+ * Whose conversation the session id on a relayed hook event names. Qwen, Codex
+ * and Antigravity say so in `provider`; any other value is Claude, as it always
+ * was. Filing another agent's id as Claude's would bring it back as a
+ * `claude --resume` of a conversation Claude has never seen.
+ */
+export function hookSessionProvider(provider: unknown): AgentSessionProvider | undefined {
+  return provider === 'qwen' || provider === 'codex' || provider === 'agy' ? provider : undefined;
+}
+
 export function reportAgentSession(
   surfaceId: SurfaceId,
   params: { seq?: number; sessionId: string | null; provider?: unknown },

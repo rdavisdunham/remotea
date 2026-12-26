@@ -38,7 +38,7 @@ import { stampAgentSessionIds } from './agent-session-persistence';
 import { noteIconRevision } from './icon-cache';
 import { removeExplorerVerb } from './shell-context-menu';
 import { installGpuWatchdog } from './gpu-watchdog';
-import { getAgentState, currentPromptId, currentPromptView, reportAgentSession, isAnsweringInput, noteHumanInput, onAgentStateBroadcast, onAgentSessionChanged, releaseAgyAtPrompt, listAgentStates, WORKING_TRUST_MS } from './agent-state';
+import { getAgentState, currentPromptId, currentPromptView, reportAgentSession, hookSessionProvider, isAnsweringInput, noteHumanInput, onAgentStateBroadcast, onAgentSessionChanged, releaseAgyAtPrompt, listAgentStates, WORKING_TRUST_MS } from './agent-state';
 import { getAwakeManager, bindAwakeToAgentStates } from './awake-manager';
 import {
   pruneDeadClaudeSessions,
@@ -1011,8 +1011,9 @@ function handleHookEvent(params: any): void {
   if (params?.surfaceId && params?.sessionId && hookEvent !== 'SessionEnd') {
     reportAgentSession(params.surfaceId as SurfaceId, {
       sessionId: String(params.sessionId),
-      // Codex reports through the same helper when remotea installs it in WSL.
-      provider: params.provider === 'qwen' || params.provider === 'codex' ? params.provider : undefined,
+      // Codex reports through the same helper when remotea installs it in WSL,
+      // and Antigravity through its own plugin.
+      provider: hookSessionProvider(params.provider),
     });
   }
 

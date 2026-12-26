@@ -30,7 +30,7 @@ afterEach(() => {
 
 const TARGET: ExecutionTarget = {
   id: 'proj', repo: '/repo', worktreeRoot: '/wt', base: 'main',
-  launch: { claude: {}, codex: { bin: '/opt/codex' } },
+  launch: { claude: {}, codex: { bin: '/opt/codex' }, agy: {} },
   verify: [{ id: 'test', argv: ['npm', 'test'], timeout: 60 }],
 };
 const SURF = surfFor('run-1', 1, 1);
@@ -139,6 +139,20 @@ describe('run.reopen: in place', () => {
     expect(f.dispatch.runToken(SURF)).toBe('tok-123');
     // Eridani saw one exit (the one that made the run needs_you); the reopen adds none.
     expect(f.exits).toHaveLength(1);
+  });
+
+  it('an exited Antigravity worker reopens into its conversation, and is the run\'s agent once its hook reports', async () => {
+    const AGY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const f = setup();
+    expect(await f.run(spawnCmd({ harness: 'agy', model: 'gemini-4-neon-high' }))).toMatchObject({ state: 'executed' });
+    const input = (incarnation: number) => ({ t: 'input', mode: 'queue', text: 'go on', op_id: `op-in-${incarnation}`, digest: 'd', surf: SURF, incarnation, run_id: 'run-1', generation: 1 }) as CommandBody;
+    expect(f.dispatch.precheck(input(1))).toBe('the agent has not reported its session yet');
+    f.hub.relayRpc(SURF, 'hook.event', { event: 'UserPromptSubmit', provider: 'agy', sessionId: AGY, prompt: 'Fix the bug' });
+    expect(f.dispatch.precheck(input(1))).toBeNull();
+    f.sp.last().exit(0);
+    expect(await f.run(reopen())).toMatchObject({ state: 'executed', result: { surf: SURF, incarnation: 2 } });
+    expect(f.sp.last().req.cmd).toBe(`'agy' --conversation '${AGY}' --model 'gemini-4-neon-high' --mode auto`);
+    expect(f.registry.session(SURF)).toMatchObject({ state: 'live', incarnation: 2, agent: { provider: 'agy', sessionId: AGY } });
   });
 
   it('the new incarnation must report its session before it is steered (M7), like a boot resume', async () => {

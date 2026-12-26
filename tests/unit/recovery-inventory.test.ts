@@ -108,22 +108,26 @@ describe('recoveryInventory', () => {
 
 describe('Reopen resumes the agent conversation', () => {
   const CLAUDE_ID = '0b6c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3';
+  const AGY_ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 
   it('an exited or closed agent session carries its resume command; a shell or an unknown provider does not', () => {
     const v = view([
       session('surf-claude', { state: 'exited', exitedAt: 5, agent: { provider: 'claude', sessionId: CLAUDE_ID, seenAt: 1 } }),
       session('surf-codex', { state: 'exited', exitedAt: 5, agent: { provider: 'codex', sessionId: 'c0dex-1', seenAt: 1 }, eridani: binding({ harness: 'codex' }) }),
+      session('surf-agy', { state: 'exited', exitedAt: 5, agent: { provider: 'agy', sessionId: AGY_ID, seenAt: 1 } }),
       session('surf-oc', { state: 'exited', exitedAt: 5, agent: { provider: 'opencode', sessionId: 'oc-1', seenAt: 1 } }),
       session('surf-odd', { state: 'exited', exitedAt: 5, agent: { provider: 'claude', sessionId: 'x; rm -rf ~', seenAt: 1 } }),
       session('surf-sh', { state: 'exited', exitedAt: 5 }),
       session('surf-closed', { agent: { provider: 'claude', sessionId: CLAUDE_ID, seenAt: 1 } }),
     ], { closedIds: ['surf-closed', 'surf-gone'] });
-    const local = ['surf-claude', 'surf-codex', 'surf-oc', 'surf-odd', 'surf-sh', 'surf-closed', 'surf-gone'].map((id) => tab(id));
+    const local = ['surf-claude', 'surf-codex', 'surf-agy', 'surf-oc', 'surf-odd', 'surf-sh', 'surf-closed', 'surf-gone'].map((id) => tab(id));
     const by = Object.fromEntries(recoveryInventory(state([v], local)).items.map((i) => [i.surfaceId, i]));
     expect(by['surf-claude']).toMatchObject({ resume: `claude --resume ${CLAUDE_ID}` });
     expect(by['surf-claude'].detail).toMatch(/Reopen resumes its Claude conversation\.$/);
     expect(by['surf-codex']).toMatchObject({ resume: 'codex resume c0dex-1' });
     expect(by['surf-codex'].detail).toMatch(/Codex conversation/);
+    expect(by['surf-agy']).toMatchObject({ resume: `agy --conversation ${AGY_ID}` });
+    expect(by['surf-agy'].detail).toMatch(/Reopen resumes its Antigravity conversation\.$/);
     for (const id of ['surf-oc', 'surf-odd', 'surf-sh', 'surf-gone']) {
       expect(by[id].resume).toBeUndefined();
       expect(by[id].detail).not.toMatch(/resumes/);
@@ -135,6 +139,9 @@ describe('Reopen resumes the agent conversation', () => {
     expect(agentResumeCommand({ provider: 'claude', sessionId: CLAUDE_ID })).toBe(`claude --resume ${CLAUDE_ID}`);
     expect(agentResumeCommand({ provider: 'codex', sessionId: 'abc' })).toBe('codex resume abc');
     expect(agentResumeCommand({ provider: 'qwen', sessionId: 'abc' })).toBeNull();
+    expect(agentResumeCommand({ provider: 'agy', sessionId: AGY_ID })).toBe(`agy --conversation ${AGY_ID}`);
+    expect(agentResumeCommand({ provider: 'agy', sessionId: 'x; rm -rf ~' })).toBeNull();
+    expect(agentResumeCommand({ provider: 'agy', sessionId: 'not-a-uuid' })).toBeNull();
     expect(agentResumeCommand({ provider: 'claude', sessionId: '$(id)' })).toBeNull();
   });
 

@@ -137,7 +137,21 @@ describe('harnessMatrix: host-wide flags', () => {
 
   it('launchersToProbe: both bare names plus every target bin, once each', () => {
     const l = launchersToProbe([target({ launch: { codex: { bin: '/opt/codex' } } }), target({ id: 'b', launch: { claude: {}, codex: { bin: '/opt/codex' } } })]);
-    expect(l).toEqual([{ harness: 'claude', bin: 'claude' }, { harness: 'codex', bin: 'codex' }, { harness: 'opencode', bin: 'opencode' }, { harness: 'codex', bin: '/opt/codex' }]);
+    expect(l).toEqual([{ harness: 'claude', bin: 'claude' }, { harness: 'codex', bin: 'codex' }, { harness: 'agy', bin: 'agy' }, { harness: 'opencode', bin: 'opencode' }, { harness: 'codex', bin: '/opt/codex' }]);
+  });
+
+  it('Antigravity: probed by its bare name, spawnable on a target that enables it, and nothing unverified is claimed', () => {
+    expect(launchersToProbe([])).toContainEqual({ harness: 'agy', bin: 'agy' });
+    const probes = new Map([[probeKey('agy', 'agy'), ok('1.6.4')]]);
+    const m = harnessMatrix(probes, [target({ launch: { agy: {} } })], { claudeAsk: true, codexApproval: true });
+    expect(m.agy).toEqual({
+      version: '1.6.4', installed: true, spawn: true, observe: true, resume: true,
+      capture: false, question: false, question_kinds: [], context: false, loop: false,
+      permission: 'capture', launch_flags: ['--mode', 'auto'],
+    });
+    expect(harnessMatrix(probes, [target()]).agy).toMatchObject({ installed: true, spawn: false });
+    expect(harnessMatrix(new Map([[probeKey('agy', 'agy'), no('`agy` is not on the login shell\'s PATH')]]), [target({ launch: { agy: {} } })]).agy)
+      .toMatchObject({ installed: false, spawn: false, launch_error: '`agy` is not on the login shell\'s PATH' });
   });
 });
 
@@ -151,6 +165,12 @@ describe('helloTargets: permission, launch and verify readiness per target', () 
     expect(a).toMatchObject({ id: 'claude-only', harnesses: ['claude'], enabled: ['claude'], launch: { claude: { ready: true, version: '2.0.1' } } });
     expect(a.launch).not.toHaveProperty('codex');
     expect(b).toMatchObject({ id: 'both', harnesses: ['claude'], enabled: ['claude', 'codex'], launch: { codex: { ready: false, version: null, error: expect.any(String) } } });
+  });
+
+  it('lists Antigravity where the launch config enables it and its launcher answers', () => {
+    const probes = new Map([[probeKey('claude', 'claude'), ok()], [probeKey('agy', 'agy'), ok('1.6.4')]]);
+    const [t] = helloTargets([target({ launch: { claude: {}, agy: {} } })], probes);
+    expect(t).toMatchObject({ harnesses: ['claude', 'agy'], enabled: ['claude', 'agy'], launch: { agy: { ready: true, version: '1.6.4' } } });
   });
 
   it('verify readiness follows verify-runner: no shell, the service PATH or the entry\'s own PATH, cwd in the repository', () => {
@@ -364,13 +384,13 @@ describe('EridaniRuntime hello (caps_version 2)', () => {
       return h === 'claude' ? { ok: true, version: '2.0.30' } : h === 'opencode' ? { ok: true, version: '1.17.20' } : { ok: false, version: null, error: '`codex` is not on the login shell\'s PATH' };
     });
     rt.start();
-    await until(() => asked.length === 3);
+    await until(() => asked.length === 4);
     await new Promise((r) => setTimeout(r, 100));
     expect(eri.hellos()).toHaveLength(0);
     release();
     await until(() => eri.hellos().length === 1);
     const hello = eri.hellos()[0];
-    expect(asked.sort()).toEqual(['claude:claude', 'codex:codex', 'opencode:opencode']);
+    expect(asked.sort()).toEqual(['agy:agy', 'claude:claude', 'codex:codex', 'opencode:opencode']);
     expect(hello).toMatchObject({
       version: '0.1.0',
       build_sha: 'e'.repeat(40),
@@ -395,6 +415,24 @@ describe('EridaniRuntime hello (caps_version 2)', () => {
     const text = fmtAdvertised(adv).join('\n');
     expect(text).toMatch(/codex not installed/);
     expect(text).toMatch(/target jarvis: claude ready; verify api NOT ready/);
+  });
+
+  it('Antigravity on a target: hello lists it as a terminal harness, with no managed or conformance claim', async () => {
+    const { eri, dir, rt } = await runtime(async (h) => (h === 'agy' ? { ok: true, version: '1.6.4' } : h === 'claude' ? { ok: true, version: '2.1.330' } : { ok: false, version: null, error: 'not found' }));
+    const repo = gitRepo();
+    saveTarget(dir, { id: 'agy-proj', repo, worktreeRoot: path.join(repo, '..', 'wt-agy'), base: 'main', launch: { claude: {}, agy: {} }, verify: [] });
+    rt.start();
+    await until(() => eri.hellos().length === 1);
+    const hello = eri.hellos()[0];
+    expect(hello.harnesses.agy).toEqual({
+      version: '1.6.4', installed: true, spawn: true, observe: true, resume: true,
+      capture: false, question: false, question_kinds: [], context: false, loop: false,
+      permission: 'capture', launch_flags: ['--mode', 'auto'],
+    });
+    const t = (hello.targets ?? []).find((x) => x.id === 'agy-proj')!;
+    expect(t).toMatchObject({ harnesses: ['claude', 'agy'], enabled: ['claude', 'agy'] });
+    expect(t.launch!.agy).toEqual({ ready: true, version: '1.6.4' });
+    expect(t.launch!.claude).toHaveProperty('conformance');
   });
 
   it('managed runs: hello carries each launcher\'s conformance, and a new result on disk sends a new hello', async () => {

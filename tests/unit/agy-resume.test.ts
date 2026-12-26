@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
-import { reportAgentSession, getAgentState, releaseAgyAtPrompt, resetAgentState } from '../../src/main/agent-state';
+import { reportAgentSession, getAgentState, hookSessionProvider, releaseAgyAtPrompt, resetAgentState } from '../../src/main/agent-state';
 import { handleAgentStateV2 } from '../../src/main/agent-state-rpc';
 import { stampAgentSessionIds } from '../../src/main/agent-session-persistence';
 import { isValidAgyConversationId } from '../../src/main/agy-resume';
@@ -48,6 +48,15 @@ describe('agy per-tab restore', () => {
     const s: any = stampAgentSessionIds(leaf([terminal(SA, { claudeSessionId: CLAUDE })])).surfaces[0];
     expect(s.claudeSessionId).toBeUndefined();
     expect(s.agySessionId).toBe(AGY);
+  });
+
+  it('a hook event from agy files its conversation as agy\'s, and one that names no provider as Claude\'s', () => {
+    reportAgentSession(SA, { sessionId: AGY, provider: hookSessionProvider('agy') });
+    reportAgentSession(SB, { sessionId: CLAUDE, provider: hookSessionProvider(undefined) });
+    const saved = stampAgentSessionIds(leaf([terminal(SA), terminal(SB)])) as any;
+    expect(saved.surfaces[0]).toMatchObject({ agySessionId: AGY });
+    expect(saved.surfaces[0].claudeSessionId).toBeUndefined();
+    expect(saved.surfaces[1]).toMatchObject({ claudeSessionId: CLAUDE });
   });
 
   it('refuses ids that are not agy conversation ids', () => {

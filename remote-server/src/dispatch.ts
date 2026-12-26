@@ -92,8 +92,10 @@ import type {
   HelloTemplate,
 } from '../../src/shared/eridani-link-protocol';
 import { MODE_UNSUPPORTED, RESUME_SESSION_ID_RE, TARGET_BUSY, TARGET_NOT_READY, WORKTREE_BUSY } from '../../src/shared/eridani-link-protocol';
-import type { SpawnMode } from '../../src/shared/eridani-link-protocol';
+import type { Harness, SpawnMode } from '../../src/shared/eridani-link-protocol';
+import { AGY_CONVERSATION_ID_RE } from '../../src/shared/remote-host-protocol';
 import type { CreateSpec, EridaniBinding, PrepareFacts, RemoteSurfaceId, ServerMsg, SessionRecord } from '../../src/shared/remote-host-protocol';
+import type { ManagedHarness } from './launcher-conformance';
 import type { Hub, HubConn, HubEridaniHooks } from './hub';
 import type { Registry } from './registry';
 import type { CommandContext, CommandHandler, CommandResult } from './eridani-link';
@@ -212,18 +214,37 @@ export function readOnlyFlags(harness: string): { lists: string[]; tail: string[
  * `--permission-mode auto` becomes `dontAsk` with the tool lists (placed before
  * `--model`, which ends them), Codex gets its sandbox flags. Without `mode` the
  * line is exactly what it was before modes existed.
+ *
+ * Antigravity (`agy`, 1.6.4 checked): `--mode auto` (edits and safe commands
+ * without asking), and the prompt after `-i`, which runs it and stays in the
+ * terminal UI; a bare word would not be read as a prompt. It has no
+ * per-launch MCP flag, so `mcpArgs` are left out, and no read-only launch
+ * (`--mode plan` still asks to run commands), so a `mode` throws. In a folder
+ * agy has not been told to trust it asks first, and the prompt waits on that.
  */
-export function launchCommand(harness: 'claude' | 'codex', model: string, spec: LaunchSpec, withPrompt: boolean, mcpArgs: string[] = [], mode?: SpawnMode | null): string {
+export function launchCommand(harness: Harness, model: string, spec: LaunchSpec, withPrompt: boolean, mcpArgs: string[] = [], mode?: SpawnMode | null): string {
   const bin = q(spec.bin ?? harness);
   const extra = (spec.args ?? []).map(q);
   const mcp = mcpArgs.map(q);
   const ro = mode ? readOnlyFlags(harness) : null;
   if (mode && !ro) throw new Error(`${harness} has no read-only launch`);
-  const words = harness === 'claude'
-    ? [bin, ...mcp, ...(ro?.lists ?? []), '--model', q(model), ...(ro?.tail ?? ['--permission-mode', 'auto']), ...extra]
-    : [bin, ...mcp, '--disable', 'daemon_auto_start', '-m', q(model), ...(ro?.tail ?? []), ...extra];
-  if (withPrompt) words.push('"$ERIDANI_PROMPT"');
-  return words.join(' ');
+  switch (harness) {
+    case 'claude':
+      return [bin, ...mcp, ...(ro?.lists ?? []), '--model', q(model), ...(ro?.tail ?? ['--permission-mode', 'auto']), ...extra, ...(withPrompt ? [PROMPT_WORD] : [])].join(' ');
+    case 'codex':
+      return [bin, ...mcp, '--disable', 'daemon_auto_start', '-m', q(model), ...(ro?.tail ?? []), ...extra, ...(withPrompt ? [PROMPT_WORD] : [])].join(' ');
+    case 'agy':
+      return [bin, '--model', q(model), '--mode', 'auto', ...extra, ...promptWords(harness, withPrompt)].join(' ');
+  }
+}
+
+/** The prompt, kept in the environment so the shell never parses its text. */
+const PROMPT_WORD = '"$ERIDANI_PROMPT"';
+
+/** How a launch or resume line hands the harness its first message: a bare word, or agy's `-i <prompt>`. */
+function promptWords(harness: Harness, withPrompt: boolean): string[] {
+  if (!withPrompt) return [];
+  return harness === 'agy' ? ['-i', PROMPT_WORD] : [PROMPT_WORD];
 }
 
 /** The command that reopens a run's conversation with the same model and permission mode (read-only again when the binding has a `mode`). */
@@ -233,8 +254,36 @@ export function resumeLine(b: EridaniBinding, spec: LaunchSpec | undefined, sess
   const mcp = mcpArgs.map(q);
   const ro = b.mode ? readOnlyFlags(b.harness) : null;
   if (b.mode && !ro) return null;
-  if (b.harness === 'claude') return [bin, '--resume', q(sessionId), ...mcp, ...(mcpArgs.includes('--allowedTools') ? [] : ro?.lists ?? []), '--model', q(b.model), ...(b.effort ? ['--effort', q(b.effort)] : []), ...(ro?.tail ?? ['--permission-mode', 'auto']), ...(spec?.args ?? []).map(q)].join(' ');
-  return [bin, 'resume', ...mcp, '--disable', 'daemon_auto_start', '-m', q(b.model), ...(b.effort ? ['-c', q(`model_reasoning_effort=${JSON.stringify(b.effort)}`)] : []), ...(ro?.tail ?? []), q(sessionId)].join(' ');
+  switch (b.harness) {
+    case 'claude':
+      return [bin, '--resume', q(sessionId), ...mcp, ...(mcpArgs.includes('--allowedTools') ? [] : ro?.lists ?? []), '--model', q(b.model), ...(b.effort ? ['--effort', q(b.effort)] : []), ...(ro?.tail ?? ['--permission-mode', 'auto']), ...(spec?.args ?? []).map(q)].join(' ');
+    case 'codex':
+      return [bin, 'resume', ...mcp, '--disable', 'daemon_auto_start', '-m', q(b.model), ...(b.effort ? ['-c', q(`model_reasoning_effort=${JSON.stringify(b.effort)}`)] : []), ...(ro?.tail ?? []), q(sessionId)].join(' ');
+    case 'agy':
+      if (!AGY_CONVERSATION_ID_RE.test(sessionId)) return null;
+      return [bin, '--conversation', q(sessionId), '--model', q(b.model), ...(b.effort ? ['--effort', q(b.effort)] : []), '--mode', 'auto', ...(spec?.args ?? []).map(q)].join(' ');
+  }
+}
+
+/** Where agy keeps its conversations, one `<id>.db` each. */
+export function defaultAgyConversationsDir(): string {
+  return path.join(os.homedir(), '.gemini', 'antigravity-cli', 'conversations');
+}
+
+/** Whether agy still has conversation `id`, which is what `agy --conversation <id>` needs. Unlike Claude's, it is not tied to a working directory. */
+export function agyConversationExists(dir: string, id: string): boolean {
+  if (!AGY_CONVERSATION_ID_RE.test(id)) return false;
+  try {
+    return fs.statSync(path.join(dir, `${id}.db`)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** A run of a harness that has managed sessions: Claude Code or Codex. */
+type ManagedBinding = EridaniBinding & { harness: ManagedHarness };
+function hasManagedSessions(b: EridaniBinding): b is ManagedBinding {
+  return b.harness !== 'agy';
 }
 
 /** Claude Code cuts a project folder name to this many characters, then adds `-<hash>`. */
@@ -378,9 +427,9 @@ export interface DispatchDeps {
   worktrees: WorktreeManager;
   targets: () => ExecutionTarget[];
   questions: QuestionBroker;
-  managedSupported?: (target: ExecutionTarget, harness: 'codex' | 'claude') => boolean;
+  managedSupported?: (target: ExecutionTarget, harness: ManagedHarness) => boolean;
   /** A managed launcher probe is still pending: keep lost sessions resumable until it finishes. */
-  managedResumePending?: (target: ExecutionTarget, harness: 'codex' | 'claude') => boolean;
+  managedResumePending?: (target: ExecutionTarget, harness: ManagedHarness) => boolean;
   managedFactory?: (spec: import('./managed-harness').HarnessSpec) => import('./managed-harness').RuntimeAdapter;
   managedEmit?: (body: Record<string, unknown>) => void;
   /** Send an upward event (verify.result) through the link. */
@@ -413,6 +462,8 @@ export interface DispatchDeps {
   prepare?: (target: ExecutionTarget, worktree: string, force: boolean) => Promise<PrepareFacts | null>;
   /** Claude's config folder, where a spawn's `resume_session_id` transcript is looked for. Default: defaultClaudeConfigDir(). */
   claudeConfigDir?: string;
+  /** agy's conversations folder, where an agy spawn's `resume_session_id` is looked for. Default: defaultAgyConversationsDir(). */
+  agyConversationsDir?: string;
 }
 
 export const DEFAULT_TIMING = {
@@ -609,7 +660,10 @@ export class Dispatch {
         const t = this.target(c.target.id);
         if (!t) return `unknown execution target ${c.target.id}`;
         if (c.target.repo && path.resolve(c.target.repo) !== t.repo) return 'repo does not match the execution target';
-        if (c.execution === 'managed' && (process.platform !== 'linux' || this.deps.managedSupported && !this.deps.managedSupported(t, c.harness))) return 'managed harness protocol is not verified for this installed launcher';
+        if (c.execution === 'managed') {
+          if (c.harness === 'agy') return 'agy has no managed sessions';
+          if (process.platform !== 'linux' || this.deps.managedSupported && !this.deps.managedSupported(t, c.harness)) return 'managed harness protocol is not verified for this installed launcher';
+        }
         if (c.execution === 'managed' && c.mode && c.permission_profile === 'workspace-write') return 'read-only role cannot request workspace-write';
         if (!t.launch[c.harness]) return `${c.harness} is not enabled on target ${t.id}`;
         if (c.prompt.trimStart().startsWith('-')) return 'a prompt may not start with "-"';
@@ -695,7 +749,7 @@ export class Dispatch {
     const rec = this.deps.registry.session(id);
     if (!launched || !rec?.eridani || launched.incarnation !== (rec.incarnation ?? 0)) return;
     if (params.event === 'SessionEnd' || typeof params.sessionId !== 'string' || !params.sessionId) return;
-    const provider = params.provider === 'codex' ? 'codex' : params.provider ? null : 'claude';
+    const provider = params.provider === 'codex' ? 'codex' : params.provider === 'agy' ? 'agy' : params.provider ? null : 'claude';
     if (provider === rec.eridani.harness && !launched.agentSeen) {
       launched.agentSeen = true;
       this.saveLaunched();
@@ -849,7 +903,7 @@ export class Dispatch {
 
   private async takeover(surf: string): Promise<{ ok: boolean; error?: string }> {
     const rec = this.deps.registry.session(surf); const b = rec?.eridani;
-    if (!rec || !b || b.execution !== 'managed' || b.controller === 'terminal') return { ok: false, error: 'not an Eridani-controlled managed session' };
+    if (!rec || !b || b.execution !== 'managed' || b.controller === 'terminal' || !hasManagedSessions(b)) return { ok: false, error: 'not an Eridani-controlled managed session' };
     const launch = this.target(b.target)?.launch[b.harness];
     if (!launch) return { ok: false, error: 'launcher unavailable' };
     const mcp = this.prepareMcp(surf, this.target(b.target), b.harness);
@@ -863,7 +917,7 @@ export class Dispatch {
     } catch (e) { return { ok: false, error: (e as Error).message }; }
   }
 
-  private roleMcpArgs(b: EridaniBinding, args: string[]): string[] {
+  private roleMcpArgs(b: ManagedBinding, args: string[]): string[] {
     const scope = eridaniToolsForRole(b.role);
     let scoped = [...args];
     if (b.harness === 'codex') scoped.push('-c', `mcp_servers.${MCP_SERVER_NAME}.enabled_tools=${JSON.stringify(scope)}`, '-c', `mcp_servers.${MCP_SERVER_NAME}.tool_timeout_sec=120`, ...scope.flatMap((tool) => ['-c', `mcp_servers.${MCP_SERVER_NAME}.tools.${tool}.approval_mode="auto"`]));
@@ -875,7 +929,7 @@ export class Dispatch {
     return scoped;
   }
 
-  private prepareManaged(surf: string, b: EridaniBinding, launch: LaunchSpec, prompt: string, operationId: string, args: string[], env: Record<string, string>, incarnation = 1, origin?: 'human' | 'automation', automationHoldRevision?: number, resumeSessionId?: string): void {
+  private prepareManaged(surf: string, b: ManagedBinding, launch: LaunchSpec, prompt: string, operationId: string, args: string[], env: Record<string, string>, incarnation = 1, origin?: 'human' | 'automation', automationHoldRevision?: number, resumeSessionId?: string): void {
     const scoped = this.roleMcpArgs(b, args);
     this.managed.prepare({
       ...(resumeSessionId ? { sessionId: resumeSessionId } : {}),
@@ -993,9 +1047,11 @@ export class Dispatch {
    * written (or removed when not configured) and Codex's token set for this
    * launch. null when MCP is not wired in (no `mcp` dep). Never logs the key.
    */
-  private prepareMcp(surf: string, target: ExecutionTarget | undefined, harness: 'claude' | 'codex'): { status: McpStatus; args: string[] } | null {
+  private prepareMcp(surf: string, target: ExecutionTarget | undefined, harness: Harness): { status: McpStatus; args: string[] } | null {
     this.mcpEnv.delete(surf);
     if (!this.deps.mcp) return null;
+    // agy reads MCP servers from its own settings only (`agy mcp add`).
+    if (harness === 'agy') return { status: { configured: false, reason: 'agy takes no per-launch MCP config' }, args: [] };
     const file = this.mcpConfigPath(surf);
     let r: McpResolution;
     try {
@@ -1086,10 +1142,17 @@ export class Dispatch {
       }
       const superseded = this.automationBlocked(cmd); if (superseded) return {state:'rejected',detail:superseded};
       // Restart run (cap spawn.resume): continue the earlier Claude conversation when its transcript is here (Claude finds
-      // conversations by working directory); otherwise, and for any other harness, start fresh as without the field.
+      // conversations by working directory), or the earlier agy conversation when agy still has it; otherwise, and for
+      // any other harness, start fresh as without the field.
       const resumeId = cmd.resume_session_id;
-      const resumed = !!resumeId && cmd.harness === 'claude' && claudeTranscriptExists(this.deps.claudeConfigDir ?? defaultClaudeConfigDir(), wt.path, resumeId);
-      if (resumeId) this.log(`eridani: spawn for run ${cmd.run_id} ${resumed ? `resumes Claude conversation ${resumeId}` : `starts fresh: ${cmd.harness !== 'claude' ? `${cmd.harness} does not resume` : `no transcript of ${resumeId} for ${wt.path}`}`}`);
+      const resumed = !!resumeId && (
+        cmd.harness === 'claude' ? claudeTranscriptExists(this.deps.claudeConfigDir ?? defaultClaudeConfigDir(), wt.path, resumeId)
+          : cmd.harness === 'agy' ? agyConversationExists(this.deps.agyConversationsDir ?? defaultAgyConversationsDir(), resumeId)
+            : false);
+      if (resumeId) {
+        const fresh = cmd.harness === 'claude' ? `no transcript of ${resumeId} for ${wt.path}` : cmd.harness === 'agy' ? `no agy conversation ${resumeId}` : `${cmd.harness} does not resume`;
+        this.log(`eridani: spawn for run ${cmd.run_id} ${resumed ? `resumes ${cmd.harness === 'agy' ? 'agy' : 'Claude'} conversation ${resumeId}` : `starts fresh: ${fresh}`}`);
+      }
       const note = cmd.prompt ? freshnessNote(wt, cmd.migration ?? null) : '';
       const prompt = note ? `${note}\n\n${cmd.prompt}` : cmd.prompt;
       const env: Record<string, string> = {
@@ -1144,12 +1207,12 @@ export class Dispatch {
       if (webUrl) binding.webUrl = webUrl;
       const mcp = this.prepareMcp(surf, target, cmd.harness);
       if (mcp) binding.mcp = mcp.status;
-      if (cmd.execution === 'managed') this.prepareManaged(surf, binding, launch, prompt, cmd.op_id, mcp?.args ?? [], env, 1, cmd.origin, cmd.automation_hold_revision, resumed ? resumeId : undefined);
+      if (cmd.execution === 'managed' && hasManagedSessions(binding)) this.prepareManaged(surf, binding, launch, prompt, cmd.op_id, mcp?.args ?? [], env, 1, cmd.origin, cmd.automation_hold_revision, resumed ? resumeId : undefined);
       const { groupId, group } = this.groupFor(cmd.group ?? 'Eridani');
       // A resumed conversation gets the prompt as its first message; an empty prompt adds nothing (the agent waits).
       const resumeCmd = resumed && cmd.execution !== 'managed' ? resumeLine(binding, launch, resumeId!, mcp?.args) : null;
       const res = this.conn.open(surf, {
-        cmd: resumeCmd ? `${resumeCmd}${prompt ? ' "$ERIDANI_PROMPT"' : ''}` : launchCommand(cmd.harness, cmd.model, launch, !!prompt, mcp?.args, cmd.mode),
+        cmd: resumeCmd ? [resumeCmd, ...promptWords(cmd.harness, !!prompt)].join(' ') : launchCommand(cmd.harness, cmd.model, launch, !!prompt, mcp?.args, cmd.mode),
         cwd: wt.path,
         groupId: groupId as CreateSpec['groupId'],
         group,
@@ -1163,7 +1226,7 @@ export class Dispatch {
         return { state: 'failed', detail: `spawn: ${res.message}` };
       }
       // A resumed conversation keeps its id, so the record knows it before the agent's first hook (a lost session can resume it).
-      const rec = this.deps.hub.updateRecord(surf, { eridani: binding, ...(resumed ? { agent: { provider: 'claude' as const, sessionId: resumeId!, seenAt: this.now() } } : {}) });
+      const rec = this.deps.hub.updateRecord(surf, { eridani: binding, ...(resumed ? { agent: { provider: cmd.harness, sessionId: resumeId!, seenAt: this.now() } } : {}) });
       this.noteLaunched(surf, rec?.incarnation ?? 1);
       this.deps.registry.saveNow();
       if (cmd.execution === 'managed') { try { await this.managed.ready(surf); } catch { return { state: 'uncertain', detail: 'managed provider startup or receipt failed; reconcile before retry', result: this.spawnFacts(rec!) }; } }
@@ -1581,6 +1644,7 @@ export class Dispatch {
     const b = rec.eridani;
     if (!b) return undefined;
     if (b.execution === 'managed' && b.controller !== 'terminal') {
+      if (!hasManagedSessions(b)) return null;
       const target = this.target(b.target);
       if (b.stopRequested || this.deps.resumeAgents === false || process.platform !== 'linux' || !target) return null;
       if (this.deps.managedResumePending?.(target, b.harness)) return { pending: 'The managed agent launcher is still being verified; its saved conversation will resume when ready.' };
@@ -1595,7 +1659,7 @@ export class Dispatch {
     const t = this.target(b.target);
     const mcp = this.prepareMcp(rec.id, t, b.harness);
     if (mcp && !mcp.status.configured) this.log(`eridani: resuming ${rec.id} without Eridani MCP: ${mcp.status.reason}`);
-    const line = resumeLine(b, t?.launch[b.harness], rec.agent.sessionId, b.execution === 'managed' ? this.roleMcpArgs(b, mcp?.args ?? []) : mcp?.args);
+    const line = resumeLine(b, t?.launch[b.harness], rec.agent.sessionId, b.execution === 'managed' && hasManagedSessions(b) ? this.roleMcpArgs(b, mcp?.args ?? []) : mcp?.args);
     if (!line) this.dropMcp(rec.id);
     // The hub respawns with this line as the next incarnation.
     this.cancelWrites(rec.id, 'the process is being respawned');
