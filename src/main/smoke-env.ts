@@ -8,7 +8,8 @@
 // It also seeds the one host the run opens a terminal on (RemoteHosts reads
 // REMOTEA_SEED_HOST at startup): an address on this computer that nothing
 // answers, so the run needs no session server and connects to nothing. That
-// is always set, since the check passes on that host being offline. The fresh
+// is always set, since the check passes on a terminal waiting for that host
+// while it is offline. The fresh
 // profile has no saved hosts and no Eridani account, so nothing else connects
 // or signs in.
 import { SMOKE_HOST, parseSmokeArgs } from './smoke';

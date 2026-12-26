@@ -59,12 +59,42 @@ describe('offline overlay markers', () => {
 });
 
 describe('the smoke probe, run in the page', () => {
-  it('reports the pane, host and state the overlay shows, which the smoke check passes on', async () => {
+  /** What xterm's open() leaves beside the banner: its own `.xterm` element in the container. */
+  const mountTerminal = () => {
+    const container = document.createElement('div');
+    container.className = 'terminal-pane__container';
+    container.appendChild(Object.assign(document.createElement('div'), { className: 'terminal xterm' }));
+    pane.appendChild(container);
+  };
+
+  it('reports the pane, host and state the overlay shows, and that no terminal is mounted beside it', async () => {
     (window as { remotea?: unknown }).remotea = { remoteHosts: { list: () => Promise.resolve([]) }, system: { sandboxed: true } };
     await setStatus('reconnecting');
     const probe = runProbe();
-    expect(probe).toEqual({ bridge: true, sandboxed: true, connectScreen: false, panes: 1, overlays: [{ paneId: 'pane-9', hostId: 'k7', state: 'reconnecting' }] });
-    expect(judgeSmoke({ failure: null, probe, hostId: 'k7' })).toEqual({ kind: 'pass', paneId: 'pane-9', state: 'reconnecting' });
+    expect(probe).toEqual({ bridge: true, sandboxed: true, connectScreen: false, panes: 1, overlays: [{ paneId: 'pane-9', hostId: 'k7', state: 'reconnecting', terminal: false }] });
+    // The banner alone is not a pass, even with a create at the host.
+    expect(judgeSmoke({ failure: null, probe, hostId: 'k7', creates: ['surf-1'] })).toMatchObject({ kind: 'wait', missing: 'no-terminal-mounted' });
+  });
+
+  it('reports the terminal mounted beside the overlay, which the smoke check passes on once the create is at the host', async () => {
+    (window as { remotea?: unknown }).remotea = { remoteHosts: { list: () => Promise.resolve([]) }, system: { sandboxed: true } };
+    mountTerminal();
+    await setStatus('reconnecting');
+    const probe = runProbe();
+    expect(probe.overlays).toEqual([{ paneId: 'pane-9', hostId: 'k7', state: 'reconnecting', terminal: true }]);
+    expect(judgeSmoke({ failure: null, probe, hostId: 'k7', creates: [] })).toMatchObject({ kind: 'wait', missing: 'no-terminal-create' });
+    expect(judgeSmoke({ failure: null, probe, hostId: 'k7', creates: ['surf-1'] })).toEqual({ kind: 'pass', paneId: 'pane-9', state: 'reconnecting', creates: ['surf-1'] });
+  });
+
+  it('does not count a terminal in another pane', async () => {
+    (window as { remotea?: unknown }).remotea = { remoteHosts: { list: () => Promise.resolve([]) }, system: { sandboxed: true } };
+    const other = document.createElement('div');
+    other.setAttribute('data-pane-id', 'pane-10');
+    other.appendChild(Object.assign(document.createElement('div'), { className: 'terminal xterm' }));
+    document.body.appendChild(other);
+    await setStatus('reconnecting');
+    expect(runProbe().overlays).toEqual([{ paneId: 'pane-9', hostId: 'k7', state: 'reconnecting', terminal: false }]);
+    other.remove();
   });
 
   it('reports no overlay once the host is ready, and a missing preload API', async () => {
@@ -72,6 +102,6 @@ describe('the smoke probe, run in the page', () => {
     const probe = runProbe();
     expect(probe.overlays).toEqual([]);
     expect(probe.bridge).toBe(false);
-    expect(judgeSmoke({ failure: null, probe, hostId: 'k7' })).toMatchObject({ kind: 'fail', reason: 'preload-api-missing' });
+    expect(judgeSmoke({ failure: null, probe, hostId: 'k7', creates: [] })).toMatchObject({ kind: 'fail', reason: 'preload-api-missing' });
   });
 });

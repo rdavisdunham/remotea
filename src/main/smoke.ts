@@ -6,11 +6,22 @@
 // Terminals run on remote hosts only, and a CI runner has no session server.
 // So the run seeds one host at an address on this computer that nothing
 // answers (smoke-env.ts sets REMOTEA_SEED_HOST), opens the normal main window,
-// and waits for the renderer to open its first terminal on that host and show
-// the offline banner over it (RemoteOverlay's `data-state` / `data-host-id`).
-// A pass means window, sandboxed preload, renderer, host list and the
-// remote-pane path all work in the shipped binary. Writes a JSON result and
-// exits 0 (pass) or 1 (fail) within the timeout.
+// and waits for the renderer to open its first terminal on that host. A pass
+// needs all three of these, seen in the shipped binary:
+//
+//   1. a pane shows the offline banner for the seeded host (RemoteOverlay's
+//      `data-state` / `data-host-id`): window, sandboxed preload, renderer and
+//      host list work;
+//   2. xterm is mounted under that banner (its `.xterm` element): the terminal
+//      component got as far as opening its screen;
+//   3. the seeded host's client in main holds a terminal create: the renderer
+//      called `pty.create` through the preload, the IPC handler ran, and
+//      TerminalRouter handed the create to the host's client. The client keeps
+//      it until the host answers, which this host never does.
+//
+// It does NOT prove anything past that point: no connection is made, so the
+// create never completes, nothing is attached, and no byte of output is drawn.
+// Writes a JSON result and exits 0 (pass) or 1 (fail) within the timeout.
 //
 // This file is the pure part (argument parsing, the pass/fail decision, the
 // step runner), unit-tested with fakes in tests/unit/smoke.test.ts. The
@@ -60,8 +71,12 @@ export interface RendererProbe {
   connectScreen: boolean;
   /** How many panes the window shows. */
   panes: number;
-  /** Every offline banner on the page, with the pane it sits in. */
-  overlays: { paneId: string | null; hostId: string | null; state: string | null }[];
+  /**
+   * Every offline banner on the page, with the pane it sits in and whether
+   * xterm is mounted beside it (the banner and the terminal's container share
+   * a parent in TerminalPane; xterm's open() puts its `.xterm` element there).
+   */
+  overlays: { paneId: string | null; hostId: string | null; state: string | null; terminal: boolean }[];
 }
 
 /**
@@ -78,18 +93,28 @@ export const SMOKE_PROBE_SCRIPT = `({
     paneId: el.closest('[data-pane-id]')?.getAttribute('data-pane-id') ?? null,
     hostId: el.getAttribute('data-host-id'),
     state: el.getAttribute('data-state'),
+    terminal: (el.parentElement?.querySelector('.xterm') ?? null) !== null,
   })),
 })`;
 
 /** The states a host that refuses connections moves between. */
 const OFFLINE_STATES: readonly string[] = ['connecting', 'reconnecting'];
 
-export type SmokeFailReason = 'renderer-crashed' | 'preload-api-missing' | 'preload-not-sandboxed' | 'no-offline-pane';
+export type SmokeFailReason =
+  | 'renderer-crashed'
+  | 'preload-api-missing'
+  | 'preload-not-sandboxed'
+  | 'no-offline-pane'
+  | 'no-terminal-mounted'
+  | 'no-terminal-create';
+
+/** What a look that is not yet a pass still lacks: the reason the run fails with if it never comes. */
+export type SmokeMissing = Extract<SmokeFailReason, 'no-offline-pane' | 'no-terminal-mounted' | 'no-terminal-create'>;
 
 export type SmokeVerdict =
-  | { kind: 'pass'; paneId: string; state: string }
+  | { kind: 'pass'; paneId: string; state: string; creates: string[] }
   | { kind: 'fail'; reason: SmokeFailReason; detail: string }
-  | { kind: 'wait'; seen: string };
+  | { kind: 'wait'; missing: SmokeMissing; seen: string; pane?: { paneId: string; state: string } };
 
 export interface SmokeObservation {
   /** A load failure or renderer crash main saw, or null. */
@@ -98,32 +123,44 @@ export interface SmokeObservation {
   probe: RendererProbe | null;
   /** The id the seeded host was saved under, or null when it was not saved. */
   hostId: string | null;
+  /** The terminals the seeded host's client in main was asked to open and still holds. */
+  creates: readonly string[];
 }
 
 /**
  * The whole pass/fail decision, from one look at the app. Pass: a pane shows
- * the seeded host's offline banner. Fail: the renderer is gone, or the preload
+ * the seeded host's offline banner, xterm is mounted under it, and the host's
+ * client holds a terminal create. Fail: the renderer is gone, or the preload
  * API is absent or unsandboxed (both settled once the page has loaded, so no
- * waiting helps). Anything else is `wait`, with what the window showed, which
- * becomes the timeout's message.
+ * waiting helps). Anything else is `wait`: the banner renders before the
+ * terminal mounts, and the terminal mounts before its create crosses to main,
+ * so each of the three may simply not have happened yet. A `wait` names the
+ * first one still missing (the reason a timeout fails with) and what the
+ * window showed (the timeout's message).
  */
 export function judgeSmoke(obs: SmokeObservation): SmokeVerdict {
   if (obs.failure) return { kind: 'fail', reason: 'renderer-crashed', detail: obs.failure };
   const p = obs.probe;
-  if (!p) return { kind: 'wait', seen: 'the page did not answer' };
+  if (!p) return { kind: 'wait', missing: 'no-offline-pane', seen: 'the page did not answer' };
   if (!p.bridge) return { kind: 'fail', reason: 'preload-api-missing', detail: 'window.remotea.remoteHosts is not there: the preload did not run or did not expose its API' };
   // The window is built with sandbox: true (security-policy.ts). A preload
   // that is not sandboxed means that setting regressed in the shipped app.
   if (!p.sandboxed) return { kind: 'fail', reason: 'preload-not-sandboxed', detail: 'process.sandboxed !== true in the preload' };
   const hit = obs.hostId === null ? undefined : p.overlays.find((o) => o.hostId === obs.hostId && o.paneId !== null && o.state !== null && OFFLINE_STATES.includes(o.state));
-  if (hit) return { kind: 'pass', paneId: hit.paneId as string, state: hit.state as string };
+  const pane = hit ? { paneId: hit.paneId as string, state: hit.state as string } : undefined;
+  if (pane && hit?.terminal && obs.creates.length > 0) return { kind: 'pass', ...pane, creates: [...obs.creates] };
   const seen = [
     ...(obs.hostId === null ? ['the seeded host was not saved'] : []),
     ...(p.connectScreen ? ['connect screen'] : []),
     `${p.panes} ${p.panes === 1 ? 'pane' : 'panes'}`,
     p.overlays.length ? `overlays: ${p.overlays.map((o) => `${o.hostId}=${o.state}`).join(', ')}` : 'no offline overlay',
   ];
-  return { kind: 'wait', seen: seen.join(', ') };
+  if (!hit || !pane) return { kind: 'wait', missing: 'no-offline-pane', seen: seen.join(', ') };
+  seen.push(
+    hit.terminal ? 'terminal mounted' : 'no terminal mounted under the banner',
+    `${obs.creates.length} ${obs.creates.length === 1 ? 'create' : 'creates'} at the host`,
+  );
+  return { kind: 'wait', missing: hit.terminal ? 'no-terminal-create' : 'no-terminal-mounted', pane, seen: seen.join(', ') };
 }
 
 export interface SmokeStep {
@@ -142,6 +179,12 @@ export interface SmokeDeps {
   rendererFailure(): string | null;
   /** The id the seeded host was saved under, or null when it was not saved. */
   seededHostId(): string | null;
+  /**
+   * The ids of the terminals the seeded host's client was asked to open and
+   * still holds, waiting for the host. Only a terminal create that came through
+   * the create IPC handler and TerminalRouter puts one there.
+   */
+  hostCreates(): readonly string[];
   /** Runs SMOKE_PROBE_SCRIPT in the page. */
   probeRenderer(): Promise<RendererProbe>;
 }
@@ -157,6 +200,8 @@ export interface SmokeRunResult {
   /** The pane that showed the seeded host offline, and the state it showed. */
   paneId?: string;
   state?: string;
+  /** The terminals whose create reached the seeded host's client. */
+  creates?: string[];
 }
 
 const POLL_MS = 250;
@@ -188,15 +233,17 @@ export async function runSmoke(deps: SmokeDeps, opts: { timeoutMs: number }): Pr
   };
 
   /** Look until `done` accepts what was seen; a `fail` verdict or the deadline fails the step. */
-  const until = async <T>(done: (v: SmokeVerdict, answered: boolean) => T | undefined): Promise<T> => {
+  const until = async <T>(done: (v: Exclude<SmokeVerdict, { kind: 'fail' }>, answered: boolean) => T | undefined): Promise<T> => {
     for (;;) {
       const probe = deps.rendererFailure() ? null : await deps.probeRenderer().catch(() => null);
-      const v = judgeSmoke({ failure: deps.rendererFailure(), probe, hostId: deps.seededHostId() });
+      const v = judgeSmoke({ failure: deps.rendererFailure(), probe, hostId: deps.seededHostId(), creates: deps.hostCreates() });
       if (v.kind === 'fail') throw new SmokeFailure(v.reason, v.detail);
       const value = done(v, probe !== null);
       if (value !== undefined) return value;
       if (deps.now() >= deadline) {
-        throw new SmokeFailure('no-offline-pane', `timed out after ${opts.timeoutMs} ms (last seen: ${v.kind === 'wait' ? v.seen : 'the offline pane'})`);
+        throw v.kind === 'wait'
+          ? new SmokeFailure(v.missing, `timed out after ${opts.timeoutMs} ms (last seen: ${v.seen})`)
+          : new SmokeFailure('no-offline-pane', `timed out after ${opts.timeoutMs} ms`);
       }
       await deps.sleep(POLL_MS);
     }
@@ -222,12 +269,19 @@ export async function runSmoke(deps: SmokeDeps, opts: { timeoutMs: number }): Pr
       return { value: undefined, detail: 'sandboxed' };
     });
 
-    const hit = await step('offline-pane', async () => {
-      const pass = await until((v) => (v.kind === 'pass' ? v : undefined));
-      return { value: pass, detail: `pane ${pass.paneId}, host ${deps.seededHostId()} ${pass.state}` };
+    // A pane shows the seeded host's offline banner.
+    await step('offline-pane', async () => {
+      const pane = await until((v) => (v.kind === 'pass' ? { paneId: v.paneId, state: v.state } : v.pane));
+      return { value: undefined, detail: `pane ${pane.paneId}, host ${deps.seededHostId()} ${pane.state}` };
     });
 
-    return { ok: true, durationMs: deps.now() - start, steps, hostId: deps.seededHostId() ?? undefined, paneId: hit.paneId, state: hit.state };
+    // xterm is mounted under that banner and its create is at the host's client.
+    const hit = await step('terminal-create', async () => {
+      const pass = await until((v) => (v.kind === 'pass' ? v : undefined));
+      return { value: pass, detail: `terminal mounted in pane ${pass.paneId}, create at the host for ${pass.creates.join(', ')}` };
+    });
+
+    return { ok: true, durationMs: deps.now() - start, steps, hostId: deps.seededHostId() ?? undefined, paneId: hit.paneId, state: hit.state, creates: hit.creates };
   } catch (err) {
     const failed = err instanceof StepFailed ? steps[steps.length - 1] : undefined;
     return {

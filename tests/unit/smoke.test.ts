@@ -13,6 +13,7 @@ import {
   runSmoke,
   type RendererProbe,
   type SmokeDeps,
+  type SmokeObservation,
 } from '../../src/main/smoke';
 
 describe('parseSmokeArgs', () => {
@@ -42,70 +43,103 @@ describe('parseSmokeArgs', () => {
 });
 
 const HOST = 'smoke-offline';
+const SURF = 'surf-1';
 
-/** What the renderer shows once the pane on the seeded host is up. */
+/** What the renderer shows once the pane on the seeded host is up and its terminal is mounted. */
 function probe(over: Partial<RendererProbe> = {}): RendererProbe {
-  return { bridge: true, sandboxed: true, connectScreen: false, panes: 1, overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting' }], ...over };
+  return { bridge: true, sandboxed: true, connectScreen: false, panes: 1, overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting', terminal: true }], ...over };
+}
+
+/** One look at an app where everything the check wants is there. */
+function look(over: Partial<SmokeObservation> = {}): SmokeObservation {
+  return { failure: null, probe: probe(), hostId: HOST, creates: [SURF], ...over };
 }
 
 describe('judgeSmoke', () => {
-  it('passes when a pane shows the seeded host reconnecting or connecting', () => {
-    expect(judgeSmoke({ failure: null, probe: probe(), hostId: HOST }))
-      .toEqual({ kind: 'pass', paneId: 'pane-1', state: 'reconnecting' });
-    expect(judgeSmoke({ failure: null, probe: probe({ overlays: [{ paneId: 'pane-7', hostId: HOST, state: 'connecting' }] }), hostId: HOST }))
-      .toEqual({ kind: 'pass', paneId: 'pane-7', state: 'connecting' });
+  it('passes when a pane shows the seeded host offline over a mounted terminal whose create reached the host', () => {
+    expect(judgeSmoke(look())).toEqual({ kind: 'pass', paneId: 'pane-1', state: 'reconnecting', creates: [SURF] });
+    expect(judgeSmoke(look({ probe: probe({ overlays: [{ paneId: 'pane-7', hostId: HOST, state: 'connecting', terminal: true }] }) })))
+      .toEqual({ kind: 'pass', paneId: 'pane-7', state: 'connecting', creates: [SURF] });
   });
 
   it('keeps waiting on an overlay for another host, another state, or no pane', () => {
     const waits = [
-      probe({ overlays: [{ paneId: 'pane-1', hostId: 'someone-else', state: 'reconnecting' }] }),
-      probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'auth-failed' }] }),
-      probe({ overlays: [{ paneId: null, hostId: HOST, state: 'reconnecting' }] }),
+      probe({ overlays: [{ paneId: 'pane-1', hostId: 'someone-else', state: 'reconnecting', terminal: true }] }),
+      probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'auth-failed', terminal: true }] }),
+      probe({ overlays: [{ paneId: null, hostId: HOST, state: 'reconnecting', terminal: true }] }),
       probe({ panes: 0, overlays: [], connectScreen: true }),
     ];
-    for (const p of waits) expect(judgeSmoke({ failure: null, probe: p, hostId: HOST }).kind).toBe('wait');
+    for (const p of waits) expect(judgeSmoke(look({ probe: p }))).toMatchObject({ kind: 'wait', missing: 'no-offline-pane' });
     // The renderer did not answer this time: not evidence of anything yet.
-    expect(judgeSmoke({ failure: null, probe: null, hostId: HOST }).kind).toBe('wait');
+    expect(judgeSmoke(look({ probe: null }))).toMatchObject({ kind: 'wait', missing: 'no-offline-pane' });
     // The host was never saved, so no overlay can be the seeded host's.
-    expect(judgeSmoke({ failure: null, probe: probe(), hostId: null }).kind).toBe('wait');
+    expect(judgeSmoke(look({ hostId: null }))).toMatchObject({ kind: 'wait', missing: 'no-offline-pane' });
+  });
+
+  it('does not pass on the offline banner alone: the pane must hold a mounted terminal', () => {
+    const v = judgeSmoke(look({ probe: probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting', terminal: false }] }) }));
+    expect(v).toEqual({
+      kind: 'wait',
+      missing: 'no-terminal-mounted',
+      pane: { paneId: 'pane-1', state: 'reconnecting' },
+      seen: `1 pane, overlays: ${HOST}=reconnecting, no terminal mounted under the banner, 1 create at the host`,
+    });
+  });
+
+  it('does not pass until a terminal create for the seeded host reached its client', () => {
+    expect(judgeSmoke(look({ creates: [] }))).toEqual({
+      kind: 'wait',
+      missing: 'no-terminal-create',
+      pane: { paneId: 'pane-1', state: 'reconnecting' },
+      seen: `1 pane, overlays: ${HOST}=reconnecting, terminal mounted, 0 creates at the host`,
+    });
   });
 
   it('says what the window showed while it waits', () => {
-    const v = judgeSmoke({ failure: null, probe: probe({ panes: 0, overlays: [], connectScreen: true }), hostId: HOST });
-    expect(v).toEqual({ kind: 'wait', seen: 'connect screen, 0 panes, no offline overlay' });
-    const other = judgeSmoke({ failure: null, probe: probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'auth-failed' }] }), hostId: HOST });
-    expect(other).toEqual({ kind: 'wait', seen: `1 pane, overlays: ${HOST}=auth-failed` });
-    expect(judgeSmoke({ failure: null, probe: probe({ panes: 0, overlays: [] }), hostId: null }))
-      .toEqual({ kind: 'wait', seen: 'the seeded host was not saved, 0 panes, no offline overlay' });
+    const v = judgeSmoke(look({ probe: probe({ panes: 0, overlays: [], connectScreen: true }), creates: [] }));
+    expect(v).toEqual({ kind: 'wait', missing: 'no-offline-pane', seen: 'connect screen, 0 panes, no offline overlay' });
+    const other = judgeSmoke(look({ probe: probe({ overlays: [{ paneId: 'pane-1', hostId: HOST, state: 'auth-failed', terminal: true }] }) }));
+    expect(other).toEqual({ kind: 'wait', missing: 'no-offline-pane', seen: `1 pane, overlays: ${HOST}=auth-failed` });
+    expect(judgeSmoke(look({ probe: probe({ panes: 0, overlays: [] }), hostId: null, creates: [] })))
+      .toEqual({ kind: 'wait', missing: 'no-offline-pane', seen: 'the seeded host was not saved, 0 panes, no offline overlay' });
   });
 
   it('fails on a renderer crash, naming it, even when a stale probe looks fine', () => {
-    expect(judgeSmoke({ failure: 'render-process-gone crashed (exit 5)', probe: probe(), hostId: HOST }))
+    expect(judgeSmoke(look({ failure: 'render-process-gone crashed (exit 5)' })))
       .toEqual({ kind: 'fail', reason: 'renderer-crashed', detail: 'render-process-gone crashed (exit 5)' });
   });
 
   it('fails when the preload API is absent', () => {
-    const v = judgeSmoke({ failure: null, probe: probe({ bridge: false, sandboxed: false, panes: 0, overlays: [] }), hostId: HOST });
+    const v = judgeSmoke(look({ probe: probe({ bridge: false, sandboxed: false, panes: 0, overlays: [] }) }));
     expect(v.kind).toBe('fail');
     expect(v).toMatchObject({ reason: 'preload-api-missing' });
   });
 
   it('fails when the preload is not sandboxed', () => {
-    expect(judgeSmoke({ failure: null, probe: probe({ sandboxed: false }), hostId: HOST })).toMatchObject({ kind: 'fail', reason: 'preload-not-sandboxed' });
+    expect(judgeSmoke(look({ probe: probe({ sandboxed: false }) }))).toMatchObject({ kind: 'fail', reason: 'preload-not-sandboxed' });
   });
 });
 
-/** A fake app with a virtual clock: a window that loads, then a pane on the seeded host. */
+/**
+ * A fake app with a virtual clock: a window that loads, then a pane on the
+ * seeded host, then the terminal mounted in it, then its create at the host.
+ */
 function fakeApp(over: Partial<{
   loadFails: string;
   probeAnswersAfterMs: number;
   bridge: boolean;
   sandboxed: boolean;
   paneAfterMs: number | null;
+  terminalAfterMs: number | null;
+  createAfterMs: number | null;
   crashAtMs: number | null;
   hostId: string | null;
 }> = {}) {
-  const o = { loadFails: '', probeAnswersAfterMs: 500, bridge: true, sandboxed: true, paneAfterMs: 5000 as number | null, crashAtMs: null as number | null, hostId: HOST as string | null, ...over };
+  const o = {
+    loadFails: '', probeAnswersAfterMs: 500, bridge: true, sandboxed: true,
+    paneAfterMs: 5000 as number | null, terminalAfterMs: 5500 as number | null, createAfterMs: 6000 as number | null,
+    crashAtMs: null as number | null, hostId: HOST as string | null, ...over,
+  };
   let t = 0;
   const deps: SmokeDeps = {
     now: () => t,
@@ -113,25 +147,29 @@ function fakeApp(over: Partial<{
     waitForWindowLoad: async () => { if (o.loadFails) throw new Error(o.loadFails); t += 100; },
     rendererFailure: () => (o.crashAtMs !== null && t >= o.crashAtMs ? 'render-process-gone crashed (exit 5)' : null),
     seededHostId: () => o.hostId,
+    hostCreates: () => (o.createAfterMs !== null && t >= o.createAfterMs ? [SURF] : []),
     probeRenderer: async (): Promise<RendererProbe> => {
       if (t < o.probeAnswersAfterMs) throw new Error('Script failed to execute');
       const up = o.paneAfterMs !== null && t >= o.paneAfterMs;
-      return { bridge: o.bridge, sandboxed: o.sandboxed, connectScreen: false, panes: up ? 1 : 0, overlays: up ? [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting' }] : [] };
+      const terminal = o.terminalAfterMs !== null && t >= o.terminalAfterMs;
+      return { bridge: o.bridge, sandboxed: o.sandboxed, connectScreen: false, panes: up ? 1 : 0, overlays: up ? [{ paneId: 'pane-1', hostId: HOST, state: 'reconnecting', terminal }] : [] };
     },
   };
   return { deps };
 }
 
 describe('runSmoke', () => {
-  it('passes through every step once the pane on the seeded host shows it offline', async () => {
+  it('passes through every step once the terminal on the seeded host is mounted and its create is at the host', async () => {
     const { deps } = fakeApp();
     const r = await runSmoke(deps, { timeoutMs: 90_000 });
     expect(r.ok).toBe(true);
-    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([['window-load', true], ['renderer-bridge', true], ['offline-pane', true]]);
-    expect(r).toMatchObject({ hostId: HOST, paneId: 'pane-1', state: 'reconnecting' });
+    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([['window-load', true], ['renderer-bridge', true], ['offline-pane', true], ['terminal-create', true]]);
+    expect(r).toMatchObject({ hostId: HOST, paneId: 'pane-1', state: 'reconnecting', creates: [SURF] });
     expect(r.error).toBeUndefined();
-    expect(r.durationMs).toBeGreaterThanOrEqual(5000);
-    expect(r.durationMs).toBeLessThan(6000);
+    // Not when the banner appeared (5000 ms), but when the create arrived.
+    expect(r.durationMs).toBeGreaterThanOrEqual(6000);
+    expect(r.durationMs).toBeLessThan(7000);
+    expect(r.steps[2].ms).toBeLessThan(5500);
   });
 
   it('fails on a preload/load error, naming it', async () => {
@@ -165,6 +203,26 @@ describe('runSmoke', () => {
     expect(r.ok).toBe(false);
     expect(r.reason).toBe('no-offline-pane');
     expect(r.error).toBe('offline-pane: no-offline-pane: timed out after 20000 ms (last seen: 0 panes, no offline overlay)');
+    expect(r.durationMs).toBeLessThanOrEqual(20_000 + 250);
+  });
+
+  it('fails within its budget when the banner shows but no terminal is ever mounted under it', async () => {
+    const { deps } = fakeApp({ terminalAfterMs: null });
+    const r = await runSmoke(deps, { timeoutMs: 20_000 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('no-terminal-mounted');
+    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([['window-load', true], ['renderer-bridge', true], ['offline-pane', true], ['terminal-create', false]]);
+    expect(r.error).toBe(`terminal-create: no-terminal-mounted: timed out after 20000 ms (last seen: 1 pane, overlays: ${HOST}=reconnecting, no terminal mounted under the banner, 1 create at the host)`);
+    expect(r.durationMs).toBeLessThanOrEqual(20_000 + 250);
+  });
+
+  it('fails within its budget when the banner and terminal show but no create ever reaches the host', async () => {
+    const { deps } = fakeApp({ createAfterMs: null });
+    const r = await runSmoke(deps, { timeoutMs: 20_000 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('no-terminal-create');
+    expect(r.steps.map((s) => [s.name, s.ok])).toEqual([['window-load', true], ['renderer-bridge', true], ['offline-pane', true], ['terminal-create', false]]);
+    expect(r.error).toBe(`terminal-create: no-terminal-create: timed out after 20000 ms (last seen: 1 pane, overlays: ${HOST}=reconnecting, terminal mounted, 0 creates at the host)`);
     expect(r.durationMs).toBeLessThanOrEqual(20_000 + 250);
   });
 
@@ -203,6 +261,11 @@ describe('smoke wiring', () => {
       // The probe types nothing, so there is no terminal screen to show.
       expect(script).not.toContain('screenTail');
     }
+  });
+
+  it('counts the creates the seeded host\'s own client holds, which only the create IPC path adds to', () => {
+    const index = fs.readFileSync(path.join(repo, 'src/main/index.ts'), 'utf8');
+    expect(index).toMatch(/hostCreates: \(\) => \{[^}]*remoteHosts\.client\(hostId\)\?\.restoringIds\(\)/);
   });
 
   it('is run by the Windows smoke workflow on the unpacked build and the installer', () => {

@@ -182,9 +182,10 @@ The packaged smoke workflow (`.github/workflows/smoke.yml`) runs on that tag too
 
 - opens the main window
 - checks that the sandboxed preload bridge loaded
-- waits for the renderer's first local terminal to get a PTY
-- types `echo smoke-ok`
-- reads `smoke-ok` back out of the terminal's screen buffer
+- waits for the first pane to show the connecting state for a host that is seeded for the run and cannot be reached
+- checks that a terminal is mounted in that pane and that its create request reached the host's client
+
+No session server is involved, so the run does not prove that a terminal connects or prints.
 
 A `--smoke` run uses its own instance (`%APPDATA%\remotea-smoke…`) and skips the updater. The results and app logs are uploaded as the `windows-smoke` artifact. To run it by hand on Windows, after `npm run build`:
 
@@ -192,7 +193,7 @@ A `--smoke` run uses its own instance (`%APPDATA%\remotea-smoke…`) and skips t
 pwsh scripts/smoke-windows.ps1 -Exe release\win-unpacked\remotea.exe -Out smoke\result.json
 ```
 
-The same workflow's `smoke-macos` job builds an ad-hoc signed Apple silicon app (`npx electron-builder --mac dir`) on a `macos-15` runner and runs the same self-test on its binary with `scripts/smoke-mac.sh`. The result, the app's logs and any crash reports are uploaded as the `macos-smoke` artifact. This checks only that the app starts and a terminal answers on a Mac; there is no installable Mac build yet.
+The same workflow's `smoke-macos` job builds an ad-hoc signed Apple silicon app (`npx electron-builder --mac dir`) on a `macos-15` runner and runs the same self-test on its binary with `scripts/smoke-mac.sh`. The result, the app's logs and any crash reports are uploaded as the `macos-smoke` artifact. This checks only that the app starts and asks for a terminal on a Mac; there is no installable Mac build yet.
 
 The window's privileges (sandbox, CSP, permissions, `openExternal`) are audited in [docs/remotea/desktop-security.md](docs/remotea/desktop-security.md).
 

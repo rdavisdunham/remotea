@@ -774,8 +774,9 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
       console.error('[smoke] could not write the result:', err);
     }
     console.log(`[smoke] ${code === 0 ? 'PASS' : 'FAIL'} -> ${outFile}`);
-    // No terminal runs on this computer and the seeded host never connected,
-    // so there is nothing to wait for: leave at once.
+    // No terminal runs on this computer and the seeded host never connected
+    // (its create is still waiting in the host's client), so there is nothing
+    // to wait for: leave at once.
     logDiagnostic('exit', { via: 'app.exit', reason: 'smoke', code });
     app.exit(code);
   };
@@ -795,6 +796,7 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
   wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => { if (isMainFrame) fail(`did-fail-load ${code} ${desc} ${url}`); });
   wc.on('render-process-gone', (_e, d) => fail(`render-process-gone ${d.reason} (exit ${d.exitCode})`));
 
+  const seededHostId = () => remoteHosts.list().find((h) => h.url === SMOKE_HOST.url)?.id ?? null;
   const result = await runSmoke({
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -805,7 +807,11 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
       wc.once('did-finish-load', () => resolve());
     }),
     rendererFailure: () => loadFailure,
-    seededHostId: () => remoteHosts.list().find((h) => h.url === SMOKE_HOST.url)?.id ?? null,
+    seededHostId,
+    // A terminal the host's client was asked to open stays unconfirmed for as
+    // long as the host does not answer. Only the create IPC handler, through
+    // TerminalRouter.create, asks a client to open one.
+    hostCreates: () => { const hostId = seededHostId(); return hostId === null ? [] : remoteHosts.client(hostId)?.restoringIds() ?? []; },
     probeRenderer: () => wc.executeJavaScript(SMOKE_PROBE_SCRIPT) as Promise<RendererProbe>,
   }, { timeoutMs: opts.timeoutMs });
 
