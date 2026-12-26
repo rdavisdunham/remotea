@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { readFileSync } from 'node:fs';
-import { SETTINGS_GROUPS, searchSettings } from '../../src/renderer/components/Settings/settings-navigation';
+import { SETTINGS_GROUPS, resolveSettingsSection, searchSettings } from '../../src/renderer/components/Settings/settings-navigation';
 import { SETTINGS_SEARCH_TERMS, PREFERENCE_FIELDS } from '../../src/renderer/components/Settings/settings-search-index';
 import { en } from '../../src/renderer/i18n/locales/en';
 import { makeT } from '../../src/renderer/i18n/core';
@@ -9,11 +9,18 @@ import { SHORTCUT_TABLE } from '../../src/renderer/shortcuts';
 import { boundedInteger, canAddScheme, isValidStartUrl } from '../../src/renderer/components/Settings/settings-validation';
 
 describe('settings navigation compatibility and discovery', () => {
-  it('retains every legacy destination once, within nine groups', () => {
-    expect(SETTINGS_GROUPS).toHaveLength(9);
+  it('retains every legacy destination once, within eight groups', () => {
+    expect(SETTINGS_GROUPS).toHaveLength(8);
     const sections = SETTINGS_GROUPS.flatMap(group => [...group.sections]);
     expect(new Set(sections).size).toBe(sections.length);
-    expect(sections).toEqual(expect.arrayContaining(['General', 'Hosts', 'Sidebar', 'Workspace', 'Terminal', 'Prompts', 'Notifications', 'Browser', 'Profiles', 'Shortcuts', 'Remote', 'Changelog', 'Help', 'Agents']));
+    expect(sections).toEqual(expect.arrayContaining(['General', 'Hosts', 'Sidebar', 'Workspace', 'Terminal', 'Prompts', 'Notifications', 'Profiles', 'Shortcuts', 'Remote', 'Changelog', 'Help', 'Agents']));
+  });
+  it('opens on the default section when asked for the removed Browser section', () => {
+    const sections: string[] = SETTINGS_GROUPS.flatMap(group => [...group.sections]);
+    expect(sections).not.toContain('Browser');
+    expect(resolveSettingsSection('Browser')).toBe('Terminal');
+    expect(resolveSettingsSection('Hosts')).toBe('Hosts');
+    expect(resolveSettingsSection(undefined)).toBe('Terminal');
   });
   it('finds the Dani section (section ID Tea) by its name, its old name, and provider and credential settings', () => {
     for (const query of ['Dani', 'Tea', 'API key', 'Anthropic', 'OpenAI', 'base URL', 'background models']) {
@@ -35,10 +42,10 @@ describe('settings navigation compatibility and discovery', () => {
       for (const field of fields) expect(searchSettings(field).length).toBeGreaterThan(0);
       count += fields.length;
     }
-    expect(count).toBe(90);
+    expect(count).toBe(83);
   });
   it('finds all shortcuts by shared action ID and human label', () => {
-    expect(Object.keys(SHORTCUT_TABLE)).toHaveLength(63);
+    expect(Object.keys(SHORTCUT_TABLE)).toHaveLength(60);
     for (const [id, entry] of Object.entries(SHORTCUT_TABLE)) {
       expect(searchSettings(id)).toContain('Shortcuts');
       expect(searchSettings(entry.label)).toContain('Shortcuts');

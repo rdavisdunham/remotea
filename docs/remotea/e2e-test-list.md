@@ -73,11 +73,6 @@ Do these first, in this order. Quit remotea from the tray before starting.
 3. The Git view on a repository with several worktrees, a conflict and a long history: Branch compare, "Go to terminal", and a narrow split.
 4. Light theme: the Git view and the Diff tab.
 
-## 11. Browser panel
-
-1. Open the browser panel. It starts on your Start page or a blank page, never on the wmux GitHub page.
-2. Drag a browser tab to another pane.
-
 ## Dropped from this list
 
-The legacy orchestrator was removed, so nothing here tests it.
+The legacy orchestrator was removed, so nothing here tests it. The built-in browser panel was removed too; links open in the system browser.

@@ -17,7 +17,6 @@ export const ko: Translation = {
   'settings.tab.workspace': '작업 공간',
   'settings.tab.terminal': '터미널',
   'settings.tab.notifications': '알림',
-  'settings.tab.browser': '브라우저',
   'settings.tab.shortcuts': '단축키',
   // 설정 — 일반 패널
   'settings.general.languageSection': '언어',
@@ -149,7 +148,6 @@ export const ko: Translation = {
   'markdown.discardAndClose': '버리고 닫기',
   // SplitPane — 기본 탭 이름 (surface-label.ts)
   'surfaceLabel.terminal': '터미널',
-  'surfaceLabel.browser': '브라우저',
   'surfaceLabel.markdown': '마크다운',
   'surfaceLabel.diff': '변경 사항',
   'surfaceLabel.code': '코드',
@@ -181,7 +179,6 @@ export const ko: Translation = {
   'tutorial.step.splitPanes.title': '창 분할',
   'tutorial.step.surfaceTabs.body':
     '각 창은 터미널, 브라우저 패널, 마크다운 보기 등 여러 탭을 가질 수 있습니다. 탭을 창 사이로 끌어 옮겨 재배치하고, Ctrl+T로 새 탭을 만드세요.',
-  'tutorial.step.browserPanel.title': '브라우저 패널',
   'tutorial.step.notifications.title': '알림',
   'tutorial.step.allSet.title': '준비가 끝났습니다',
   // 사이드바 — 작업 공간 행: 도구별 활동 표시
@@ -223,19 +220,6 @@ export const ko: Translation = {
   'sessionMenu.hoursAgo': '{count}시간 전',
   'sessionMenu.daysAgo': '{count}일 전',
   'sessionMenu.overwrite': '"{name}"에 덮어쓰기',
-  // 설정 — 브라우저 패널
-  'settings.browser.searchSection': '검색',
-  'settings.browser.defaultSearchEngine': '기본 검색 엔진',
-  'settings.browser.startupSection': '시작',
-  'settings.browser.openOnStartup': '시작할 때 브라우저 패널 열기',
-  'settings.browser.linksSection': '링크',
-  'settings.browser.openLinksExternally': '시스템 브라우저에서 링크 열기',
-  'settings.browser.openLinksExternallyHint': '터미널과 마크다운에서 클릭한 링크를 remotea 패널 대신 기본 브라우저에서 엽니다. Ctrl+클릭은 항상 반대로 동작합니다.',
-  'settings.browser.devToolsSection': '개발자 도구',
-  'settings.browser.devToolsIcon': '개발자 도구 아이콘',
-  'settings.browser.devToolsIcon.default': '기본',
-  'settings.browser.devToolsIcon.compact': '간략하게',
-  'settings.browser.devToolsIcon.hidden': '숨김',
   // 설정 — 알림 패널
   'settings.notifications.alertsSection': '알림',
   'settings.notifications.toast': '토스트 알림 표시',
@@ -274,8 +258,6 @@ export const ko: Translation = {
   'shortcutAction.renameWorkspace': '작업 공간 이름 변경',
   'shortcutAction.splitRight': '오른쪽으로 분할',
   'shortcutAction.splitDown': '아래로 분할',
-  'shortcutAction.splitBrowserRight': '브라우저를 오른쪽으로 분할',
-  'shortcutAction.splitBrowserDown': '브라우저를 아래로 분할',
   'shortcutAction.toggleZoom': '확대 전환',
   'shortcutAction.focusLeft': '왼쪽 창으로 이동',
   'shortcutAction.focusRight': '오른쪽 창으로 이동',
@@ -288,7 +270,6 @@ export const ko: Translation = {
   'shortcutAction.jumpToUnread': '읽지 않은 알림으로 이동',
   'shortcutAction.showNotifications': '알림 보기',
   'shortcutAction.flashFocused': '현재 창 깜빡이기',
-  'shortcutAction.openBrowser': '브라우저 열기',
   'shortcutAction.browserDevTools': '브라우저 개발자 도구',
   'shortcutAction.browserConsole': '브라우저 콘솔',
   'shortcutAction.find': '찾기',
@@ -364,7 +345,7 @@ export const ko: Translation = {
   'settings.quickLaunch.hintPart2':
     ' 드롭다운에 표시되는 원클릭 탭 프리셋입니다. 터미널 프로필은 셸을 지정하고 원하는 디렉터리로 자동 ',
   'settings.quickLaunch.hintPart3':
-    ' 한 뒤 시작 명령을 실행할 수 있으며, 브라우저 프로필은 고정된 URL을 엽니다. 프로젝트별 프로필은 작업 공간 루트에 커밋한',
+    ' 한 뒤 시작 명령을 실행할 수 있습니다. 프로젝트별 프로필은 작업 공간 루트에 커밋한',
   'settings.quickLaunch.hintPart4': ' 파일에 둘 수도 있습니다.',
   'settings.quickLaunch.importFromWT': 'Windows Terminal에서 가져오기',
   'settings.quickLaunch.noWTProfiles': 'Windows Terminal 프로필을 찾을 수 없습니다.',
@@ -379,7 +360,6 @@ export const ko: Translation = {
   'settings.quickLaunch.shellPlaceholder': '셸 (선택 사항, 예: pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': '작업 디렉터리 (선택 사항)',
   'settings.quickLaunch.startupCommandsPlaceholder': '시작 명령 (한 줄에 하나씩)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (예: https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ 프로필 추가',
   // 설정 — 단축키 기록
   'settings.shortcutRecorder.pressCombo': '키 조합을 누르세요 (취소하려면 Esc)',
@@ -501,13 +481,6 @@ export const ko: Translation = {
   'confirmClose.cancel': '취소',
   'confirmClose.confirmOne': '세션 닫기',
   'confirmClose.confirmMany': '세션 {count}개 닫기',
-  // 브라우저 패널 — 주소 표시줄
-  'addressBar.back': '뒤로',
-  'addressBar.forward': '앞으로',
-  'addressBar.stop': '중지',
-  'addressBar.reload': '새로 고침',
-  'addressBar.openDevTools': '이 페이지의 개발자 도구 열기',
-  'addressBar.devTools': '개발자 도구',
   // 명령 팔레트 — 사이드바 모드 전환
   'palette.modeTrace': '모드: TRACE — 실시간 회로 사이드바',
   'palette.modeClassic': '모드: 클래식 사이드바',
@@ -543,7 +516,6 @@ export const ko: Translation = {
   'app.agentFinished': '에이전트가 작업을 마쳤습니다',
   'app.sessionSaved': '세션 "{name}"을(를) 저장했습니다',
   'app.expandSidebar': '사이드바 펼치기 (Ctrl+B)',
-  'app.closeBrowserPanel': '브라우저 패널 닫기',
   'app.broadcastInputTooltip': '입력한 내용이 이 작업 공간의 모든 터미널 창에 전송됩니다',
   'app.broadcastInputBanner':
     '입력 브로드캐스트 켜짐 — 모든 창에 입력됩니다 (중지하려면 Ctrl+Alt+B)',

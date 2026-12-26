@@ -13,7 +13,6 @@ export const hi: Translation = {
   'settings.tab.workspace': 'वर्कस्पेस',
   'settings.tab.terminal': 'टर्मिनल',
   'settings.tab.notifications': 'सूचनाएँ',
-  'settings.tab.browser': 'ब्राउज़र',
   'settings.tab.shortcuts': 'शॉर्टकट',
   // सेटिंग्स — सामान्य पैनल
   'settings.general.languageSection': 'भाषा',
@@ -144,7 +143,6 @@ export const hi: Translation = {
   'markdown.discardAndClose': 'छोड़ें और बंद करें',
   // SplitPane — डिफ़ॉल्ट टैब लेबल (surface-label.ts)
   'surfaceLabel.terminal': 'टर्मिनल',
-  'surfaceLabel.browser': 'ब्राउज़र',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'कोड',
@@ -176,7 +174,6 @@ export const hi: Translation = {
   'tutorial.step.splitPanes.title': 'पैन विभाजित करें',
   'tutorial.step.surfaceTabs.body':
     'हर पैन में कई टैब हो सकते हैं — टर्मिनल, ब्राउज़र पैनल या markdown दृश्य। पुनः व्यवस्थित करने के लिए टैब को पैनों के बीच खींचें। Ctrl+T से नए टैब बनाएँ।',
-  'tutorial.step.browserPanel.title': 'ब्राउज़र पैनल',
   'tutorial.step.notifications.title': 'सूचनाएँ',
   'tutorial.step.allSet.title': 'सब तैयार है',
   // साइडबार — वर्कस्पेस पंक्ति: प्रति-टूल गतिविधि लेबल
@@ -217,19 +214,6 @@ export const hi: Translation = {
   'sessionMenu.hoursAgo': '{count} घंटे पहले',
   'sessionMenu.daysAgo': '{count} दिन पहले',
   'sessionMenu.overwrite': '"{name}" अधिलेखित करें',
-  // सेटिंग्स — ब्राउज़र पैनल
-  'settings.browser.searchSection': 'खोज',
-  'settings.browser.defaultSearchEngine': 'डिफ़ॉल्ट खोज इंजन',
-  'settings.browser.startupSection': 'आरंभ',
-  'settings.browser.openOnStartup': 'आरंभ पर ब्राउज़र पैनल खोलें',
-  'settings.browser.linksSection': 'लिंक',
-  'settings.browser.openLinksExternally': 'लिंक सिस्टम ब्राउज़र में खोलें',
-  'settings.browser.openLinksExternallyHint': 'टर्मिनल और मार्कडाउन में क्लिक किए गए लिंक remotea पैनल के बजाय आपके डिफ़ॉल्ट ब्राउज़र में खुलते हैं। Ctrl+क्लिक हमेशा इसका उल्टा करता है।',
-  'settings.browser.devToolsSection': 'डेवलपर टूल',
-  'settings.browser.devToolsIcon': 'DevTools आइकन',
-  'settings.browser.devToolsIcon.default': 'डिफ़ॉल्ट',
-  'settings.browser.devToolsIcon.compact': 'कॉम्पैक्ट',
-  'settings.browser.devToolsIcon.hidden': 'छिपा हुआ',
   // सेटिंग्स — सूचना पैनल
   'settings.notifications.alertsSection': 'अलर्ट',
   'settings.notifications.toast': 'टोस्ट सूचनाएँ दिखाएँ',
@@ -268,8 +252,6 @@ export const hi: Translation = {
   'shortcutAction.renameWorkspace': 'वर्कस्पेस का नाम बदलें',
   'shortcutAction.splitRight': 'दाईं ओर विभाजित करें',
   'shortcutAction.splitDown': 'नीचे विभाजित करें',
-  'shortcutAction.splitBrowserRight': 'ब्राउज़र दाईं ओर विभाजित करें',
-  'shortcutAction.splitBrowserDown': 'ब्राउज़र नीचे विभाजित करें',
   'shortcutAction.toggleZoom': 'ज़ूम टॉगल करें',
   'shortcutAction.focusLeft': 'बाईं ओर फ़ोकस करें',
   'shortcutAction.focusRight': 'दाईं ओर फ़ोकस करें',
@@ -282,7 +264,6 @@ export const hi: Translation = {
   'shortcutAction.jumpToUnread': 'अपठित पर जाएँ',
   'shortcutAction.showNotifications': 'सूचनाएँ दिखाएँ',
   'shortcutAction.flashFocused': 'फ़ोकसित पैन फ़्लैश करें',
-  'shortcutAction.openBrowser': 'ब्राउज़र खोलें',
   'shortcutAction.browserDevTools': 'ब्राउज़र DevTools',
   'shortcutAction.browserConsole': 'ब्राउज़र कंसोल',
   'shortcutAction.find': 'खोजें',
@@ -356,7 +337,7 @@ export const hi: Translation = {
   'settings.quickLaunch.hintPart2':
     ' ड्रॉपडाउन में दिखने वाले वन-क्लिक टैब प्रीसेट। टर्मिनल प्रोफ़ाइल शेल चुन सकती है और डायरेक्टरी में स्वतः ',
   'settings.quickLaunch.hintPart3':
-    ' प्रवेश करके स्टार्टअप कमांड चला सकती है; ब्राउज़र प्रोफ़ाइल एक निश्चित URL खोलती है। प्रोजेक्ट-विशिष्ट प्रोफ़ाइल वर्कस्पेस रूट पर एक संस्करण-नियंत्रित',
+    ' प्रवेश करके स्टार्टअप कमांड चला सकती है। प्रोजेक्ट-विशिष्ट प्रोफ़ाइल वर्कस्पेस रूट पर एक संस्करण-नियंत्रित',
   'settings.quickLaunch.hintPart4': ' फ़ाइल में भी रह सकती हैं।',
   'settings.quickLaunch.importFromWT': 'Windows Terminal से आयात करें',
   'settings.quickLaunch.noWTProfiles': 'कोई Windows Terminal प्रोफ़ाइल नहीं मिली।',
@@ -371,7 +352,6 @@ export const hi: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'शेल (वैकल्पिक, जैसे pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'कार्यशील डायरेक्टरी (वैकल्पिक)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'स्टार्टअप कमांड (प्रति पंक्ति एक)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (जैसे https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ प्रोफ़ाइल जोड़ें',
   // सेटिंग्स — शॉर्टकट रिकॉर्डर
   'settings.shortcutRecorder.pressCombo': 'की कॉम्बो दबाएँ (रद्द करने के लिए Escape)',
@@ -493,13 +473,6 @@ export const hi: Translation = {
   'confirmClose.cancel': 'रद्द करें',
   'confirmClose.confirmOne': 'सत्र बंद करें',
   'confirmClose.confirmMany': '{count} सत्रों को बंद करें',
-  // ब्राउज़र पैनल — एड्रेस बार
-  'addressBar.back': 'पीछे',
-  'addressBar.forward': 'आगे',
-  'addressBar.stop': 'रोकें',
-  'addressBar.reload': 'पुनः लोड करें',
-  'addressBar.openDevTools': 'इस पृष्ठ के लिए DevTools खोलें',
-  'addressBar.devTools': 'DevTools',
   // कमांड पैलेट — साइडबार मोड टॉगल (छूटा हुआ)
   'palette.modeTrace': 'मोड: TRACE — लाइव सर्किट साइडबार',
   'palette.modeClassic': 'मोड: क्लासिक साइडबार',
@@ -535,7 +508,6 @@ export const hi: Translation = {
   'app.agentFinished': 'एजेंट पूर्ण हुआ',
   'app.sessionSaved': 'सत्र "{name}" सहेजा गया',
   'app.expandSidebar': 'साइडबार विस्तृत करें (Ctrl+B)',
-  'app.closeBrowserPanel': 'ब्राउज़र पैनल बंद करें',
   'app.broadcastInputTooltip': 'टाइप किया गया इनपुट इस वर्कस्पेस के हर टर्मिनल पैन को भेजा जाता है',
   'app.broadcastInputBanner': 'इनपुट प्रसारण ON — टाइपिंग सभी पैनों पर जाती है (रोकने के लिए Ctrl+Alt+B)',
   // वर्कस्पेस स्टोर — बिना शीर्षक वाले नए वर्कस्पेस का डिफ़ॉल्ट शीर्षक

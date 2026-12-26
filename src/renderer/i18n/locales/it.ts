@@ -12,7 +12,6 @@ export const it: Translation = {
   'settings.tab.workspace': 'Area di lavoro',
   'settings.tab.terminal': 'Terminale',
   'settings.tab.notifications': 'Notifiche',
-  'settings.tab.browser': 'Browser',
   'settings.tab.shortcuts': 'Scorciatoie',
   'settings.general.languageSection': 'Lingua',
   'settings.general.language': "Lingua dell'interfaccia",
@@ -133,7 +132,6 @@ export const it: Translation = {
   'markdown.discardAndClose': 'Scarta e chiudi',
   // SplitPane — etichette predefinite delle schede
   'surfaceLabel.terminal': 'Terminale',
-  'surfaceLabel.browser': 'Browser',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -165,7 +163,6 @@ export const it: Translation = {
   'tutorial.step.splitPanes.title': 'Riquadri divisi',
   'tutorial.step.surfaceTabs.body':
     'Ogni riquadro può avere più schede — terminali, pannelli browser o viste markdown. Trascina le schede tra i riquadri per riorganizzarle. Crea nuove schede con Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Pannello browser',
   'tutorial.step.notifications.title': 'Notifiche',
   'tutorial.step.allSet.title': 'Tutto pronto',
   // Sidebar — riga workspace: etichette di attività per strumento
@@ -206,19 +203,6 @@ export const it: Translation = {
   'sessionMenu.hoursAgo': '{count}h fa',
   'sessionMenu.daysAgo': '{count}g fa',
   'sessionMenu.overwrite': 'Sovrascrivi "{name}"',
-  // Impostazioni — Pannello Browser
-  'settings.browser.searchSection': 'Ricerca',
-  'settings.browser.defaultSearchEngine': 'Motore di ricerca predefinito',
-  'settings.browser.startupSection': 'Avvio',
-  'settings.browser.openOnStartup': "Apri il pannello browser all'avvio",
-  'settings.browser.linksSection': 'Collegamenti',
-  'settings.browser.openLinksExternally': 'Apri i collegamenti nel browser di sistema',
-  'settings.browser.openLinksExternallyHint': 'I collegamenti cliccati nei terminali e nel markdown si aprono nel browser predefinito invece che nel pannello remotea. Ctrl+clic fa sempre il contrario.',
-  'settings.browser.devToolsSection': 'Strumenti per sviluppatori',
-  'settings.browser.devToolsIcon': 'Icona DevTools',
-  'settings.browser.devToolsIcon.default': 'Predefinita',
-  'settings.browser.devToolsIcon.compact': 'Compatta',
-  'settings.browser.devToolsIcon.hidden': 'Nascosta',
   // Impostazioni — Pannello Notifiche
   'settings.notifications.alertsSection': 'Avvisi',
   'settings.notifications.toast': 'Mostra notifiche toast',
@@ -257,8 +241,6 @@ export const it: Translation = {
   'shortcutAction.renameWorkspace': "Rinomina l'area di lavoro",
   'shortcutAction.splitRight': 'Dividi a destra',
   'shortcutAction.splitDown': 'Dividi in basso',
-  'shortcutAction.splitBrowserRight': 'Dividi browser a destra',
-  'shortcutAction.splitBrowserDown': 'Dividi browser in basso',
   'shortcutAction.toggleZoom': 'Attiva/disattiva ingrandimento',
   'shortcutAction.focusLeft': 'Focus a sinistra',
   'shortcutAction.focusRight': 'Focus a destra',
@@ -271,7 +253,6 @@ export const it: Translation = {
   'shortcutAction.jumpToUnread': 'Vai al non letto',
   'shortcutAction.showNotifications': 'Mostra notifiche',
   'shortcutAction.flashFocused': 'Lampeggia riquadro attivo',
-  'shortcutAction.openBrowser': 'Apri browser',
   'shortcutAction.browserDevTools': 'DevTools del browser',
   'shortcutAction.browserConsole': 'Console del browser',
   'shortcutAction.find': 'Trova',
@@ -345,7 +326,7 @@ export const it: Translation = {
   'settings.quickLaunch.hintPart2':
     ' accanto a ogni riquadro. Un profilo terminale può scegliere una shell, entrare automaticamente con ',
   'settings.quickLaunch.hintPart3':
-    ' in una cartella ed eseguire comandi di avvio; un profilo browser apre un URL fisso. I profili specifici di progetto possono anche vivere in un file',
+    ' in una cartella ed eseguire comandi di avvio. I profili specifici di progetto possono anche vivere in un file',
   'settings.quickLaunch.hintPart4': ' committato alla radice di un\'area di lavoro.',
   'settings.quickLaunch.importFromWT': 'Importa da Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Nessun profilo di Windows Terminal trovato.',
@@ -360,7 +341,6 @@ export const it: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (opzionale, es. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Directory di lavoro (opzionale)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Comandi di avvio (uno per riga)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (es. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Aggiungi profilo',
   // Impostazioni — Registratore scorciatoie
   'settings.shortcutRecorder.pressCombo': 'Premi una combinazione di tasti (Esc per annullare)',
@@ -482,13 +462,6 @@ export const it: Translation = {
   'confirmClose.cancel': 'Annulla',
   'confirmClose.confirmOne': 'Chiudi sessione',
   'confirmClose.confirmMany': 'Chiudi {count} sessioni',
-  // Pannello browser — barra degli indirizzi
-  'addressBar.back': 'Indietro',
-  'addressBar.forward': 'Avanti',
-  'addressBar.stop': 'Interrompi',
-  'addressBar.reload': 'Ricarica',
-  'addressBar.openDevTools': 'Apri DevTools per questa pagina',
-  'addressBar.devTools': 'DevTools',
   // Command palette — toggle modalità sidebar (buco isolato)
   'palette.modeTrace': 'Modalità: TRACE — circuito dal vivo',
   'palette.modeClassic': 'Modalità: barra laterale classica',
@@ -524,7 +497,6 @@ export const it: Translation = {
   'app.agentFinished': 'Agente terminato',
   'app.sessionSaved': 'Sessione "{name}" salvata',
   'app.expandSidebar': 'Espandi la barra laterale (Ctrl+B)',
-  'app.closeBrowserPanel': 'Chiudi il pannello del browser',
   'app.broadcastInputTooltip': 'Il testo digitato viene inviato a tutti i pannelli terminale di questo workspace',
   'app.broadcastInputBanner': 'Input broadcast ATTIVO — quello che digiti va a tutti i pannelli (Ctrl+Alt+B per fermare)',
   // Store aree di lavoro — titolo predefinito per una nuova area senza titolo

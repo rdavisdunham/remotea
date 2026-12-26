@@ -54,16 +54,16 @@ describe('desktop project profile ownership', () => {
     }
   });
 
-  it('preserves local profiles with a focused browser and an inactive local cwd owner', async () => {
-    const value = workspace('remote:desk', [terminal('surf-local', 'local:'), { id: 'surf-browser' as SurfaceId, type: 'browser' }]);
+  it('preserves local profiles with a focused markdown tab and an inactive local cwd owner', async () => {
+    const value = workspace('remote:desk', [terminal('surf-local', 'local:'), { id: 'surf-markdown' as SurfaceId, type: 'markdown' }]);
     await render(value);
     expect(lookup).toHaveBeenCalledExactlyOnceWith('/home/repo', { surfaceId: 'surf-local', shell: 'local:' });
     expect(container.textContent).toBe('Project task');
   });
 
-  it('preserves explicit local browser-only workspaces and local shells awaiting cwd reports', async () => {
-    const browser = { id: 'surf-browser' as SurfaceId, type: 'browser' as const };
-    await render(workspace('pwsh.exe', [browser], 'C:\\repo'));
+  it('preserves explicit local markdown-only workspaces and local shells awaiting cwd reports', async () => {
+    const markdown = { id: 'surf-markdown' as SurfaceId, type: 'markdown' as const };
+    await render(workspace('pwsh.exe', [markdown], 'C:\\repo'));
     expect(lookup).toHaveBeenLastCalledWith('C:\\repo', { surfaceId: undefined, shell: 'pwsh.exe' });
     expect(container.textContent).toBe('Project task');
     await render(workspace('pwsh.exe', [{ id: 'surf-local' as SurfaceId, type: 'terminal', shell: 'pwsh.exe' }], 'C:\\other'));

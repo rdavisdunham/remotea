@@ -62,7 +62,6 @@ export const zhTW: Translation = {
   'settings.tab.workspace': '工作區',
   'settings.tab.terminal': '終端機',
   'settings.tab.notifications': '通知',
-  'settings.tab.browser': '瀏覽器',
   'settings.tab.shortcuts': '快速鍵',
   // 設定 — 一般面板
   'settings.general.languageSection': '語言',
@@ -228,7 +227,6 @@ export const zhTW: Translation = {
   'markdown.discardAndClose': '捨棄並關閉',
   // SplitPane — 預設分頁標籤 (surface-label.ts)
   'surfaceLabel.terminal': '終端機',
-  'surfaceLabel.browser': '瀏覽器',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': '差異',
   'surfaceLabel.code': '程式碼',
@@ -260,7 +258,6 @@ export const zhTW: Translation = {
   'tutorial.step.workspaces.title': '工作區',
   'tutorial.step.splitPanes.title': '分割窗格',
   'tutorial.step.surfaceTabs.body': '每個窗格都可以有多個分頁——終端機、瀏覽器面板或 Markdown 檢視。把分頁拖到別的窗格就能重新安排，按 Ctrl+T 新增分頁。',
-  'tutorial.step.browserPanel.title': '瀏覽器面板',
   'tutorial.step.notifications.title': '通知',
   'tutorial.step.allSet.title': '都設定好了',
   // 側邊欄 — 工作區列：各工具的活動標籤
@@ -305,24 +302,6 @@ export const zhTW: Translation = {
   'sessionMenu.hoursAgo': '{count} 小時前',
   'sessionMenu.daysAgo': '{count} 天前',
   'sessionMenu.overwrite': '覆蓋「{name}」',
-  // 設定 — 瀏覽器面板
-  'settings.browser.searchSection': '搜尋',
-  'settings.browser.defaultSearchEngine': '預設搜尋引擎',
-  'settings.browser.startupSection': '啟動',
-  'settings.browser.openOnStartup': '啟動時開啟瀏覽器面板',
-  // 起始頁面 (issue #212)
-  'settings.browser.defaultUrl': '起始頁面',
-  'settings.browser.defaultUrlHint': '工作區的瀏覽器面板還沒開過任何頁面時，預設開啟的網址。必須包含通訊協定（http:// 或 https://）。留空則使用 remotea 自己的頁面。也可以在 ~/.remotea/config.toml 的 [browser] default-url 設定。',
-  'settings.browser.autoOpenDevServer': '在瀏覽器面板自動開啟開發伺服器',
-  'settings.browser.autoOpenDevServerHint': '開啟時，只要有開發伺服器（Vite、Next…）啟動，瀏覽器面板就會自動前往。預設開啟——關掉後，偵測到的連接埠仍會顯示在工作區列上，但不會自動開啟網頁。也可以在 ~/.remotea/config.toml 的 [browser] auto-open 設定。',
-  'settings.browser.linksSection': '連結',
-  'settings.browser.openLinksExternally': '在系統瀏覽器中開啟連結',
-  'settings.browser.openLinksExternallyHint': '在終端機和 Markdown 中點擊的連結會在預設瀏覽器開啟，而非 remotea 面板。Ctrl+點擊一律執行相反的動作。',
-  'settings.browser.devToolsSection': '開發者工具',
-  'settings.browser.devToolsIcon': '開發者工具圖示',
-  'settings.browser.devToolsIcon.default': '預設',
-  'settings.browser.devToolsIcon.compact': '精簡',
-  'settings.browser.devToolsIcon.hidden': '隱藏',
   // 設定 — 通知面板
   'settings.notifications.alertsSection': '提醒',
   'settings.notifications.toast': '顯示快顯通知',
@@ -372,8 +351,6 @@ export const zhTW: Translation = {
   'shortcutAction.renameWorkspace': '重新命名工作區',
   'shortcutAction.splitRight': '向右分割',
   'shortcutAction.splitDown': '向下分割',
-  'shortcutAction.splitBrowserRight': '向右分割瀏覽器',
-  'shortcutAction.splitBrowserDown': '向下分割瀏覽器',
   'shortcutAction.toggleZoom': '放大／還原窗格',
   'shortcutAction.focusLeft': '焦點移至左方',
   'shortcutAction.focusRight': '焦點移至右方',
@@ -389,7 +366,6 @@ export const zhTW: Translation = {
   'shortcutAction.openHub': 'agent 辦公室',
   'shortcutAction.showNotifications': '顯示通知',
   'shortcutAction.flashFocused': '閃爍目前窗格',
-  'shortcutAction.openBrowser': '開啟瀏覽器',
   'shortcutAction.browserDevTools': '瀏覽器開發者工具',
   'shortcutAction.browserConsole': '瀏覽器主控台',
   'shortcutAction.find': '尋找',
@@ -467,7 +443,7 @@ export const zhTW: Translation = {
   'settings.quickLaunch.title': '快速啟動設定檔',
   'settings.quickLaunch.hintPart1': '在每個窗格旁邊的 ',
   'settings.quickLaunch.hintPart2': ' 下拉選單中顯示的一鍵分頁預設集。終端機設定檔可以指定 shell、自動 ',
-  'settings.quickLaunch.hintPart3': ' 進入指定目錄並執行啟動指令；瀏覽器設定檔則開啟固定網址。專案專屬的設定檔也可以放進隨版控提交的 ',
+  'settings.quickLaunch.hintPart3': ' 進入指定目錄並執行啟動指令。專案專屬的設定檔也可以放進隨版控提交的 ',
   'settings.quickLaunch.hintPart4': '（置於工作區根目錄）。',
   'settings.quickLaunch.importFromWT': '從 Windows Terminal 匯入',
   'settings.quickLaunch.noWTProfiles': '找不到 Windows Terminal 設定檔。',
@@ -482,7 +458,6 @@ export const zhTW: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell（選填，例如 pwsh.exe）',
   'settings.quickLaunch.cwdPlaceholder': '工作目錄（選填）',
   'settings.quickLaunch.startupCommandsPlaceholder': '啟動指令（一行一個）',
-  'settings.quickLaunch.urlPlaceholder': '網址（例如 https://localhost:3000）',
   'settings.quickLaunch.addProfile': '＋ 新增設定檔',
   // 設定 — 快速鍵錄製器
   'settings.shortcutRecorder.pressCombo': '請按下組合鍵（按 Escape 取消）',
@@ -650,17 +625,6 @@ export const zhTW: Translation = {
   'confirmClose.cancel': '取消',
   'confirmClose.confirmOne': '關閉工作階段',
   'confirmClose.confirmMany': '關閉 {count} 個工作階段',
-  // 瀏覽器面板 — 網址列
-  'addressBar.back': '上一頁',
-  'addressBar.forward': '下一頁',
-  'addressBar.stop': '停止',
-  'addressBar.reload': '重新載入',
-  'addressBar.openDevTools': '為這個頁面開啟開發者工具',
-  'addressBar.devTools': '開發者工具',
-  // 還沒有頁面的瀏覽器分頁 (#232)。remotea 以前會開啟自己的
-  // GitHub repo，之後還把它當成使用者自己選的網址記住。
-  'browser.blank.title': '沒有開啟任何頁面',
-  'browser.blank.hint': '在上方輸入網址，或到「設定 → 瀏覽器」設定起始頁面。',
   // 指令面板 — 側邊欄模式切換（先前漏掉的零星項）
   'palette.modeTrace': '模式：TRACE — 即時電路側邊欄',
   'palette.modeClassic': '模式：經典側邊欄',
@@ -696,7 +660,6 @@ export const zhTW: Translation = {
   'app.agentFinished': 'agent 完成了',
   'app.sessionSaved': '已儲存工作階段「{name}」',
   'app.expandSidebar': '展開側邊欄（Ctrl+B）',
-  'app.closeBrowserPanel': '關閉瀏覽器面板',
   'app.broadcastInputTooltip': '輸入的內容會送到這個工作區的每一個終端機窗格',
   'app.broadcastInputBanner': '輸入廣播已開啟——打字會送到所有窗格（按 Ctrl+Alt+B 停止）',
   // Workspace store — 新工作區未命名時的預設標題

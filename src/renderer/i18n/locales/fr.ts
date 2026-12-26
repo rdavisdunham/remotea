@@ -12,7 +12,6 @@ export const fr: Translation = {
   'settings.tab.workspace': 'Espace de travail',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Notifications',
-  'settings.tab.browser': 'Navigateur',
   'settings.tab.shortcuts': 'Raccourcis',
   'settings.general.languageSection': 'Langue',
   'settings.general.language': "Langue de l'interface",
@@ -145,7 +144,6 @@ export const fr: Translation = {
   'markdown.discardAndClose': 'Abandonner et fermer',
   // SplitPane — libellés d'onglet par défaut
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Navigateur',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -183,7 +181,6 @@ export const fr: Translation = {
   'tutorial.step.splitPanes.title': 'Panneaux divisés',
   'tutorial.step.surfaceTabs.body':
     'Chaque panneau peut avoir plusieurs onglets — terminaux, panneaux navigateur ou vues markdown. Faites glisser les onglets entre panneaux pour les réorganiser. Créez de nouveaux onglets avec Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Panneau navigateur',
   'tutorial.step.notifications.title': 'Notifications',
   'tutorial.step.allSet.title': 'Vous êtes prêt',
   // Sidebar — ligne d'espace de travail : libellés d'activité par outil
@@ -225,20 +222,6 @@ export const fr: Translation = {
   'sessionMenu.hoursAgo': 'il y a {count} h',
   'sessionMenu.daysAgo': 'il y a {count} j',
   'sessionMenu.overwrite': 'Écraser « {name} »',
-  // Paramètres — Panneau Navigateur
-  'settings.browser.searchSection': 'Recherche',
-  'settings.browser.defaultSearchEngine': 'Moteur de recherche par défaut',
-  'settings.browser.startupSection': 'Démarrage',
-  'settings.browser.openOnStartup': 'Ouvrir le panneau navigateur au démarrage',
-  'settings.browser.linksSection': 'Liens',
-  'settings.browser.openLinksExternally': 'Ouvrir les liens dans le navigateur système',
-  'settings.browser.openLinksExternallyHint': 'Les liens cliqués dans les terminaux et le markdown s’ouvrent dans votre navigateur par défaut plutôt que dans le panneau remotea. Ctrl+clic fait toujours l’inverse.',
-  'settings.browser.mouseAppLinksHint': 'Dans un panneau dont le programme utilise la souris (OpenCode, vim avec la souris activée), un clic simple appartient à ce programme. Ctrl+clic ouvre le lien selon le réglage ci-dessus.',
-  'settings.browser.devToolsSection': 'Outils de développement',
-  'settings.browser.devToolsIcon': 'Icône DevTools',
-  'settings.browser.devToolsIcon.default': 'Par défaut',
-  'settings.browser.devToolsIcon.compact': 'Compacte',
-  'settings.browser.devToolsIcon.hidden': 'Masquée',
   // Paramètres — Panneau Notifications
   'settings.notifications.alertsSection': 'Alertes',
   'settings.notifications.toast': 'Afficher les notifications toast',
@@ -287,8 +270,6 @@ export const fr: Translation = {
   'shortcutAction.renameWorkspace': "Renommer l'espace de travail",
   'shortcutAction.splitRight': 'Diviser à droite',
   'shortcutAction.splitDown': 'Diviser en bas',
-  'shortcutAction.splitBrowserRight': 'Diviser le navigateur à droite',
-  'shortcutAction.splitBrowserDown': 'Diviser le navigateur en bas',
   'shortcutAction.toggleZoom': "Basculer l'agrandissement",
   'shortcutAction.focusLeft': 'Focus à gauche',
   'shortcutAction.focusRight': 'Focus à droite',
@@ -303,7 +284,6 @@ export const fr: Translation = {
   'shortcutAction.openAgentNavigator': 'Tous les agents',
   'shortcutAction.showNotifications': 'Afficher les notifications',
   'shortcutAction.flashFocused': 'Faire clignoter le panneau actif',
-  'shortcutAction.openBrowser': 'Ouvrir le navigateur',
   'shortcutAction.browserDevTools': 'DevTools du navigateur',
   'shortcutAction.browserConsole': 'Console du navigateur',
   'shortcutAction.find': 'Rechercher',
@@ -381,7 +361,7 @@ export const fr: Translation = {
   'settings.quickLaunch.hintPart2':
     ' à côté de chaque panneau. Un profil terminal peut choisir un shell, se rendre automatiquement dans un dossier avec ',
   'settings.quickLaunch.hintPart3':
-    " et exécuter des commandes de démarrage ; un profil navigateur ouvre une URL fixe. Les profils spécifiques à un projet peuvent aussi vivre dans un fichier",
+    " et exécuter des commandes de démarrage. Les profils spécifiques à un projet peuvent aussi vivre dans un fichier",
   'settings.quickLaunch.hintPart4': " commité à la racine d'un espace de travail.",
   'settings.quickLaunch.importFromWT': 'Importer depuis Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Aucun profil Windows Terminal trouvé.',
@@ -396,7 +376,6 @@ export const fr: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (optionnel, ex. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Répertoire de travail (optionnel)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Commandes de démarrage (une par ligne)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (ex. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Ajouter un profil',
   // Paramètres — Enregistreur de raccourcis
   'settings.shortcutRecorder.pressCombo': 'Appuyez sur une combinaison de touches (Échap pour annuler)',
@@ -620,13 +599,6 @@ export const fr: Translation = {
   'confirmClose.cancel': 'Annuler',
   'confirmClose.confirmOne': 'Fermer la session',
   'confirmClose.confirmMany': 'Fermer {count} sessions',
-  // Panneau navigateur — barre d'adresse
-  'addressBar.back': 'Précédent',
-  'addressBar.forward': 'Suivant',
-  'addressBar.stop': 'Arrêter',
-  'addressBar.reload': 'Actualiser',
-  'addressBar.openDevTools': 'Ouvrir les DevTools pour cette page',
-  'addressBar.devTools': 'DevTools',
   // Palette de commandes — bascule du mode barre latérale (oubli isolé)
   'palette.modeTrace': 'Mode : TRACE — circuit en direct',
   'palette.modeClassic': 'Mode : barre latérale classique',
@@ -662,7 +634,6 @@ export const fr: Translation = {
   'app.agentFinished': 'Agent terminé',
   'app.sessionSaved': 'Session « {name} » enregistrée',
   'app.expandSidebar': 'Développer la barre latérale (Ctrl+B)',
-  'app.closeBrowserPanel': 'Fermer le panneau du navigateur',
   'app.broadcastInputTooltip': 'Le texte saisi est envoyé à tous les panneaux de terminal de cet espace de travail',
   'app.broadcastInputBanner': 'Diffusion de saisie ACTIVÉE — tout ce que vous tapez va dans tous les panneaux (Ctrl+Alt+B pour arrêter)',
   // Store des espaces de travail — titre par défaut d'un nouvel espace sans titre

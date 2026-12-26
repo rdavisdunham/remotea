@@ -13,7 +13,6 @@ export const tr: Translation = {
   'settings.tab.workspace': 'Çalışma Alanı',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Bildirimler',
-  'settings.tab.browser': 'Tarayıcı',
   'settings.tab.shortcuts': 'Kısayollar',
   // Ayarlar — Genel panel
   'settings.general.languageSection': 'Dil',
@@ -144,7 +143,6 @@ export const tr: Translation = {
   'markdown.discardAndClose': 'At ve kapat',
   // SplitPane — varsayılan sekme adları (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Tarayıcı',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -176,7 +174,6 @@ export const tr: Translation = {
   'tutorial.step.splitPanes.title': 'Panelleri Bölme',
   'tutorial.step.surfaceTabs.body':
     'Her panelin birden çok sekmesi olabilir — terminaller, tarayıcı panelleri veya markdown görünümleri. Yeniden düzenlemek için sekmeleri paneller arasında sürükleyin. Yeni sekmeleri Ctrl+T ile oluşturun.',
-  'tutorial.step.browserPanel.title': 'Tarayıcı Paneli',
   'tutorial.step.notifications.title': 'Bildirimler',
   'tutorial.step.allSet.title': 'Hazırsınız',
   // Kenar çubuğu — çalışma alanı satırı: araç başına etkinlik etiketleri
@@ -217,19 +214,6 @@ export const tr: Translation = {
   'sessionMenu.hoursAgo': '{count} sa önce',
   'sessionMenu.daysAgo': '{count} gün önce',
   'sessionMenu.overwrite': '"{name}" üzerine yaz',
-  // Ayarlar — Tarayıcı paneli
-  'settings.browser.searchSection': 'Arama',
-  'settings.browser.defaultSearchEngine': 'Varsayılan arama motoru',
-  'settings.browser.startupSection': 'Başlangıç',
-  'settings.browser.openOnStartup': 'Başlangıçta tarayıcı panelini aç',
-  'settings.browser.linksSection': 'Bağlantılar',
-  'settings.browser.openLinksExternally': 'Bağlantıları sistem tarayıcısında aç',
-  'settings.browser.openLinksExternallyHint': 'Terminallerde ve markdown içinde tıklanan bağlantılar remotea paneli yerine varsayılan tarayıcınızda açılır. Ctrl+tıklama her zaman tersini yapar.',
-  'settings.browser.devToolsSection': 'Geliştirici Araçları',
-  'settings.browser.devToolsIcon': 'DevTools simgesi',
-  'settings.browser.devToolsIcon.default': 'Varsayılan',
-  'settings.browser.devToolsIcon.compact': 'Kompakt',
-  'settings.browser.devToolsIcon.hidden': 'Gizli',
   // Ayarlar — Bildirimler paneli
   'settings.notifications.alertsSection': 'Uyarılar',
   'settings.notifications.toast': 'Bildirim mesajlarını göster',
@@ -268,8 +252,6 @@ export const tr: Translation = {
   'shortcutAction.renameWorkspace': 'Çalışma alanını yeniden adlandır',
   'shortcutAction.splitRight': 'Sağa böl',
   'shortcutAction.splitDown': 'Aşağı böl',
-  'shortcutAction.splitBrowserRight': 'Tarayıcıyı sağa böl',
-  'shortcutAction.splitBrowserDown': 'Tarayıcıyı aşağı böl',
   'shortcutAction.toggleZoom': 'Yakınlaştırmayı aç/kapat',
   'shortcutAction.focusLeft': 'Sola odaklan',
   'shortcutAction.focusRight': 'Sağa odaklan',
@@ -282,7 +264,6 @@ export const tr: Translation = {
   'shortcutAction.jumpToUnread': 'Okunmamışa atla',
   'shortcutAction.showNotifications': 'Bildirimleri göster',
   'shortcutAction.flashFocused': 'Odaklı paneli yanıp söndür',
-  'shortcutAction.openBrowser': 'Tarayıcıyı aç',
   'shortcutAction.browserDevTools': 'Tarayıcı DevTools',
   'shortcutAction.browserConsole': 'Tarayıcı konsolu',
   'shortcutAction.find': 'Bul',
@@ -356,7 +337,7 @@ export const tr: Translation = {
   'settings.quickLaunch.hintPart2':
     ' açılır listesinde gösterilen tek tıklamalık sekme ön ayarları. Bir terminal profili bir kabuk seçebilir, otomatik olarak ',
   'settings.quickLaunch.hintPart3':
-    ' bir dizine geçip başlangıç komutları çalıştırabilir; bir tarayıcı profili sabit bir URL açabilir. Projeye özel profiller, bir çalışma alanı kökündeki',
+    ' bir dizine geçip başlangıç komutları çalıştırabilir. Projeye özel profiller, bir çalışma alanı kökündeki',
   'settings.quickLaunch.hintPart4': ' içinde de yaşayabilir.',
   'settings.quickLaunch.importFromWT': 'Windows Terminal\'den içe aktar',
   'settings.quickLaunch.noWTProfiles': 'Windows Terminal profili bulunamadı.',
@@ -371,7 +352,6 @@ export const tr: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Kabuk (isteğe bağlı, örn. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Çalışma dizini (isteğe bağlı)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Başlangıç komutları (her satıra bir tane)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (örn. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Profil ekle',
   // Ayarlar — Kısayol kaydedici
   'settings.shortcutRecorder.pressCombo': 'Bir tuş kombinasyonuna basın (iptal için Esc)',
@@ -493,13 +473,6 @@ export const tr: Translation = {
   'confirmClose.cancel': 'İptal',
   'confirmClose.confirmOne': 'Oturumu kapat',
   'confirmClose.confirmMany': '{count} oturumu kapat',
-  // Tarayıcı paneli — adres çubuğu
-  'addressBar.back': 'Geri',
-  'addressBar.forward': 'İleri',
-  'addressBar.stop': 'Durdur',
-  'addressBar.reload': 'Yenile',
-  'addressBar.openDevTools': 'Bu sayfa için DevTools\'u aç',
-  'addressBar.devTools': 'DevTools',
   // Komut paleti — kenar çubuğu modu değiştirici (kaçırılan metin)
   'palette.modeTrace': 'Mod: TRACE — canlı devre kenar çubuğu',
   'palette.modeClassic': 'Mod: Klasik kenar çubuğu',
@@ -535,7 +508,6 @@ export const tr: Translation = {
   'app.agentFinished': 'Aracı işini bitirdi',
   'app.sessionSaved': '"{name}" oturumu kaydedildi',
   'app.expandSidebar': 'Kenar çubuğunu genişlet (Ctrl+B)',
-  'app.closeBrowserPanel': 'Tarayıcı panelini kapat',
   'app.broadcastInputTooltip': 'Yazılan giriş, bu çalışma alanındaki her terminal paneline gönderilir',
   'app.broadcastInputBanner': 'Giriş yayını AÇIK — yazma tüm panellere gider (durdurmak için Ctrl+Alt+B)',
   // Çalışma alanı mağazası — ad verilmeden yeni bir çalışma alanı oluşturulduğunda varsayılan başlık

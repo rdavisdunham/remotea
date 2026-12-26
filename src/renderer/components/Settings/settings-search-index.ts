@@ -790,10 +790,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Remove"
     },
     {
-      "key": "execution.browser",
-      "label": "Browser runs on this computer. localhost refers to this computer; a host service needs a reachable URL or explicit port forwarding."
-    },
-    {
       "key": "execution.inherit",
       "label": "Inherit workspace launch"
     },
@@ -1296,88 +1292,6 @@ export const SETTINGS_SEARCH_TERMS = {
       "label": "Could not use that audio file."
     }
   ],
-  "Browser": [
-    {
-      "key": "settings.browser.inAppBrowser",
-      "label": "Use the in-app browser"
-    },
-    {
-      "key": "settings.browser.inAppBrowserHint",
-      "label": "Off: links open in your system browser, and the browser panel stays out of the new-tab menu, the command palette and its shortcuts. On: links open in the browser panel, with the settings below. Browser tabs already in a saved layout open either way."
-    },
-    {
-      "key": "settings.browser.searchSection",
-      "label": "Search"
-    },
-    {
-      "key": "settings.browser.defaultSearchEngine",
-      "label": "Default search engine"
-    },
-    {
-      "key": "settings.browser.startupSection",
-      "label": "Startup"
-    },
-    {
-      "key": "settings.browser.openOnStartup",
-      "label": "Open browser panel on startup"
-    },
-    {
-      "key": "settings.browser.defaultUrl",
-      "label": "Start page"
-    },
-    {
-      "key": "settings.alignment.invalidStartUrl",
-      "label": "Enter a valid URL with http:// or https://, or leave empty. The previous valid start page is retained."
-    },
-    {
-      "key": "settings.browser.defaultUrlHint",
-      "label": "Where a workspace's browser panel opens before it has been anywhere. Needs a scheme (http:// or https://). Leave empty for remotea's own page. Also settable in ~/.remotea/config.toml as [browser] default-url."
-    },
-    {
-      "key": "settings.browser.autoOpenDevServer",
-      "label": "Auto-open dev servers in the browser panel"
-    },
-    {
-      "key": "settings.browser.autoOpenDevServerHint",
-      "label": "When on, the browser panel navigates to a dev server (Vite, Next, …) on its own the moment one starts. On by default — turn it off and detected ports are still shown on the workspace row, but nothing opens without you. Also settable in ~/.remotea/config.toml as [browser] auto-open."
-    },
-    {
-      "key": "settings.browser.linksSection",
-      "label": "Links"
-    },
-    {
-      "key": "settings.browser.openLinksExternally",
-      "label": "Open links in the system browser"
-    },
-    {
-      "key": "settings.browser.openLinksExternallyHint",
-      "label": "Clicked links in terminals and markdown go to your default browser instead of the remotea panel. Ctrl+click always does the opposite."
-    },
-    {
-      "key": "settings.browser.mouseAppLinksHint",
-      "label": "In a pane whose program uses the mouse (OpenCode, vim with mouse on), a plain click belongs to that program. Ctrl+click opens the link with the setting above."
-    },
-    {
-      "key": "settings.browser.devToolsSection",
-      "label": "Developer Tools"
-    },
-    {
-      "key": "settings.browser.devToolsIcon",
-      "label": "DevTools icon"
-    },
-    {
-      "key": "settings.browser.devToolsIcon.default",
-      "label": "Default"
-    },
-    {
-      "key": "settings.browser.devToolsIcon.compact",
-      "label": "Compact"
-    },
-    {
-      "key": "settings.browser.devToolsIcon.hidden",
-      "label": "Hidden"
-    }
-  ],
   "Profiles": [
     {
       "key": "settings.quickLaunch.newProfileName",
@@ -1409,7 +1323,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "settings.quickLaunch.hintPart3",
-      "label": " into a directory and run startup commands; a browser profile opens a fixed URL. Project-specific profiles can also live in a committed"
+      "label": " into a directory and run startup commands. Project-specific profiles can also live in a committed"
     },
     {
       "key": "settings.quickLaunch.hintPart4",
@@ -1446,14 +1360,6 @@ export const SETTINGS_SEARCH_TERMS = {
     {
       "key": "settings.quickLaunch.startupCommandsPlaceholder",
       "label": "Startup commands (one per line)"
-    },
-    {
-      "key": "execution.browser",
-      "label": "Browser runs on this computer. localhost refers to this computer; a host service needs a reachable URL or explicit port forwarding."
-    },
-    {
-      "key": "settings.quickLaunch.urlPlaceholder",
-      "label": "URL (e.g. https://localhost:3000)"
     },
     {
       "key": "settings.quickLaunch.addProfile",
@@ -2109,7 +2015,7 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.workspace.body",
-      "label": "A workspace groups panes and tabs; a pane can contain terminals, browsers or documents. Each device keeps its arrangement. Launch profiles supply location, shell, directory and startup commands; startup commands execute when a terminal starts."
+      "label": "A workspace groups panes and tabs; a pane can contain terminals or documents. Each device keeps its arrangement. Launch profiles supply location, shell, directory and startup commands; startup commands execute when a terminal starts."
     },
     {
       "key": "help.task.agents.title",
@@ -2129,11 +2035,11 @@ export const SETTINGS_SEARCH_TERMS = {
     },
     {
       "key": "help.task.files.title",
-      "label": "Use files, Git and browser tools"
+      "label": "Use files and Git"
     },
     {
       "key": "help.task.files.body",
-      "label": "File and Git operations belong to a location and directory. Host filesystem access does not imply desktop worktree or Git feature parity. Git review is read-only; editing files can detect concurrent changes. The browser runs on this computer: localhost refers here, so use a reachable host URL or a configured tunnel."
+      "label": "File and Git operations belong to a location and directory. Host filesystem access does not imply desktop worktree or Git feature parity. Git review is read-only; editing files can detect concurrent changes. Links open in this computer's browser: localhost refers here, so use a reachable host URL or a configured tunnel."
     },
     {
       "key": "help.task.return.title",
@@ -2353,15 +2259,6 @@ export const PREFERENCE_FIELDS = {
     "agentInputNotify",
     "agentStopNotify",
     "bellNotify"
-  ],
-  "BrowserPrefs": [
-    "inAppBrowser",
-    "searchEngine",
-    "devToolsIcon",
-    "openOnStartup",
-    "openLinksExternally",
-    "defaultUrl",
-    "autoOpenDevServer"
   ],
   "PromptPrefs": [
     "enabled",

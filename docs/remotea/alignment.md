@@ -1,6 +1,6 @@
 # Remotea alignment and preservation contract
 
-Remotea is a desktop workspace for terminals, coding agents, files and browsers. Each terminal runs either on **this computer** or on a **connected execution host**. Eridani coordinates task/run decisions through a supported host; Phone access is a separate, desktop-hosted companion connection.
+Remotea is a desktop workspace for terminals, coding agents and files. Each terminal runs either on **this computer** or on a **connected execution host**. Eridani coordinates task/run decisions through a supported host; Phone access is a separate, desktop-hosted companion connection.
 
 This alignment implements the product, language, settings and location work from phases 0–4 of the 2026-10-31 review. It stops before a native Windows Eridani executor, remote macOS executor or native macOS app. There is no new local background execution service and no promise that local terminals survive desktop exit.
 
@@ -47,7 +47,7 @@ Closing a local terminal ends its process. Hiding a host tab only hides it on th
 | Local files/Git/worktrees | Retained; supplied source-aware IPC requests reject remote/unknown ownership; legacy cwd-only calls retain desktop-local semantics |
 | Remote files | Source-bound file routing, optimistic save protection and change statistics retained |
 | Prompt history, resume and detection | Retained; help describes what is saved, restarted or inferred |
-| Browser pane and automation | The built-in browser pane is retained for browsing by hand. Its automation was removed (2026-12-26): the agent-browser engine, the CDP proxy, the `remotea browser` verbs, the `browser.*` pipe methods and the `chrome-devtools` MCP entry. No agent can drive a browser through the app |
+| Browser pane and automation | Removed (2026-12-26). The app embeds no web page: no browser pane, no side panel, no `--type browser`. Links from terminals, markdown and `remotea open` go to the system browser. The automation went first: the agent-browser engine, the CDP proxy, the `remotea browser` verbs, the `browser.*` pipe methods and the `chrome-devtools` MCP entry. Sessions, layouts, profiles and manifests that still name a browser tab load without it |
 | Legacy orchestration | Removed (2026-11-18). Its design is recorded in `docs/remotea/orchestrator-architecture.md`. The OpenCode status plugin keeps the `orchestrator` consent key |
 | Phone console | Default-off listener, pairing, viewer/control permissions and separate input dispatch retained |
 

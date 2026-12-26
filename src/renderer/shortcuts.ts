@@ -61,8 +61,6 @@ export const SHORTCUT_TABLE: Record<ShortcutAction, ShortcutEntry> = {
 
   splitRight: { label: 'Split pane right', category: 'Panes' },
   splitDown: { label: 'Split pane down', category: 'Panes' },
-  splitBrowserRight: { label: 'Split browser right', category: 'Panes' },
-  splitBrowserDown: { label: 'Split browser down', category: 'Panes' },
   focusLeft: { label: 'Focus pane left', category: 'Panes' },
   focusRight: { label: 'Focus pane right', category: 'Panes' },
   focusUp: { label: 'Focus pane up', category: 'Panes' },
@@ -96,7 +94,6 @@ export const SHORTCUT_TABLE: Record<ShortcutAction, ShortcutEntry> = {
   showNotifications: { label: 'Show notifications', category: 'View' },
   flashFocused: { label: 'Flash focused pane', category: 'View' },
   refreshSurface: { label: 'Refresh focused tab', category: 'View' },
-  openBrowser: { label: 'Toggle browser panel', category: 'View' },
   browserDevTools: { label: 'Toggle browser DevTools', category: 'View' },
   browserConsole: { label: 'Toggle browser console', category: 'View' },
   openSettings: { label: 'Open settings', category: 'View' },

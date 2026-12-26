@@ -65,8 +65,8 @@ export function getSurfaceLabel(
 
   switch (surface.type) {
     case 'terminal': {
-      // Only inside the terminal case, not above the switch: a browser or
-      // markdown tab has no program that could have set a title, so one
+      // Only inside the terminal case, not above the switch: a markdown
+      // tab has no program that could have set a title, so one
       // arriving for it means something is confused, and the static label is
       // the answer that cannot be wrong.
       if (oscTitle) return oscTitle;
@@ -79,8 +79,6 @@ export function getSurfaceLabel(
       return getShellLabel(surface.resolvedShell || surface.shell || workspaceShell)
         || t('surfaceLabel.terminal', 'Terminal');
     }
-    case 'browser':
-      return t('surfaceLabel.browser', 'Browser');
     case 'markdown': {
       // `•` for an unsaved buffer (issue #116, F3) — the same convention every
       // editor uses, and the only signal on a tab the user isn't looking at.

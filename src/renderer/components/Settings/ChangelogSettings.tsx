@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { renderMarkdown } from '../Markdown/markdown-utils';
-import { openInRemoteaBrowser } from '../../utils/open-in-browser';
+import { openInSystemBrowser } from '../../utils/open-in-browser';
 
 /**
  * The Changelog tab (issue #211) — "a small dedicated menu to preview recent
@@ -19,7 +19,7 @@ import { openInRemoteaBrowser } from '../../utils/open-in-browser';
  * release notes", would be reintroducing the hole that function exists to
  * close.
  *
- * **Links open in remotea's own browser panel**, not by injecting an anchor that
+ * **Links open in the system browser**, not by injecting an anchor that
  * navigates the settings window. A renderer that navigates away from the app
  * shell does not come back.
  */
@@ -128,7 +128,7 @@ export default function ChangelogSettings() {
               <>
                 <div className="changelog__notes-head">
                   <h4>{active.name}</h4>
-                  <button className="settings-button" onClick={() => openInRemoteaBrowser(active.url)}>
+                  <button className="settings-button" onClick={() => openInSystemBrowser(active.url)}>
                     {t('settings.changelog.openOnGithub', 'Open on GitHub')}
                   </button>
                 </div>

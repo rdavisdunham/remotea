@@ -127,7 +127,7 @@ describe('buildAgentLayout', () => {
   it('leaves every other leaf, its surfaces and ratios, exactly as they were', () => {
     let tree: SplitNode = createLeaf(A);
     tree = splitNode(tree, A, id('pane-user'), 'terminal', 'horizontal');
-    tree = splitNode(tree, id('pane-user'), id('pane-user2'), 'browser', 'vertical');
+    tree = splitNode(tree, id('pane-user'), id('pane-user2'), 'markdown', 'vertical');
     if (tree.type !== 'branch') throw new Error('expected a branch');
     const userSubtree = tree.children[1];
     const before = JSON.stringify(userSubtree);
@@ -159,7 +159,7 @@ describe('buildAgentLayout', () => {
     const anchor = createLeaf(A);
     const surfaces = [
       { ...anchor.surfaces[0] },
-      { id: 'surf-extra1' as SurfaceId, type: 'browser' as const },
+      { id: 'surf-extra1' as SurfaceId, type: 'markdown' as const },
       { id: 'surf-extra2' as SurfaceId, type: 'terminal' as const },
     ];
     const tree: SplitNode = { ...anchor, surfaces, activeSurfaceIndex: 2 };
@@ -172,11 +172,11 @@ describe('buildAgentLayout', () => {
   });
 
   it('gives every new cell one fresh surface of the requested type', () => {
-    const result = buildAgentLayout(createLeaf(A), A, 2, VIDEO, 0.4, 'browser')!;
+    const result = buildAgentLayout(createLeaf(A), A, 2, VIDEO, 0.4, 'markdown')!;
     for (const paneId of result.newPaneIds) {
       const leaf = leafOf(result.tree, paneId);
       expect(leaf.surfaces).toHaveLength(1);
-      expect(leaf.surfaces[0].type).toBe('browser');
+      expect(leaf.surfaces[0].type).toBe('markdown');
     }
   });
 

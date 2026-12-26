@@ -1,4 +1,3 @@
-import type { BrowserHistory } from './browser-history';
 // ID types
 export type WorkspaceId = `ws-${string}`;
 export type PaneId = `pane-${string}`;
@@ -26,7 +25,7 @@ export type SplitNode =
  * the type and makes saved state that still holds it load without those tabs
  * (`dropUnrenderableSurfaces` in the renderer's split-utils).
  */
-export const SURFACE_TYPES = ['terminal', 'browser', 'markdown', 'diff', 'code', 'prompts', 'git'] as const;
+export const SURFACE_TYPES = ['terminal', 'markdown', 'diff', 'code', 'prompts', 'git'] as const;
 export type SurfaceType = (typeof SURFACE_TYPES)[number];
 
 /**
@@ -34,7 +33,7 @@ export type SurfaceType = (typeof SURFACE_TYPES)[number];
  * kind is dropped at load, never turned into a terminal: that would run the
  * profile's saved commands in a shell its author never asked for.
  */
-export const QUICK_LAUNCH_SURFACE_TYPES: readonly SurfaceType[] = ['terminal', 'browser', 'markdown'];
+export const QUICK_LAUNCH_SURFACE_TYPES: readonly SurfaceType[] = ['terminal', 'markdown'];
 
 export interface WorktreeMetadata {
   repoRoot: string;      // the MAIN checkout, not this one
@@ -151,10 +150,6 @@ export interface SurfaceRef {
    * `workspacePrefs.restoreOmpSessions` is on.
    */
   ompSessionId?: string;
-  /** Initial URL for a browser surface created from a quick-launch profile (issue #32). */
-  url?: string;
-  /** A browser surface's back/forward stack, restored on mount (#315). See shared/browser-history.ts. */
-  browserHistory?: BrowserHistory;
   /** Rendered markdown content for a `markdown` surface (issue #54). Persisted so
    *  the content survives split-tree restructures that remount the pane. */
   markdownContent?: string;
@@ -391,7 +386,6 @@ export interface ManifestWorkspaceSpec {
   cwd: string;
   layout?: WorkspaceLayout;
   panes: ManifestPaneSpec[];
-  browser?: { tabs: string[]; active: number };
 }
 
 /**
@@ -415,7 +409,7 @@ export interface SavedLayout {
 /**
  * Quick-launch profile (issue #32): a one-click tab preset surfaced in the `+`
  * caret dropdown. Lets a user open a terminal that auto-`cd`s and runs startup
- * commands, picks a specific shell, or opens a browser tab at a fixed URL.
+ * commands or picks a specific shell.
  * Two scopes: `global` (user settings) and `project` (committed `.remotea.json`).
  */
 export interface QuickLaunchProfile {
@@ -426,12 +420,10 @@ export interface QuickLaunchProfile {
   type: SurfaceType;
   /** Terminal: shell executable override (falls back to the workspace shell). */
   shell?: string;
-  /** Terminal/browser: working directory. Relative paths resolve against the workspace cwd. */
+  /** Terminal: working directory. Relative paths resolve against the workspace cwd. */
   cwd?: string;
   /** Terminal: commands run once after the PTY spawns. */
   startupCommands?: string[];
-  /** Browser: initial URL to open. */
-  url?: string;
   /** Provenance, set at load time (not persisted in config). */
   source?: 'global' | 'project';
 }
@@ -483,10 +475,6 @@ export interface WorkspaceInfo {
   // over all detection (shell integration, Claude observer/hooks); cleared
   // (undefined) means automatic.
   statusOverride?: 'running' | 'idle';
-  browserUrl?: string;
-  /** The side panel's back/forward stack (#315), kept beside browserUrl. */
-  browserHistory?: BrowserHistory;
-  browserWidth?: number;
   explorerOpen?: boolean;
   /**
    * The user closed the explorer while `explorerOpenByDefault` was on (#320).
@@ -652,13 +640,8 @@ export interface SavedSession {
     // existed recover via the isPosixPath(cwd) seed in replaceAllWorkspaces.
     posixCwd?: string;
     splitTree: SplitNode;
-    browserUrl?: string;
-    browserHistory?: BrowserHistory;
-    // Both written since 0.4x; declared here as of #145, which was caused by a
-    // save path quietly dropping fields the type never mentioned.
-    browserWidth?: number;
-    // Declared here for the same reason browserWidth is: #145 was a save path
-    // quietly dropping fields the type never mentioned.
+    // Declared here because #145 was a save path quietly dropping fields the
+    // type never mentioned.
     explorerOpen?: boolean;
     explorerDismissed?: boolean;
     explorerWidth?: number;
@@ -834,9 +817,7 @@ export const IPC_CHANNELS = {
   /** Seed for WINDOW_FOCUS_CHANGED, which only reports changes. */
   WINDOW_IS_FOCUSED: 'window:isFocused',
   /**
-   * Main → renderer: the OS window gained or lost focus. From main because the
-   * renderer's own `blur` also fires when focus moves into a browser pane's
-   * `<webview>`, which is still this window.
+   * Main → renderer: the OS window gained or lost focus.
    */
   WINDOW_FOCUS_CHANGED: 'window:focusChanged',
   WINDOW_SET_PROGRESS: 'window:setProgress',
@@ -884,19 +865,6 @@ export const IPC_CHANNELS = {
   AGENT_LIST: 'agent:list',
   AGENT_KILL: 'agent:kill',
   AGENT_UPDATE: 'agent:update',
-  BROWSER_FOCUS_DEVTOOLS: 'browser:focus-devtools',
-  /**
-   * The back/forward stack of a browser pane's webview, read so it can be
-   * persisted (#315). Takes the guest's webContentsId and answers only for a
-   * guest hosted by the window that asks.
-   */
-  BROWSER_GET_HISTORY: 'browser:get-history',
-  /**
-   * A shortcut-shaped key pressed inside a browser pane's page (main → the
-   * window hosting that guest). The page keeps the key; the desktop decides
-   * whether one of its tab-level actions answers it. See webview-guest-keys.ts.
-   */
-  BROWSER_GUEST_KEY: 'browser:guest-key',
   // Active workspace query (renderer → main)
   GET_ACTIVE_WORKSPACE: 'get-active-workspace',
   // Hook events (Claude Code hooks → main → renderer)

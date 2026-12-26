@@ -13,7 +13,7 @@ export function desktopProjectProfileSource(workspace: WorkspaceInfo | undefined
     if (owners.some((surface) => !isLocal(shellFor(surface)))) return null;
     return { cwd: workspace.cwd, surfaceId: owners[0].id, shell: shellFor(owners[0]) };
   }
-  // Browser-only local workspaces and local terminals which have not reported
+  // Local workspaces with no terminal and local terminals which have not reported
   // cwd yet retain project profiles. Mixed or unknown ownership needs a report.
   if (!isLocal(workspace.shell) || terminals.some((surface) => !isLocal(shellFor(surface)))) return null;
   return { cwd: workspace.cwd, shell: workspace.shell };

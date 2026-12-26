@@ -12,7 +12,6 @@ export const zh: Translation = {
   'settings.tab.workspace': '工作区',
   'settings.tab.terminal': '终端',
   'settings.tab.notifications': '通知',
-  'settings.tab.browser': '浏览器',
   'settings.tab.shortcuts': '快捷键',
   'settings.general.languageSection': '语言',
   'settings.general.language': '界面语言',
@@ -130,7 +129,6 @@ export const zh: Translation = {
   'markdown.discardAndClose': '丢弃并关闭',
   // SplitPane — 默认标签名称
   'surfaceLabel.terminal': '终端',
-  'surfaceLabel.browser': '浏览器',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': '差异',
   'surfaceLabel.code': '代码',
@@ -162,7 +160,6 @@ export const zh: Translation = {
   'tutorial.step.splitPanes.title': '拆分窗格',
   'tutorial.step.surfaceTabs.body':
     '每个窗格可包含多个标签页——终端、浏览器面板或 Markdown 视图。可在窗格间拖动标签页重新排列，按 Ctrl+T 新建标签页。',
-  'tutorial.step.browserPanel.title': '浏览器面板',
   'tutorial.step.notifications.title': '通知',
   'tutorial.step.allSet.title': '一切就绪',
   // 侧边栏 — 工作区行：按工具区分的活动标签
@@ -203,19 +200,6 @@ export const zh: Translation = {
   'sessionMenu.hoursAgo': '{count} 小时前',
   'sessionMenu.daysAgo': '{count} 天前',
   'sessionMenu.overwrite': '覆盖“{name}”',
-  // 设置 — 浏览器面板
-  'settings.browser.searchSection': '搜索',
-  'settings.browser.defaultSearchEngine': '默认搜索引擎',
-  'settings.browser.startupSection': '启动',
-  'settings.browser.openOnStartup': '启动时打开浏览器面板',
-  'settings.browser.linksSection': '链接',
-  'settings.browser.openLinksExternally': '在系统浏览器中打开链接',
-  'settings.browser.openLinksExternallyHint': '在终端和 Markdown 中点击的链接将在默认浏览器中打开，而不是 remotea 面板。Ctrl+点击始终执行相反操作。',
-  'settings.browser.devToolsSection': '开发者工具',
-  'settings.browser.devToolsIcon': 'DevTools 图标',
-  'settings.browser.devToolsIcon.default': '默认',
-  'settings.browser.devToolsIcon.compact': '紧凑',
-  'settings.browser.devToolsIcon.hidden': '隐藏',
   // 设置 — 通知面板
   'settings.notifications.alertsSection': '提醒',
   'settings.notifications.toast': '显示弹出通知',
@@ -254,8 +238,6 @@ export const zh: Translation = {
   'shortcutAction.renameWorkspace': '重命名工作区',
   'shortcutAction.splitRight': '向右拆分',
   'shortcutAction.splitDown': '向下拆分',
-  'shortcutAction.splitBrowserRight': '浏览器向右拆分',
-  'shortcutAction.splitBrowserDown': '浏览器向下拆分',
   'shortcutAction.toggleZoom': '切换放大',
   'shortcutAction.focusLeft': '聚焦左侧',
   'shortcutAction.focusRight': '聚焦右侧',
@@ -268,7 +250,6 @@ export const zh: Translation = {
   'shortcutAction.jumpToUnread': '跳转到未读',
   'shortcutAction.showNotifications': '显示通知',
   'shortcutAction.flashFocused': '闪烁当前窗格',
-  'shortcutAction.openBrowser': '打开浏览器',
   'shortcutAction.browserDevTools': '浏览器 DevTools',
   'shortcutAction.browserConsole': '浏览器控制台',
   'shortcutAction.find': '查找',
@@ -342,7 +323,7 @@ export const zh: Translation = {
   'settings.quickLaunch.hintPart2':
     ' 下拉菜单中显示的一键标签页预设。终端配置可以选择 shell，自动通过 ',
   'settings.quickLaunch.hintPart3':
-    ' 进入目录并运行启动命令；浏览器配置会打开固定网址。项目专属配置也可以存放在工作区根目录的',
+    ' 进入目录并运行启动命令。项目专属配置也可以存放在工作区根目录的',
   'settings.quickLaunch.hintPart4': ' 文件中并提交到版本控制。',
   'settings.quickLaunch.importFromWT': '从 Windows Terminal 导入',
   'settings.quickLaunch.noWTProfiles': '未找到 Windows Terminal 配置。',
@@ -357,7 +338,6 @@ export const zh: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell（可选，如 pwsh.exe）',
   'settings.quickLaunch.cwdPlaceholder': '工作目录（可选）',
   'settings.quickLaunch.startupCommandsPlaceholder': '启动命令（每行一条）',
-  'settings.quickLaunch.urlPlaceholder': '网址（如 https://localhost:3000）',
   'settings.quickLaunch.addProfile': '+ 添加配置',
   // 设置 — 快捷键录制器
   'settings.shortcutRecorder.pressCombo': '按下组合键（Esc 取消）',
@@ -479,13 +459,6 @@ export const zh: Translation = {
   'confirmClose.cancel': '取消',
   'confirmClose.confirmOne': '关闭会话',
   'confirmClose.confirmMany': '关闭 {count} 个会话',
-  // 浏览器面板 — 地址栏
-  'addressBar.back': '后退',
-  'addressBar.forward': '前进',
-  'addressBar.stop': '停止',
-  'addressBar.reload': '刷新',
-  'addressBar.openDevTools': '为此页面打开 DevTools',
-  'addressBar.devTools': 'DevTools',
   // 命令面板 — 侧边栏模式切换（遗漏项）
   'palette.modeTrace': '模式：TRACE — 实时电路',
   'palette.modeClassic': '模式：经典侧边栏',
@@ -521,7 +494,6 @@ export const zh: Translation = {
   'app.agentFinished': '代理已完成',
   'app.sessionSaved': '会话 "{name}" 已保存',
   'app.expandSidebar': '展开侧边栏（Ctrl+B）',
-  'app.closeBrowserPanel': '关闭浏览器面板',
   'app.broadcastInputTooltip': '输入的文本会发送到此工作区的所有终端面板',
   'app.broadcastInputBanner': '广播输入已开启 — 输入内容会发送到所有面板（Ctrl+Alt+B 停止）',
   // 工作区存储 — 未命名新工作区的默认标题

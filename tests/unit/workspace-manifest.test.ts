@@ -26,7 +26,6 @@ const MANIFEST = path.join(ROOT, 'remotea.workspace.json');
 const monorepo = {
   version: 1,
   name: 'platform-monorepo',
-  browser: { tabs: ['http://localhost:5173', 'http://localhost:4000/docs'], active: 1 },
   panes: [
     { id: 'infra', cwd: '.', run: ['docker compose up db redis'] },
     {
@@ -66,7 +65,6 @@ describe('reading the file', () => {
   it('the issue\'s monorepo example parses', () => {
     const m = ok(monorepo);
     expect(m.panes.map((p) => p.id)).toEqual(['infra', 'api', 'web', 'agent']);
-    expect(m.browser).toEqual({ tabs: ['http://localhost:5173/', 'http://localhost:4000/docs'], active: 1 });
   });
 
   it('the short single-service form parses', () => {
@@ -114,13 +112,16 @@ describe('what a committed file may not do', () => {
     expect(r.warnings[0]).toMatch(/API_TOKEN.*\$\{env:API_TOKEN\}/);
   });
 
-  it('browser tabs are http(s) only', () => {
-    expect(errorsOf({ version: 1, panes: [{ run: ['x'] }], browser: { tabs: ['javascript:alert(1)'] } }).join()).toMatch(/http\(s\)/);
+  it('a manifest that still lists browser tabs opens, with a warning that the field is ignored', () => {
+    const r = parseManifest({ version: 1, panes: [{ run: ['x'] }], browser: { tabs: ['http://localhost:5173'], active: 0 } });
+    expect(r.errors).toEqual([]);
+    expect(r.manifest?.panes).toHaveLength(1);
+    expect(r.warnings.join()).toMatch(/browser: unknown field, ignored/);
   });
 
-  it('more panes than a workspace holds is refused, browser pane included', () => {
-    const panes = Array.from({ length: 8 }, () => ({ run: ['x'] }));
-    expect(errorsOf({ version: 1, panes, browser: { tabs: ['http://localhost'] } }).join()).toMatch(/at most 8/);
+  it('more panes than a workspace holds is refused', () => {
+    const panes = Array.from({ length: 9 }, () => ({ run: ['x'] }));
+    expect(errorsOf({ version: 1, panes }).join()).toMatch(/at most 8/);
   });
 
   it('a wrong version is refused rather than guessed at', () => {
@@ -177,7 +178,6 @@ describe('the plan', () => {
     expect(text).toContain('$ pnpm install    (first open only)');
     expect(text).toContain('waits for port 5432');
     expect(text).toContain(path.join('apps', 'api'));
-    expect(text).toContain('http://localhost:4000/docs');
   });
 
   it('an env reference is shown as the reference, never resolved', () => {
@@ -222,7 +222,6 @@ describe('manifestFromWorkspace (`remotea workspace save`)', () => {
         { title: 'api', cwd: path.join(ROOT, 'apps', 'api'), startupCommands: ['pnpm dev'], env: { PORT: '4000' } },
         { cwd: ROOT },
       ],
-      browserTabs: ['http://localhost:4000/'],
     }, ROOT);
     expect(warnings).toEqual([]);
     expect(manifest).toEqual({
@@ -232,14 +231,13 @@ describe('manifestFromWorkspace (`remotea workspace save`)', () => {
         { id: 'pane-1', cwd: 'apps/api', title: 'api', run: ['pnpm dev'], env: { PORT: '4000' } },
         { id: 'pane-2', cwd: '.' },
       ],
-      browser: { tabs: ['http://localhost:4000/'] },
     });
     expect(parseManifest(manifest).errors).toEqual([]);
   });
 
   it('a pane outside the repo cannot be expressed: written at the root, with a warning', async () => {
     const { manifestFromWorkspace } = await import('../../src/main/workspace-manifest');
-    const { manifest, warnings } = manifestFromWorkspace({ panes: [{ cwd: path.resolve('/elsewhere'), startupCommands: ['x'] }], browserTabs: [] }, ROOT);
+    const { manifest, warnings } = manifestFromWorkspace({ panes: [{ cwd: path.resolve('/elsewhere'), startupCommands: ['x'] }] }, ROOT);
     expect((manifest.panes as { cwd: string }[])[0].cwd).toBe('.');
     expect(warnings[0]).toMatch(/outside/);
   });

@@ -235,23 +235,16 @@ restore** can reopen it with `opencode -s <id>`. Version 10 tightens the rules:
 ## Links
 
 remotea sets `BROWSER=remotea-open-url` in WSL panes. The shim calls `remotea open`,
-which goes through the same destination rule as a terminal link click: the panel
-by default, the system browser when **Settings → Browser → Open links in the
-system browser** is on.
+which opens the link the way a terminal link click does: in the system browser.
 
-- Codex already honours `$BROWSER` through the Rust `webbrowser` crate, so its
-  plain link clicks land in the panel as soon as a remotea build with the shim is
-  running.
+- Codex already honours `$BROWSER` through the Rust `webbrowser` crate.
 - OpenCode needs `$BROWSER` support in its own opener (OpenCode issue
-  [#58526](https://github.com/anomalyco/opencode/issues/58526)). Until that
-  ships, plain clicks in an OpenCode pane still open the system browser and
-  Ctrl+click is the way to the panel.
+  [#58526](https://github.com/anomalyco/opencode/issues/58526)).
 - Mouse capture, wheel forwarding and touch-pan gain are unchanged: this routes
   where a link opens, not how the pane scrolls.
 - `remotea-open-url` resolves through PATH, which relies on WSL's default
   `appendWindowsPath` interop — the same mechanism that makes `remotea` itself
-  runnable in the pane. If interop is disabled, links fall back to the system
-  browser.
+  runnable in the pane.
 
 ---
 

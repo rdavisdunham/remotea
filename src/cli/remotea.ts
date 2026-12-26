@@ -2044,7 +2044,7 @@ export const COMMAND_SPECS = {
 
   // Links
   open: {
-    usage: 'remotea open <http(s) URL>   (open in the remotea browser panel, per Settings → Browser → Links)',
+    usage: 'remotea open <http(s) URL>   (open in the system browser)',
   },
 
   // Remote management (issue #78)
@@ -2094,7 +2094,7 @@ export const COMMAND_SPECS = {
 
   // Surface
   'new-surface': {
-    usage: 'remotea new-surface [--type terminal|browser|markdown|prompts|git] [--color-scheme NAME]',
+    usage: 'remotea new-surface [--type terminal|markdown|prompts|git] [--color-scheme NAME]',
     value: ['--type', '--color-scheme'],
   },
   'close-surface': { usage: 'remotea close-surface [surfaceId]' },
@@ -2119,7 +2119,7 @@ export const COMMAND_SPECS = {
 
   // Pane
   split: {
-    usage: 'remotea split [--down] [--type terminal|browser|markdown|prompts|git] [--color-scheme NAME]',
+    usage: 'remotea split [--down] [--type terminal|markdown|prompts|git] [--color-scheme NAME]',
     value: ['--type', '--color-scheme'],
     bool: ['--down'],
   },
@@ -2550,7 +2550,7 @@ Endpoint:   identify, capabilities — inspect before using a command family.
             Local processes end with their window; host sessions detach on desktop close.
 
 System:     ping, identify, capabilities, list-windows, focus-window <id>, new-window
-Links:      open <url>   (open it in the remotea browser panel, per Settings → Browser → Links)
+Links:      open <url>   (open it in the system browser)
 Workspace:  new-workspace, close-workspace, select-workspace, rename-workspace, list-workspaces
             current-workspace | whoami [--surface <id>]   (the workspace THIS pane is in)
 Remote:     ssh [ssh options] <user@host> [--title T]   (remote terminal in a new workspace)

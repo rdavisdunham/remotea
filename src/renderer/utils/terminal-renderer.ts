@@ -14,8 +14,8 @@ export interface RendererHandle {
  * Chromium hard-caps WebGL contexts (~16 per renderer process) and force-loses
  * the oldest one past the cap, which used to freeze whole sessions when every
  * keep-alive tab held a context. Only VISIBLE panes need a GPU renderer, so we
- * attach WebGL on show / release on hide and budget well under the cap (the
- * browser webview and devtools also consume contexts).
+ * attach WebGL on show / release on hide and budget well under the cap (devtools
+ * also consume contexts).
  */
 export const MAX_WEBGL_TERMINALS = 12;
 

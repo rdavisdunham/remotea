@@ -71,9 +71,9 @@ describe('getWorkspaceLabel', () => {
   });
 
   it('ignores a title arriving for a surface that is not a terminal', () => {
-    const browser = s({ type: 'browser' });
-    const ws: Labelled = { title: 'Workspace 1', titleIsDefault: true, splitTree: leaf([browser]) };
-    expect(getWorkspaceLabel(ws, titles({ [browser.id]: 'confused' }))).toBe('Workspace 1');
+    const doc = s({ type: 'markdown' });
+    const ws: Labelled = { title: 'Workspace 1', titleIsDefault: true, splitTree: leaf([doc]) };
+    expect(getWorkspaceLabel(ws, titles({ [doc.id]: 'confused' }))).toBe('Workspace 1');
   });
 
   describe('with a detected agent', () => {

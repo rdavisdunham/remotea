@@ -83,10 +83,10 @@ describe('Codex per-tab restore', () => {
 
   it('replaces a stale provider and leaves nonterminal surfaces alone', () => {
     reportAgentSession(SA, { sessionId: B });
-    const saved = stampAgentSessionIds(leaf([terminal(SA, { codexSessionId: A }), { id: SB, type: 'browser' }]));
+    const saved = stampAgentSessionIds(leaf([terminal(SA, { codexSessionId: A }), { id: SB, type: 'markdown' }]));
     expect(saved.surfaces[0].claudeSessionId).toBe(B);
     expect(saved.surfaces[0].codexSessionId).toBeUndefined();
-    expect(saved.surfaces[1]).toEqual({ id: SB, type: 'browser' });
+    expect(saved.surfaces[1]).toEqual({ id: SB, type: 'markdown' });
   });
 
   it('never clones a conversation through a reusable layout', () => {

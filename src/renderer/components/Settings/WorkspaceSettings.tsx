@@ -599,7 +599,7 @@ export default function WorkspaceSettings() {
               </button>
             </div>
 
-            {panes.map(({ paneId, leaf }) => <div key={`compat-${paneId}`} className="settings-hint">{leaf?.surfaces.map((surface) => <p key={surface.id}>{surface.type === 'browser' ? t('execution.browser') : `${surface.shell ? executionLocationText(t, decodeLaunch(surface.shell).location, remoteHosts) : t('execution.inherit')} · ${surface.cwd || t('execution.defaultDirectory')}`}{launchWarnings(surface.shell, surface.cwd, remoteHosts, hostsLoaded && !hostsLoadError).map((warning) => <span key={warning}> — {executionWarningText(t, warning, decodeLaunch(surface.shell).location)}</span>)}</p>)}</div>)}
+            {panes.map(({ paneId, leaf }) => <div key={`compat-${paneId}`} className="settings-hint">{leaf?.surfaces.map((surface) => <p key={surface.id}>{`${surface.shell ? executionLocationText(t, decodeLaunch(surface.shell).location, remoteHosts) : t('execution.inherit')} · ${surface.cwd || t('execution.defaultDirectory')}`}{launchWarnings(surface.shell, surface.cwd, remoteHosts, hostsLoaded && !hostsLoadError).map((warning) => <span key={warning}> — {executionWarningText(t, warning, decodeLaunch(surface.shell).location)}</span>)}</p>)}</div>)}
             {panes.length > 0 && (
               <button className="ql-profile__toggle" onClick={() => toggleExpanded(layout.id)}>
                 {expandedIds.has(layout.id) ? '▾' : '▸'} {t('settings.workspacePanel.startupCommandsToggle', 'Startup commands')}

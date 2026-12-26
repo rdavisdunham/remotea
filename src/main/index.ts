@@ -10,14 +10,7 @@ import { isPtyCrashGuardInstalled } from './pty-manager';
 import { logDiagnostic, getDiagnosticsPath } from './crash-diagnostics';
 import { armExitWatchdog } from './exit-watchdog';
 import { planQuit } from './quit-sequence';
-import {
-  windowOpenPolicy,
-  willNavigatePolicy,
-  webviewWindowOpenPolicy,
-  needsAppWindowNavigationLock,
-  popupWindowTitle,
-} from './webview-navigation';
-import { decidePermission } from './security-policy';
+import { decidePermission, windowOpenPolicy, willNavigatePolicy } from './security-policy';
 import { parseSmokeArgs, runSmoke, shutdownSmoke, type SmokeOptions } from './smoke';
 import { isMoveRun, runMoveMode } from './move-mode';
 import { withDeadline } from './with-deadline';
@@ -50,10 +43,6 @@ import {
   writeSessionSnapshot,
 } from './session-persistence';
 import { SessionFlushWaiters } from './session-flush';
-import { hardenWebviewPreferences } from './webview-prefs';
-import { ignoreMenuShortcutsInGuest } from './webview-menu-shortcuts';
-import { forwardGuestKeys } from './webview-guest-keys';
-import { applyHistoryRestore, claimHistoryRestore, forgetHistoryRestore, parkHistoryRestore } from './browser-history-restore';
 import { stampAgentSessionIds } from './agent-session-persistence';
 import { noteIconRevision } from './icon-cache';
 import { installGpuWatchdog } from './gpu-watchdog';
@@ -83,7 +72,6 @@ import { grantFilePath, clearFileGrants } from './file-grants';
 import { directoryFromArgv } from './shell-context-menu';
 import { reportExplorerCwd } from './explorer-roots';
 import { ensurePowerShellShim } from './powershell-shim';
-import { installPageZoom } from './webcontents-zoom';
 import { loadSettings } from './settings-store';
 import { translateKeyName } from './pty-keys';
 import { initRemoteConsole, getRemoteConsole, handleRemoteConsoleV2 } from './remote-console';
@@ -413,7 +401,7 @@ function scheduleAutoSave(): void {
 
 // ─── PTY surface resolution + named-key translation (V2 send_text / send_key) ──
 // When no surfaceId is provided, the active surface from the renderer can point
-// at a pane without a PTY (markdown / browser). Writing into that silently drops
+// at a pane without a PTY (markdown). Writing into that silently drops
 // the input. Return a clear error instead so callers can react.
 async function resolvePtySurface(
   id: string | undefined
@@ -435,7 +423,7 @@ async function resolvePtySurface(
   if (!ptyManager.has(branded)) {
     return {
       ok: false,
-      error: `surface ${surfaceId} has no PTY (pane is markdown/browser, or surface was closed). Pass an explicit surfaceId pointing at a terminal surface.`,
+      error: `surface ${surfaceId} has no PTY (pane is markdown, or surface was closed). Pass an explicit surfaceId pointing at a terminal surface.`,
     };
   }
   return { ok: true, id: branded };
@@ -881,126 +869,38 @@ if (moveRun) {
   });
 }
 
-// ─── Webview / navigation hardening (issue #9) ────────────────────────────────
-// The renderer hosts <webview> tags that load arbitrary web content. Lock down
-// the attack surface so a compromised/hostile page can't escalate:
-//  - strip Node integration & preload from attached webviews
-//  - block window.open popups (route http/https to the OS browser instead)
-//  - prevent the top-level app window from navigating away from its own UI
+// ─── Navigation hardening (issue #9) ──────────────────────────────────────────
+// The app embeds no web page (webviewTag is off), and its own windows must stay
+// on their own UI:
+//  - a new-window request never spawns an in-app window (http/https go to the
+//    OS browser, the rest is dropped)
+//  - an app window never navigates away from its own UI
 function hardenWebContents(): void {
   app.on('web-contents-created', (_event, contents) => {
-    const type = contents.getType();
+    // One policy for this and will-navigate below (security-policy.ts), so the
+    // "open http(s) externally" rule can't drift between them.
+    contents.setWindowOpenHandler(({ url }) => {
+      const { openExternal, response } = windowOpenPolicy(url);
+      if (openExternal) shell.openExternal(url).catch(() => {});
+      return response;
+    });
 
-    // Guest pages zoom through Electron's zoom-changed. The desktop already
-    // handles its captured DOM gesture through WINDOW_ZOOM: Electron emits
-    // zoom-changed even when that gesture is prevented, so handling both
-    // would apply two zoom steps to the same wheel input.
-    if (type === 'webview') {
-      installPageZoom(contents);
-      // Electron's default menu would otherwise take keys the page leaves
-      // unhandled: Ctrl+W ran Window → Close and quit remotea. See
-      // webview-menu-shortcuts.ts.
-      ignoreMenuShortcutsInGuest(contents);
-      // ...and the desktop's tab-level shortcuts get them instead (Ctrl+W closes
-      // the browser tab). See webview-guest-keys.ts.
-      forwardGuestKeys(contents);
-    }
-
-    // Enforce safe webview preferences regardless of attributes set in the DOM,
-    // plus Chrome's autoplay rule (#287). The event fires on the HOST — the
-    // remotea window — so it must be registered there; see webview-prefs.ts.
-    if (type === 'window' || type === 'webview') {
-      contents.on('will-attach-webview', (_e, webPreferences, params) => {
-        hardenWebviewPreferences(webPreferences as Record<string, unknown>, params as Record<string, unknown>);
-        // A browser pane mounting on its saved back/forward stack (#315).
-        // Order matters: see browser-history-restore.ts.
-        if (type === 'window') parkHistoryRestore(params as Record<string, unknown>);
-      });
-    }
-    if (type === 'window') {
-      contents.on('did-attach-webview', (_e, guest) => { applyHistoryRestore(guest); });
-    }
-    if (type === 'webview') {
-      claimHistoryRestore(contents.id);
-      contents.once('destroyed', () => forgetHistoryRestore(contents.id));
-    }
-
-    if (type === 'webview') {
-      // The browser panel (#281): a sized popup — popup sign-in — opens as a
-      // real window that keeps its opener; every other http(s) request
-      // navigates the panel in place, as the popup bridge has since #126.
-      // See webviewWindowOpenPolicy for the measured dispositions.
-      contents.setWindowOpenHandler((details) => {
-        const decision = webviewWindowOpenPolicy(details);
-        if (decision.kind === 'navigate-in-place') {
-          contents.loadURL(decision.url).catch(() => {});
-          return { action: 'deny' };
-        }
-        if (decision.kind === 'drop') return { action: 'deny' };
-        const host = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-        return {
-          action: 'allow',
-          overrideBrowserWindowOptions: {
-            // A child of the remotea window: above it, minimised with it, and
-            // never a stray top-level window in the taskbar.
-            ...(host ? { parent: host } : {}),
-            autoHideMenuBar: true,
-            // A popup inherits the opener's webPreferences, which
-            // will-attach-webview has already stripped; stated again rather
-            // than trusted, because this window is outside the webview tag.
-            webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
-          },
-        };
-      });
-      contents.on('did-create-window', (child, { url }) => {
-        child.setMenu(null);
-        // No address bar, so the title says whose page this is.
-        child.setTitle(popupWindowTitle(url, ''));
-        child.webContents.on('page-title-updated', (e, title) => {
-          e.preventDefault();
-          child.setTitle(popupWindowTitle(child.webContents.getURL(), title));
-        });
-        // The popup exists for the page that opened it. When that page's
-        // webview goes — the pane closed, the tab removed — the popup has
-        // nobody left to hand its result to, so it goes too.
-        const closeChild = () => { if (!child.isDestroyed()) child.close(); };
-        contents.once('destroyed', closeChild);
-        child.once('closed', () => contents.removeListener('destroyed', closeChild));
-      });
-    } else {
-      // Open new-window requests externally rather than spawning in-app windows
-      // with full privileges. Only http/https go to the OS browser; deny the rest.
-      // This and will-navigate below share ONE policy (webview-navigation.ts) so
-      // the "open http(s) externally" rule can't drift between them.
-      contents.setWindowOpenHandler(({ url }) => {
-        const { openExternal, response } = windowOpenPolicy(url);
-        if (openExternal) shell.openExternal(url).catch(() => {});
-        return response;
-      });
-    }
-
-    // The main app window (loads localhost in dev, file:// in prod) must never
-    // be navigated to remote content. Webviews host their own contents and are
-    // exempt — their navigation is the whole point — and so is a popup the
-    // panel opened (#281), which has an opener and no remotea UI in it. This
-    // handles same-frame navigations only; new-window requests never reach it
-    // (setWindowOpenHandler above owns those), so a single gesture is launched
-    // by one path, never both.
-    if (needsAppWindowNavigationLock(type, !!contents.opener)) {
-      contents.on('will-navigate', (e, url) => {
-        const { preventDefault, openExternal } = willNavigatePolicy(url);
-        if (preventDefault) e.preventDefault();
-        if (openExternal) shell.openExternal(url).catch(() => {});
-      });
-    }
+    // The app window (loads localhost in dev, file:// in prod) must never be
+    // navigated to remote content. This handles same-frame navigations only;
+    // new-window requests never reach it (setWindowOpenHandler above owns
+    // those), so a single gesture is launched by one path, never both.
+    contents.on('will-navigate', (e, url) => {
+      const { preventDefault, openExternal } = willNavigatePolicy(url);
+      if (preventDefault) e.preventDefault();
+      if (openExternal) shell.openExternal(url).catch(() => {});
+    });
   });
 }
 
 // Permissions (camera, mic, geolocation, notifications, protocol handlers, …).
-// With no handler Electron grants EVERY request, and the browser panel's
-// <webview>s share the default session with the app, so any page the panel
-// loaded got all of them. Deny-by-default; the allowlist and the reasoning are
-// decidePermission in security-policy.ts (and docs/remotea/desktop-security.md).
+// With no handler Electron grants EVERY request. Deny-by-default; the allowlist
+// and the reasoning are decidePermission in security-policy.ts (and
+// docs/remotea/desktop-security.md).
 function restrictPermissions(): void {
   const isAppContents = (wc: Electron.WebContents | null): boolean =>
     !!wc && !wc.isDestroyed() && wc.getType() === 'window' && !wc.opener;
@@ -1017,7 +917,7 @@ function restrictPermissions(): void {
   });
   ses.setPermissionCheckHandler((wc, permission, requestingOrigin) =>
     decidePermission({ permission, isAppContents: isAppContents(wc), requestingUrl: requestingOrigin }));
-  // WebHID / WebUSB / Web Serial: nothing in the app or the panel needs a device.
+  // WebHID / WebUSB / Web Serial: nothing in the app needs a device.
   ses.setDevicePermissionHandler(() => false);
 }
 
@@ -1841,8 +1741,7 @@ app.whenReady().then(() => {
   });
 
   pipeServer.on('v2', (request, respond, respondError) => {
-    // Browser commands (per-caller isolated routing, #62) and uniform
-    // renderer-bridge methods are handled in their own modules.
+    // Uniform renderer-bridge methods are handled in their own modules.
     if (routeSpecialV2(request, respond, respondError)) return;
 
     switch (request.method) {

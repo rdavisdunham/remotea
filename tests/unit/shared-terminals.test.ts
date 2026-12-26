@@ -13,7 +13,7 @@ const b: SurfaceId = 'surf-00000000-0000-4000-8000-000000000002';
 const web: SurfaceId = 'surf-00000000-0000-4000-8000-000000000003';
 const ws = (title: string, id: SurfaceId) => ({
   id: 'ws-' + title, title, splitTree: { type: 'leaf', paneId: 'pane-1',
-    surfaces: [{ id, type: 'terminal', shell: '/private/unused', cwd: '/private/cwd' }, { id: web, type: 'browser' }] },
+    surfaces: [{ id, type: 'terminal', shell: '/private/unused', cwd: '/private/cwd' }, { id: web, type: 'markdown' }] },
 } as WorkspaceInfo);
 
 it('lists ordinary shell tabs across workspaces and windows, leaving their private launch details on the desktop', () => {

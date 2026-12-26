@@ -91,7 +91,7 @@ describe('stampClaudeSessionIds', () => {
   });
 
   it('never stamps a non-terminal surface', () => {
-    const tree = leaf([{ id: 'surf-1', type: 'browser' }, { id: 'surf-2', type: 'markdown' }]);
+    const tree = leaf([{ id: 'surf-1', type: 'diff' }, { id: 'surf-2', type: 'markdown' }]);
     const out = stampClaudeSessionIds(tree, () => ID_A);
     expect(out.surfaces[0].claudeSessionId).toBeUndefined();
     expect(out.surfaces[1].claudeSessionId).toBeUndefined();

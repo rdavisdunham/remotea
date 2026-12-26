@@ -59,7 +59,6 @@ export const cs: Translation = {
   'settings.tab.workspace': 'Pracovní prostor',
   'settings.tab.terminal': 'Terminál',
   'settings.tab.notifications': 'Oznámení',
-  'settings.tab.browser': 'Prohlížeč',
   'settings.tab.shortcuts': 'Klávesové zkratky',
   // Nastavení — panel Obecné
   'settings.general.languageSection': 'Jazyk',
@@ -198,7 +197,6 @@ export const cs: Translation = {
   'markdown.discardAndClose': 'Zahodit a zavřít',
   // SplitPane — výchozí názvy karet (surface-label.ts)
   'surfaceLabel.terminal': 'Terminál',
-  'surfaceLabel.browser': 'Prohlížeč',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -231,7 +229,6 @@ export const cs: Translation = {
   'tutorial.step.splitPanes.title': 'Rozdělené panely',
   'tutorial.step.surfaceTabs.body':
     'Každý panel může mít více karet — terminály, panely prohlížeče nebo náhledy Markdown. Přetahováním karet mezi panely je můžete přeorganizovat. Nové karty vytvoříte pomocí Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Panel prohlížeče',
   'tutorial.step.notifications.title': 'Oznámení',
   'tutorial.step.allSet.title': 'Vše je připraveno',
   // Postranní panel — řádek pracovního prostoru: štítky aktivity podle nástroje
@@ -276,19 +273,6 @@ export const cs: Translation = {
   'sessionMenu.hoursAgo': 'před {count} h',
   'sessionMenu.daysAgo': 'před {count} dny',
   'sessionMenu.overwrite': 'Přepsat „{name}“',
-  // Nastavení — panel Prohlížeč
-  'settings.browser.searchSection': 'Vyhledávání',
-  'settings.browser.defaultSearchEngine': 'Výchozí vyhledávač',
-  'settings.browser.startupSection': 'Spuštění',
-  'settings.browser.openOnStartup': 'Otevřít panel prohlížeče při spuštění',
-  'settings.browser.linksSection': 'Odkazy',
-  'settings.browser.openLinksExternally': 'Otevírat odkazy v systémovém prohlížeči',
-  'settings.browser.openLinksExternallyHint': 'Kliknuté odkazy v terminálech a markdownu se otevřou ve výchozím prohlížeči místo panelu remotea. Ctrl+kliknutí vždy udělá opak.',
-  'settings.browser.devToolsSection': 'Nástroje pro vývojáře',
-  'settings.browser.devToolsIcon': 'Ikona DevTools',
-  'settings.browser.devToolsIcon.default': 'Výchozí',
-  'settings.browser.devToolsIcon.compact': 'Kompaktní',
-  'settings.browser.devToolsIcon.hidden': 'Skrytá',
   // Nastavení — panel Oznámení
   'settings.notifications.alertsSection': 'Upozornění',
   'settings.notifications.toast': 'Zobrazovat systémová oznámení',
@@ -327,8 +311,6 @@ export const cs: Translation = {
   'shortcutAction.renameWorkspace': 'Přejmenovat pracovní prostor',
   'shortcutAction.splitRight': 'Rozdělit vpravo',
   'shortcutAction.splitDown': 'Rozdělit dolů',
-  'shortcutAction.splitBrowserRight': 'Rozdělit prohlížeč vpravo',
-  'shortcutAction.splitBrowserDown': 'Rozdělit prohlížeč dolů',
   'shortcutAction.toggleZoom': 'Přepnout zvětšení',
   'shortcutAction.focusLeft': 'Fokus vlevo',
   'shortcutAction.focusRight': 'Fokus vpravo',
@@ -341,7 +323,6 @@ export const cs: Translation = {
   'shortcutAction.jumpToUnread': 'Přejít na nepřečtené',
   'shortcutAction.showNotifications': 'Zobrazit oznámení',
   'shortcutAction.flashFocused': 'Zablikat aktivním panelem',
-  'shortcutAction.openBrowser': 'Otevřít prohlížeč',
   'shortcutAction.browserDevTools': 'DevTools prohlížeče',
   'shortcutAction.browserConsole': 'Konzole prohlížeče',
   'shortcutAction.find': 'Najít',
@@ -415,7 +396,7 @@ export const cs: Translation = {
   'settings.quickLaunch.hintPart2':
     ' vedle každého panelu. Profil terminálu může zvolit shell, automaticky přejít příkazem ',
   'settings.quickLaunch.hintPart3':
-    ' do adresáře a spustit startovní příkazy; profil prohlížeče otevírá pevnou adresu URL. Profily specifické pro projekt mohou být uloženy také v souboru',
+    ' do adresáře a spustit startovní příkazy. Profily specifické pro projekt mohou být uloženy také v souboru',
   'settings.quickLaunch.hintPart4': ' v kořeni pracovního prostoru.',
   'settings.quickLaunch.importFromWT': 'Importovat z Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Nebyly nalezeny žádné profily Windows Terminal.',
@@ -430,7 +411,6 @@ export const cs: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (volitelné, např. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Pracovní adresář (volitelné)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Startovní příkazy (jeden na řádek)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (např. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Přidat profil',
   // Nastavení — nahrávání zkratek
   'settings.shortcutRecorder.pressCombo': 'Stiskněte kombinaci kláves (Escape pro zrušení)',
@@ -606,13 +586,6 @@ export const cs: Translation = {
   'confirmClose.cancel': 'Zrušit',
   'confirmClose.confirmOne': 'Zavřít relaci',
   'confirmClose.confirmMany': 'Zavřít {count} relací',
-  // Panel prohlížeče — adresní řádek
-  'addressBar.back': 'Zpět',
-  'addressBar.forward': 'Vpřed',
-  'addressBar.stop': 'Zastavit',
-  'addressBar.reload': 'Obnovit',
-  'addressBar.openDevTools': 'Otevřít DevTools pro tuto stránku',
-  'addressBar.devTools': 'DevTools',
   // Paleta příkazů — přepínač režimu postranního panelu (dodatečný text)
   'palette.modeTrace': 'Režim: TRACE — živý obvod postranního panelu',
   'palette.modeClassic': 'Režim: klasický postranní panel',
@@ -648,7 +621,6 @@ export const cs: Translation = {
   'app.agentFinished': 'Agent dokončil práci',
   'app.sessionSaved': 'Relace „{name}“ uložena',
   'app.expandSidebar': 'Rozbalit postranní panel (Ctrl+B)',
-  'app.closeBrowserPanel': 'Zavřít panel prohlížeče',
   'app.broadcastInputTooltip': 'Zadaný vstup se odesílá do všech panelů terminálu v tomto pracovním prostoru',
   'app.broadcastInputBanner': 'Odesílání vstupu do všech panelů ZAPNUTO — psaní jde do všech panelů (Ctrl+Alt+B pro zastavení)',
   // Úložiště pracovních prostorů — výchozí název při vytvoření bez zadání
@@ -820,15 +792,6 @@ export const cs: Translation = {
     'Každý příkaz zadejte na samostatný řádek. Spustí se při spuštění tohoto panelu — při obnovení nebo otevření uložené relace či rozložení. Nyní se nic nespustí.',
   'surfaceTab.startupCommandSave': 'Uložit',
   'workspaceRow.question': 'Otázka pro vás',
-  // Prohlížeč — úvodní stránka a vývojové servery
-  'settings.browser.defaultUrl': 'Úvodní stránka',
-  'settings.browser.defaultUrlHint':
-    'Stránka, kterou panel prohlížeče otevře v pracovním prostoru před první navigací. Adresa musí začínat http:// nebo https://. Prázdná hodnota použije úvodní stránku remotea. Lze nastavit také v ~/.remotea/config.toml jako [browser] default-url.',
-  'settings.browser.autoOpenDevServer': 'Automaticky otevírat vývojové servery v panelu prohlížeče',
-  'settings.browser.autoOpenDevServerHint':
-    'Panel prohlížeče automaticky přejde na vývojový server (Vite, Next, …), jakmile se spustí. Ve výchozím stavu zapnuto. Po vypnutí se nalezené porty nadále zobrazují u pracovního prostoru, ale žádná stránka se sama neotevře. Lze nastavit také v ~/.remotea/config.toml jako [browser] auto-open.',
-  'settings.browser.mouseAppLinksHint':
-    'Pokud program v panelu používá myš (OpenCode, vim se zapnutou myší), běžné kliknutí obsluhuje tento program. Ctrl+kliknutí otevře odkaz podle nastavení výše.',
   // Číselné klávesové zkratky
   'settings.keyboard.indexSection': 'Zkratky s číselnými klávesami',
   'settings.keyboard.workspaceIndex': 'Vybrat pracovní prostor podle čísla',
@@ -924,9 +887,6 @@ export const cs: Translation = {
   'settings.workspacePanel.removeCommandLine': 'Odstranit tento řádek',
   'settings.workspacePanel.addCommandLine': 'Přidat řádek',
   'settings.workspacePanel.restoreAppDefault': 'Obnovit výchozí nastavení aplikace',
-  // Prohlížeč
-  'browser.blank.title': 'Není otevřená žádná stránka',
-  'browser.blank.hint': 'Zadejte adresu URL nahoře nebo nastavte úvodní stránku v Nastavení → Prohlížeč.',
   // Přehled a navigace agentů — počty bez závislosti na skloňování
   'agentRoster.needYou': 'Čeká na vás: {count}',
   'agentRoster.allBusy': 'Pracuje: {count}',

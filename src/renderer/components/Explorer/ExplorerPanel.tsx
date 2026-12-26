@@ -68,7 +68,7 @@ export function ExplorerPanel({ onClose, focusedPaneId }: ExplorerPanelProps): R
     );
   }, [workspace, focusedPaneId]);
 
-  // A pane with no terminal at all (a markdown- or browser-only pane) has no
+  // A pane with no terminal at all (a markdown-only pane) has no
   // root to offer. Holding the last good one beats blanking the panel: the
   // user's browsing context survives a detour into such a pane.
   //

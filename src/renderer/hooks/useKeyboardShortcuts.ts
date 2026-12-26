@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { listenAppActions } from '../utils/app-action';
 import { useStore } from '../store';
 import { ShortcutBinding, ShortcutAction } from '../store/settings-slice';
@@ -7,9 +7,7 @@ import { rollupAgents } from '../store/agent-rollup';
 import { focusAgentTarget } from '../store/focus-agent';
 import { PaneId, SplitNode } from '../../shared/types';
 import { trimTrailingWhitespace } from '../utils/copy-text';
-import { GLOBAL_IN_EDITOR, GLOBAL_IN_PAGE, IGNORES_KEY_REPEAT, isEditableTarget } from './shortcut-target';
-import { paneOfGuest } from '../utils/guest-pane';
-import type { GuestKey } from '../../shared/guest-key';
+import { GLOBAL_IN_EDITOR, IGNORES_KEY_REPEAT, isEditableTarget } from './shortcut-target';
 import { matchIndexShortcut, resolveIndexTarget } from '../utils/index-shortcuts';
 import { isSafeToIntercept } from '../utils/shortcut-binding';
 import { followOutputFor, togglePinnedPromptFor, togglePromptOutlineFor } from '../store/prompt-actions';
@@ -36,9 +34,6 @@ const UNSHIFTED_BY_CODE: Readonly<Record<string, string>> = {
   Minus: '-', Equal: '=', Backslash: '\\',
 };
 
-/** The browser panel's own entry points answer only while it is turned on. */
-const inAppBrowser = (): boolean => useStore.getState().browserPrefs.inAppBrowser;
-
 export function matchesBinding(
   e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'shiftKey' | 'altKey'>,
   binding: ShortcutBinding,
@@ -61,27 +56,6 @@ export function matchesBinding(
   const shiftMatch = !!binding.shift === e.shiftKey;
   const altMatch = !!binding.alt === e.altKey;
   return keyMatch && ctrlMatch && shiftMatch && altMatch;
-}
-
-/**
- * The action a key forwarded from a browser pane's page should run, or null.
- *
- * Decided by the first of the user's bindings the key matches: when that
- * action is not GLOBAL_IN_PAGE the key stays with the page, even if a later
- * binding would also match, exactly as the document-level handler stops at
- * the first match. An auto-repeat never answers, so a held Ctrl+W closes one
- * tab, not one per repeat.
- */
-export function guestShortcutAction(
-  key: GuestKey,
-  shortcuts: Readonly<Record<ShortcutAction, ShortcutBinding>>,
-): ShortcutAction | null {
-  if (key.repeat) return null;
-  for (const [action, binding] of Object.entries(shortcuts) as [ShortcutAction, ShortcutBinding][]) {
-    if (!matchesBinding(key, binding)) continue;
-    return GLOBAL_IN_PAGE.has(action) ? action : null;
-  }
-  return null;
 }
 
 // ─── Spatial pane navigation ─────────────────────────────────────────────────
@@ -163,7 +137,6 @@ function findAdjacentPane(
 export function useKeyboardShortcuts(
   focusedPaneId: PaneId | null,
   onOpenSettings?: (open: boolean) => void,
-  onToggleBrowser?: () => void,
   onToggleNotifications?: () => void,
   onFocusPane?: (paneId: PaneId) => void,
   onToggleZoom?: () => void,
@@ -188,7 +161,6 @@ export function useKeyboardShortcuts(
     requestCloseSurface,
   } = useStore();
   const t = useT();
-  const pendingGuestKey = useRef<{ paneId: PaneId; key: GuestKey; at: number } | null>(null);
 
   useEffect(() => {
     // ── Shared action helpers (kept small so each stays well under Sonar's
@@ -196,12 +168,12 @@ export function useKeyboardShortcuts(
     //    these instead of one giant switch). ──────────────────────────────────
     const activeWs = () => useStore.getState().workspaces.find((w) => w.id === activeWorkspaceId);
 
-    const doSplit = (type: 'terminal' | 'browser', dir: 'horizontal' | 'vertical') => {
+    const doSplit = (dir: 'horizontal' | 'vertical') => {
       if (!activeWorkspaceId || !focusedPaneId) return;
       const ws = activeWs();
       if (!ws) return;
       const newPaneId = `pane-${uuid()}` as PaneId;
-      const newTree = splitNode(ws.splitTree, focusedPaneId, newPaneId, type, dir,
+      const newTree = splitNode(ws.splitTree, focusedPaneId, newPaneId, 'terminal', dir,
         activeTerminalShell(findLeaf(ws.splitTree, focusedPaneId)));
       // splitNode hands back the SAME tree when the target is not in it; focusing
       // newPaneId then would point focus at a pane that does not exist, and the
@@ -401,10 +373,8 @@ export function useKeyboardShortcuts(
       prevWorkspace: () => cycleWorkspace(-1),
       renameSurface: () => fire('remotea:rename-surface'),
       renameWorkspace: () => fire('remotea:rename-workspace'),
-      splitRight: () => doSplit('terminal', 'horizontal'),
-      splitDown: () => doSplit('terminal', 'vertical'),
-      splitBrowserRight: () => { if (inAppBrowser()) doSplit('browser', 'horizontal'); },
-      splitBrowserDown: () => { if (inAppBrowser()) doSplit('browser', 'vertical'); },
+      splitRight: () => doSplit('horizontal'),
+      splitDown: () => doSplit('vertical'),
       toggleZoom: () => onToggleZoom?.(),
       focusLeft: () => doFocus('left'),
       focusRight: () => doFocus('right'),
@@ -426,7 +396,6 @@ export function useKeyboardShortcuts(
       openHub: () => { if (useStore.getState().appearancePrefs.hubEnabled) fire('remotea:open-hub'); },
       showNotifications: () => onToggleNotifications?.(),
       flashFocused: () => { if (focusedPaneId) fire('remotea:trigger-flash', { paneId: focusedPaneId }); },
-      openBrowser: () => { if (inAppBrowser()) onToggleBrowser?.(); },
       browserDevTools: () => window.remotea?.system?.toggleDevTools?.(),
       browserConsole: () => window.remotea?.system?.toggleDevTools?.(),
       copy: copySelection,
@@ -546,49 +515,10 @@ export function useKeyboardShortcuts(
 
     const stopActions = listenAppActions(handlers);
 
-    // A key pressed inside a browser pane's page never reaches the document:
-    // main forwards it instead (shared/guest-key.ts). The page has already
-    // had it, so only GLOBAL_IN_PAGE actions answer, which is what lets Ctrl+W
-    // close the browser tab without a web app's Ctrl+B also toggling the
-    // sidebar.
-    function handleGuestKey(webContentsId: number, key: GuestKey): void {
-      // A held Ctrl+W must close one tab, not one per auto-repeat.
-      if (key.repeat) return;
-      const paneId = paneOfGuest(webContentsId) as PaneId | null;
-      if (!paneId) return;
-      // Clicking into the page focuses its pane (#388), but focus can reach a
-      // page without that click, and every action below works on the focused
-      // pane, so Ctrl+W would close a tab in whichever pane had focus before.
-      // Focus the page's pane first; this effect re-runs for the new pane and
-      // replays the key there (below).
-      if (paneId !== focusedPaneId) {
-        pendingGuestKey.current = { paneId, key, at: Date.now() };
-        onFocusPane?.(paneId);
-        return;
-      }
-      runGuestKey(key);
-    }
-
-    function runGuestKey(key: GuestKey): void {
-      const action = guestShortcutAction(key, shortcuts);
-      if (action) handlers[action]?.();
-    }
-
-    // The key handleGuestKey parked while it moved focus to the page's pane.
-    // Short-lived on purpose: a focus change that never lands must not leave
-    // a Ctrl+W waiting to close a tab later.
-    const pending = pendingGuestKey.current;
-    if (pending) {
-      pendingGuestKey.current = null;
-      if (pending.paneId === focusedPaneId && Date.now() - pending.at < 1000) runGuestKey(pending.key);
-    }
-
     document.addEventListener('keydown', handleKeyDown);
-    const offGuestKey: (() => void) | undefined = window.remotea?.browser?.onGuestKey?.(handleGuestKey);
     return () => {
       stopActions();
       document.removeEventListener('keydown', handleKeyDown);
-      offGuestKey?.();
     };
   }, [
     shortcuts,
@@ -605,7 +535,6 @@ export function useKeyboardShortcuts(
     prevSurface,
     closeSurface,
     onOpenSettings,
-    onToggleBrowser,
     onToggleNotifications,
     onFocusPane,
     onToggleZoom,

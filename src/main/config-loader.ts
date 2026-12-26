@@ -283,7 +283,6 @@ function sanitizeProfile(raw: any, index: number, source: 'global' | 'project'):
     ...(typeof raw.shell === 'string' ? { shell: raw.shell } : {}),
     ...(typeof raw.cwd === 'string' ? { cwd: raw.cwd } : {}),
     ...(startupCommands && startupCommands.length ? { startupCommands } : {}),
-    ...(typeof raw.url === 'string' ? { url: raw.url } : {}),
   };
 }
 

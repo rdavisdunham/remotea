@@ -13,7 +13,6 @@ export const pl: Translation = {
   'settings.tab.workspace': 'Obszar roboczy',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Powiadomienia',
-  'settings.tab.browser': 'Przeglądarka',
   'settings.tab.shortcuts': 'Skróty klawiszowe',
   // Ustawienia — panel Ogólne
   'settings.general.languageSection': 'Język',
@@ -144,7 +143,6 @@ export const pl: Translation = {
   'markdown.discardAndClose': 'Odrzuć i zamknij',
   // SplitPane — domyślne nazwy kart (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Przeglądarka',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -176,7 +174,6 @@ export const pl: Translation = {
   'tutorial.step.splitPanes.title': 'Podział paneli',
   'tutorial.step.surfaceTabs.body':
     'Każdy panel może mieć wiele kart — terminale, panele przeglądarki lub widoki Markdown. Przeciągaj karty między panelami, aby je przegrupować. Nowe karty tworzysz skrótem Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Panel przeglądarki',
   'tutorial.step.notifications.title': 'Powiadomienia',
   'tutorial.step.allSet.title': 'Jesteś gotowy',
   // Panel boczny — wiersz obszaru roboczego: etykiety aktywności per narzędzie
@@ -217,19 +214,6 @@ export const pl: Translation = {
   'sessionMenu.hoursAgo': '{count} godz. temu',
   'sessionMenu.daysAgo': '{count} dni temu',
   'sessionMenu.overwrite': 'Nadpisz „{name}”',
-  // Ustawienia — panel przeglądarki
-  'settings.browser.searchSection': 'Wyszukiwanie',
-  'settings.browser.defaultSearchEngine': 'Domyślna wyszukiwarka',
-  'settings.browser.startupSection': 'Uruchamianie',
-  'settings.browser.openOnStartup': 'Otwieraj panel przeglądarki przy starcie',
-  'settings.browser.linksSection': 'Odnośniki',
-  'settings.browser.openLinksExternally': 'Otwieraj odnośniki w przeglądarce systemowej',
-  'settings.browser.openLinksExternallyHint': 'Kliknięte odnośniki w terminalach i markdownie otwierają się w domyślnej przeglądarce zamiast w panelu remotea. Ctrl+kliknięcie zawsze robi odwrotnie.',
-  'settings.browser.devToolsSection': 'Narzędzia deweloperskie',
-  'settings.browser.devToolsIcon': 'Ikona DevTools',
-  'settings.browser.devToolsIcon.default': 'Domyślna',
-  'settings.browser.devToolsIcon.compact': 'Kompaktowa',
-  'settings.browser.devToolsIcon.hidden': 'Ukryta',
   // Ustawienia — panel powiadomień
   'settings.notifications.alertsSection': 'Alerty',
   'settings.notifications.toast': 'Pokazuj powiadomienia systemowe',
@@ -268,8 +252,6 @@ export const pl: Translation = {
   'shortcutAction.renameWorkspace': 'Zmień nazwę obszaru roboczego',
   'shortcutAction.splitRight': 'Podziel w prawo',
   'shortcutAction.splitDown': 'Podziel w dół',
-  'shortcutAction.splitBrowserRight': 'Podziel przeglądarkę w prawo',
-  'shortcutAction.splitBrowserDown': 'Podziel przeglądarkę w dół',
   'shortcutAction.toggleZoom': 'Przełącz powiększenie',
   'shortcutAction.focusLeft': 'Fokus w lewo',
   'shortcutAction.focusRight': 'Fokus w prawo',
@@ -282,7 +264,6 @@ export const pl: Translation = {
   'shortcutAction.jumpToUnread': 'Skocz do nieprzeczytanego',
   'shortcutAction.showNotifications': 'Pokaż powiadomienia',
   'shortcutAction.flashFocused': 'Migotanie aktywnego panelu',
-  'shortcutAction.openBrowser': 'Otwórz przeglądarkę',
   'shortcutAction.browserDevTools': 'DevTools przeglądarki',
   'shortcutAction.browserConsole': 'Konsola przeglądarki',
   'shortcutAction.find': 'Znajdź',
@@ -356,7 +337,7 @@ export const pl: Translation = {
   'settings.quickLaunch.hintPart2':
     ' przy każdym panelu. Profil terminala może wybrać powłokę, automatycznie ',
   'settings.quickLaunch.hintPart3':
-    ' do katalogu i uruchomić polecenia startowe; profil przeglądarki otwiera stały adres URL. Profile dla konkretnego projektu mogą mieszkać w pliku',
+    ' do katalogu i uruchomić polecenia startowe. Profile dla konkretnego projektu mogą mieszkać w pliku',
   'settings.quickLaunch.hintPart4': ' w katalogu głównym obszaru roboczego.',
   'settings.quickLaunch.importFromWT': 'Importuj z Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Nie znaleziono profili Windows Terminal.',
@@ -371,7 +352,6 @@ export const pl: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Powłoka (opcjonalnie, np. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Katalog roboczy (opcjonalnie)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Polecenia startowe (po jednym w wierszu)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (np. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Dodaj profil',
   // Ustawienia — nagrywarka skrótów
   'settings.shortcutRecorder.pressCombo': 'Naciśnij kombinację klawiszy (Esc — anuluj)',
@@ -493,13 +473,6 @@ export const pl: Translation = {
   'confirmClose.cancel': 'Anuluj',
   'confirmClose.confirmOne': 'Zamknij sesję',
   'confirmClose.confirmMany': 'Zamknij {count} sesji',
-  // Panel przeglądarki — pasek adresu
-  'addressBar.back': 'Wstecz',
-  'addressBar.forward': 'Dalej',
-  'addressBar.stop': 'Zatrzymaj',
-  'addressBar.reload': 'Przeładuj',
-  'addressBar.openDevTools': 'Otwórz DevTools dla tej strony',
-  'addressBar.devTools': 'DevTools',
   // Paleta poleceń — przełącznik trybu panelu bocznego (pominięty tekst)
   'palette.modeTrace': 'Tryb: TRACE — żywy obwód panelu bocznego',
   'palette.modeClassic': 'Tryb: klasyczny panel boczny',
@@ -535,7 +508,6 @@ export const pl: Translation = {
   'app.agentFinished': 'Agent ukończył pracę',
   'app.sessionSaved': 'Sesja „{name}” zapisana',
   'app.expandSidebar': 'Rozwiń panel boczny (Ctrl+B)',
-  'app.closeBrowserPanel': 'Zamknij panel przeglądarki',
   'app.broadcastInputTooltip': 'Wpisane dane są wysyłane do każdego panelu terminala w tym obszarze roboczym',
   'app.broadcastInputBanner': 'Transmisja danych WŁ. — pisanie idzie do wszystkich paneli (Ctrl+Alt+B, aby zatrzymać)',
   // Magazyn obszarów roboczych — domyślny tytuł przy tworzeniu bez nazwy

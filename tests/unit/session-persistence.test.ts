@@ -160,10 +160,10 @@ describe('handleVersionChange (issue #35)', () => {
 
   // Issue #145: "autobackup does its own thing". The backup is what the user
   // gets restored after an update, so it has to be as complete as the manual
-  // save it stands in for. It used to copy 5 of the 8 fields the auto-save
-  // writes, and the missing browserUrl was visible as every workspace's browser
-  // reverting to the default page on the first launch of a new version.
-  it('carries browser state, width and pinning into the backup', () => {
+  // save it stands in for. It used to copy a subset of the fields the auto-save
+  // writes, and the missing ones were visible as pinned workspaces coming back
+  // unpinned on the first launch of a new version.
+  it('carries pinning into the backup', () => {
     mod.handleVersionChange('1.1.0');
     mod.saveSession({
       version: 1,
@@ -175,9 +175,6 @@ describe('handleVersionChange (issue #35)', () => {
           {
             id: 'ws-1', title: 'Docs', pinned: true, shell: 'pwsh.exe', cwd: 'C:\\proj',
             splitTree: { type: 'leaf' },
-            browserUrl: 'https://example.com/dashboard',
-            browserHistory: { entries: [{ url: 'https://example.com/', title: 'Home' }, { url: 'https://example.com/dashboard', title: 'Dash' }], index: 1 },
-            browserWidth: 640,
           },
         ],
       }],
@@ -186,15 +183,10 @@ describe('handleVersionChange (issue #35)', () => {
     mod.handleVersionChange('1.1.1');
 
     const ws = mod.loadNamedSession('Auto-backup v1.1.0')!.workspaces[0];
-    expect(ws.browserUrl).toBe('https://example.com/dashboard');
-    expect(ws.browserWidth).toBe(640);
     expect(ws.pinned).toBe(true);
-    // #315: Back/Forward survives the backup like the URL does.
-    expect((ws as any).browserHistory?.index).toBe(1);
-    expect((ws as any).browserHistory?.entries).toHaveLength(2);
   });
 
-  it('normalizes a workspace that never opened a browser', () => {
+  it('normalizes a workspace saved without the optional fields', () => {
     mod.handleVersionChange('1.2.0');
     mod.saveSession({
       version: 1,
@@ -208,8 +200,7 @@ describe('handleVersionChange (issue #35)', () => {
     mod.handleVersionChange('1.2.1');
 
     const ws = mod.loadNamedSession('Auto-backup v1.2.0')!.workspaces[0];
-    expect(ws.browserUrl).toBe('');
-    expect(ws.browserWidth).toBeUndefined();
+    expect(ws.cwd).toBe('');
     expect(ws.pinned).toBe(false);
   });
 
@@ -272,7 +263,7 @@ describe('handleVersionChange (issue #35)', () => {
 });
 
 // Issue #145 already shipped once as "backupAutoSession copies a subset of
-// fields": browserUrl/browserWidth/pinned were silently dropped. The explorer
+// fields": pinned and others were silently dropped. The explorer
 // fields (#Task 4) are the same lifecycle risk, so they get the same coverage.
 // ─────────────────────────────────────────────────────────────────────────────
 // saveSession's atomicity (issue #214).
@@ -394,7 +385,6 @@ describe('explorer panel state persistence', () => {
         activeWorkspaceId: null,
         workspaces: [{
           id: 'ws-1', title: 'ws', pinned: false, shell: 'pwsh', cwd: 'C:\\repo', splitTree: leaf,
-          browserWidth: 420,
           explorerOpen: true,
           explorerWidth: 280,
           explorerExpanded: { 'C:/repo': ['docs', 'docs/nested'] },

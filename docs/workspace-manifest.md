@@ -1,6 +1,6 @@
 # Workspace manifests (`remotea.workspace.json`)
 
-A workspace manifest describes a whole dev setup — which panes, in which folders, running which commands, with which browser tabs — in a file that lives in the repo. Commit it, and anyone who clones the repo brings the same setup up with one command:
+A workspace manifest describes a whole dev setup — which panes, in which folders, running which commands — in a file that lives in the repo. Commit it, and anyone who clones the repo brings the same setup up with one command:
 
 ```bash
 remotea workspace open            # in the repo (or: remotea workspace open path/to/repo)
@@ -36,15 +36,14 @@ remotea looks for `remotea.workspace.json` at the root of the repo, or `.remotea
       "waitFor": { "http": "http://localhost:4000/health" }
     },
     { "id": "agent", "title": "Claude", "run": ["claude"] }
-  ],
-  "browser": { "tabs": ["http://localhost:5173", "http://localhost:4000/docs"], "active": 0 }
+  ]
 }
 ```
 
 Comments and trailing commas are allowed. A single-service project needs very little:
 
 ```json
-{ "version": 1, "panes": [ { "run": ["npm run dev"] }, { "run": ["claude"] } ], "browser": { "tabs": ["http://localhost:3000"] } }
+{ "version": 1, "panes": [ { "run": ["npm run dev"] }, { "run": ["claude"] } ] }
 ```
 
 | Field | Meaning |
@@ -57,9 +56,7 @@ Comments and trailing commas are allowed. A single-service project needs very li
 | `panes[].env` | Extra environment for that pane's shell. `${env:NAME}` reads `NAME` from remotea's own environment when the pane starts — use it for anything secret: the file is committed. |
 | `panes[].after` | Ids of panes whose commands must be sent first. Cycles are refused. |
 | `panes[].waitFor` | Exactly one of `{ "port": N }`, `{ "http": "http://localhost:…" }` (any answer below 500), `{ "delay": ms }`. Only this machine can be waited on. `timeoutMs` defaults to 60 s, max 10 min. |
-| `browser.tabs` | Pages opened as tabs of a browser pane; `active` picks the one in front. |
-
-At most 8 panes per workspace, browser pane included.
+At most 8 panes per workspace. A `browser` field from an older manifest is ignored with a warning: the app has no browser pane.
 
 ## Trust: nothing runs before you say so
 

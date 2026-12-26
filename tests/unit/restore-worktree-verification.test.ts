@@ -141,13 +141,13 @@ describe('verifyRestoredWorktrees', () => {
       {
         workspaces: [
           {
-            id: 'ws-browser-active',
+            id: 'ws-markdown-active',
             worktree: { ...sampleWorktree },
             splitTree: {
               type: 'leaf',
               paneId: 'p-1',
               surfaces: [
-                { id: 'surf-browser', type: 'browser' },
+                { id: 'surf-markdown', type: 'markdown' },
                 { id: 'surf-terminal-2', type: 'terminal' },
               ],
               activeSurfaceIndex: 0,

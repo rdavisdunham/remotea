@@ -12,7 +12,6 @@ export const pt: Translation = {
   'settings.tab.workspace': 'Espaço de trabalho',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Notificações',
-  'settings.tab.browser': 'Navegador',
   'settings.tab.shortcuts': 'Atalhos',
   'settings.general.languageSection': 'Idioma',
   'settings.general.language': 'Idioma da interface',
@@ -133,7 +132,6 @@ export const pt: Translation = {
   'markdown.discardAndClose': 'Descartar e fechar',
   // SplitPane — rótulos padrão das abas (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Navegador',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -165,7 +163,6 @@ export const pt: Translation = {
   'tutorial.step.splitPanes.title': 'Painéis divididos',
   'tutorial.step.surfaceTabs.body':
     'Cada painel pode ter várias abas — terminais, painéis de navegador ou visualizações markdown. Arraste abas entre painéis para reorganizá-las. Crie novas abas com Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Painel do navegador',
   'tutorial.step.notifications.title': 'Notificações',
   'tutorial.step.allSet.title': 'Tudo pronto',
   // Sidebar — linha do espaço de trabalho: rótulos de atividade por ferramenta
@@ -206,19 +203,6 @@ export const pt: Translation = {
   'sessionMenu.hoursAgo': 'há {count} h',
   'sessionMenu.daysAgo': 'há {count} d',
   'sessionMenu.overwrite': 'Sobrescrever "{name}"',
-  // Configurações — Painel Navegador
-  'settings.browser.searchSection': 'Pesquisa',
-  'settings.browser.defaultSearchEngine': 'Mecanismo de pesquisa padrão',
-  'settings.browser.startupSection': 'Inicialização',
-  'settings.browser.openOnStartup': 'Abrir painel do navegador na inicialização',
-  'settings.browser.linksSection': 'Ligações',
-  'settings.browser.openLinksExternally': 'Abrir ligações no navegador do sistema',
-  'settings.browser.openLinksExternallyHint': 'As ligações clicadas em terminais e markdown abrem no seu navegador predefinido em vez do painel do remotea. Ctrl+clique faz sempre o contrário.',
-  'settings.browser.devToolsSection': 'Ferramentas de desenvolvedor',
-  'settings.browser.devToolsIcon': 'Ícone do DevTools',
-  'settings.browser.devToolsIcon.default': 'Padrão',
-  'settings.browser.devToolsIcon.compact': 'Compacto',
-  'settings.browser.devToolsIcon.hidden': 'Oculto',
   // Configurações — Painel Notificações
   'settings.notifications.alertsSection': 'Alertas',
   'settings.notifications.toast': 'Mostrar notificações toast',
@@ -257,8 +241,6 @@ export const pt: Translation = {
   'shortcutAction.renameWorkspace': 'Renomear espaço de trabalho',
   'shortcutAction.splitRight': 'Dividir à direita',
   'shortcutAction.splitDown': 'Dividir abaixo',
-  'shortcutAction.splitBrowserRight': 'Dividir navegador à direita',
-  'shortcutAction.splitBrowserDown': 'Dividir navegador abaixo',
   'shortcutAction.toggleZoom': 'Alternar ampliação',
   'shortcutAction.focusLeft': 'Focar à esquerda',
   'shortcutAction.focusRight': 'Focar à direita',
@@ -271,7 +253,6 @@ export const pt: Translation = {
   'shortcutAction.jumpToUnread': 'Ir para não lida',
   'shortcutAction.showNotifications': 'Mostrar notificações',
   'shortcutAction.flashFocused': 'Piscar painel em foco',
-  'shortcutAction.openBrowser': 'Abrir navegador',
   'shortcutAction.browserDevTools': 'DevTools do navegador',
   'shortcutAction.browserConsole': 'Console do navegador',
   'shortcutAction.find': 'Localizar',
@@ -345,7 +326,7 @@ export const pt: Translation = {
   'settings.quickLaunch.hintPart2':
     ' ao lado de cada painel. Um perfil de terminal pode escolher um shell, entrar automaticamente ',
   'settings.quickLaunch.hintPart3':
-    ' em um diretório e executar comandos de inicialização; um perfil de navegador abre uma URL fixa. Perfis específicos de projeto também podem viver em um arquivo',
+    ' em um diretório e executar comandos de inicialização. Perfis específicos de projeto também podem viver em um arquivo',
   'settings.quickLaunch.hintPart4': ' versionado na raiz de um espaço de trabalho.',
   'settings.quickLaunch.importFromWT': 'Importar do Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Nenhum perfil do Windows Terminal encontrado.',
@@ -360,7 +341,6 @@ export const pt: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (opcional, ex. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Diretório de trabalho (opcional)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Comandos de inicialização (um por linha)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (ex. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Adicionar perfil',
   // Configurações — Gravador de atalhos
   'settings.shortcutRecorder.pressCombo': 'Pressione uma combinação de teclas (Esc para cancelar)',
@@ -482,13 +462,6 @@ export const pt: Translation = {
   'confirmClose.cancel': 'Cancelar',
   'confirmClose.confirmOne': 'Fechar sessão',
   'confirmClose.confirmMany': 'Fechar {count} sessões',
-  // Painel do navegador — barra de endereço
-  'addressBar.back': 'Voltar',
-  'addressBar.forward': 'Avançar',
-  'addressBar.stop': 'Parar',
-  'addressBar.reload': 'Recarregar',
-  'addressBar.openDevTools': 'Abrir DevTools para esta página',
-  'addressBar.devTools': 'DevTools',
   // Paleta de comandos — alternância do modo de barra lateral (esquecido isolado)
   'palette.modeTrace': 'Modo: TRACE — circuito ao vivo',
   'palette.modeClassic': 'Modo: barra lateral clássica',
@@ -524,7 +497,6 @@ export const pt: Translation = {
   'app.agentFinished': 'Agente concluído',
   'app.sessionSaved': 'Sessão "{name}" salva',
   'app.expandSidebar': 'Expandir barra lateral (Ctrl+B)',
-  'app.closeBrowserPanel': 'Fechar painel do navegador',
   'app.broadcastInputTooltip': 'O texto digitado é enviado para todos os painéis de terminal deste espaço de trabalho',
   'app.broadcastInputBanner': 'Transmissão de entrada ATIVADA — o que você digita vai para todos os painéis (Ctrl+Alt+B para parar)',
   // Store dos espaços de trabalho — título padrão de um novo espaço sem título

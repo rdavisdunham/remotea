@@ -1,10 +1,9 @@
 import { isTerminalInteraction } from '../shared/remote-query-swallow';
 import { isChatAttentionAction } from '../shared/remote-host-protocol';
 import { readIntegrationStatus } from './integration-status';
-import { ipcMain, BrowserWindow, clipboard, shell, dialog, app, nativeTheme, webContents, safeStorage } from 'electron';
+import { ipcMain, BrowserWindow, clipboard, shell, dialog, app, nativeTheme, safeStorage } from 'electron';
 import { isSafeExternalUrl } from './security-policy';
 import { nextZoomFactor } from './zoom-factor';
-import { focusBrowserDevTools } from './browser-tools';
 import * as path from 'path';
 import { promises as fsp } from 'fs';
 import { IPC_CHANNELS, SurfaceId, WindowId, WorkspaceId, AgentId, type InsertionResult, type ExplorerListError } from '../shared/types';
@@ -78,7 +77,6 @@ import {
 import { grantFilePath, isFilePathGranted, grantRemoteFile, isRemoteFileGranted, grantRemoteMarkdown, remoteMarkdownOrigin } from './file-grants';
 import { getAwakeManager, isKeepAwakeMode } from './awake-manager';
 import { resolveSurfaceEnv } from './surface-env';
-import { readGuestHistory } from './browser-history-restore';
 
 // Claimed at module load, before anything can spawn a PTY, so the candidate
 // list is strictly what a PREVIOUS instance left behind (issue #139). The
@@ -823,33 +821,6 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
     if (!win || win.isDestroyed()) return;
     if (on) notificationManager.flashTaskbar(win);
     else notificationManager.stopFlash(win);
-  });
-
-  /**
-   * A browser pane's back/forward stack (#315). The id comes from the renderer,
-   * so it must name a webview guest that THIS window hosts — never another
-   * window's pane, and never a window's own webContents.
-   */
-  ipcMain.handle(IPC_CHANNELS.BROWSER_GET_HISTORY, (event, webContentsId: unknown) => {
-    if (typeof webContentsId !== 'number') return null;
-    const guest = webContents.fromId(webContentsId);
-    if (!guest || guest.isDestroyed() || guest.getType() !== 'webview' || guest.hostWebContents !== event.sender) return null;
-    return readGuestHistory(guest);
-  });
-
-  // The browser toolbar button is also a focus button. Electron's
-  // openDevTools() is a no-op when the detached window already exists, so
-  // clicking it again used to leave DevTools behind remotea (#413).
-  ipcMain.handle(IPC_CHANNELS.BROWSER_FOCUS_DEVTOOLS, (event, webContentsId: unknown) => {
-    if (typeof webContentsId !== 'number' || !Number.isInteger(webContentsId) || webContentsId <= 0) return false;
-    const guest = webContents.fromId(webContentsId);
-    if (!guest || guest.isDestroyed() || guest.getType() !== 'webview' || guest.hostWebContents !== event.sender) return false;
-    try {
-      focusBrowserDevTools(guest);
-      return true;
-    } catch {
-      return false;
-    }
   });
 
   ipcMain.handle(IPC_CHANNELS.AGENT_LIST, async (_event, workspaceId?: string) => {
@@ -1671,7 +1642,7 @@ export function registerIpcHandlers(windowManager: WindowManager): void {
 /**
  * Settings → Remote (#254). Every channel here is a HUMAN in the desktop UI —
  * the only place a credential may be minted (I2) — so each one first requires
- * the sender to be one of remotea's own windows (a webview guest is not), and
+ * the sender to be one of remotea's own windows, and
  * answers `{error:'unavailable'}` when the runtime did not load rather than
  * throwing into the renderer.
  */

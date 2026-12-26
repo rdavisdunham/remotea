@@ -8,7 +8,7 @@ The detailed field inventory was reconciled against `b31f92c4a78b064b64f467200da
 
 ## Navigation and finding a setting
 
-Search matches translated labels, compatibility aliases, field names and shortcut names. Existing section IDs and deep links remain valid; Settings still opens Terminal by default.
+Search matches translated labels, compatibility aliases, field names and shortcut names. Existing section IDs and deep links remain valid; Settings still opens Terminal by default. The `Browser` section was removed on 2026-12-26 with the built-in browser (its seven `browserPrefs` fields and the three browser-pane shortcuts went with it); asking for that section ID opens Terminal.
 
 | Group | Section IDs and contents |
 |---|---|
@@ -17,7 +17,6 @@ Search matches translated labels, compatibility aliases, field names and shortcu
 | Terminal & input | `Terminal`: font, rendering and input; `Prompts`: prompt history and presentation |
 | Agents & Eridani | `Agents`: desktop integration consent/features, file effects and separate Eridani authority |
 | Connections | `Hosts`: execution host definitions; `Remote`: Phone access, pairing and permissions |
-| Browser & files | `Browser`: desktop browser preferences; file-explorer preferences remain in Workspace and searchable there |
 | Notifications & attention | `Notifications`: attention, sound and badges |
 | Keyboard shortcuts | `Shortcuts`: action bindings and both number-row families |
 | Help & about | `Help`: searchable task help, product links and updates; `Changelog`: release history |
@@ -28,7 +27,7 @@ New/changed controls:
 
 - Location and shell are separate choices for workspace defaults and terminal profiles. “This computer” can explicitly choose its system shell even inside a host workspace; the compatibility representation is `local:`. Existing bare shell strings and `remote:<host> [command]` remain supported.
 - Profile and layout previews identify missing hosts and host-path incompatibilities. Commands are not rewritten for another operating system. Host list failure means unknown availability, not a deleted host.
-- Font size and scrollback enforce their displayed bounds; duplicate color scheme names cannot overwrite an existing scheme through Add. Browser start URLs validate before persisting.
+- Font size and scrollback enforce their displayed bounds; duplicate color scheme names cannot overwrite an existing scheme through Add.
 - Shortcut Reset All also resets the two number-row shortcut families; the recorder shares the same formatter as live hints.
 - Connections and activity is available from the sidebar and command palette. It shows independent host connection, terminal process, agent activity, verification, hidden sessions and pending changes, with links to configuration and Eridani.
 - Agent integration is its own page. Configuration consent and observed integration files are separate from runtime readiness; the page does not enable native desktop Eridani execution.
@@ -69,7 +68,6 @@ Settings are loaded once into each renderer from main's `settings.json`, with le
 | terminalPrefs | `remotea-terminal-prefs` | S:32,687,743 |
 | sidebarPrefs | `remotea-sidebar-prefs` | S:33,421,466 |
 | notificationPrefs | `remotea-notification-prefs` | S:34,760,780 |
-| browserPrefs | `remotea-browser-prefs` | S:35,795,845 |
 | shortcuts | `remotea-shortcuts` | S:36,210 |
 | shortcut-default migration metadata | `remotea-shortcut-defaults` | S:37,353 |
 | quickLaunchProfiles | `remotea-quick-launch-profiles` | S:38,1540 |
@@ -272,21 +270,6 @@ Custom scheme persistent fields beyond the three UI colors: `cursorText`, `selec
 
 Audio accepts aac/flac/m4a/mp3/oga/ogg/opus/wav/webm, max10MiB (`main/ipc-handlers.ts:129–153,937`). Custom filename shown but no Settings remove-file action. Taskbar terminology is Windows-specific; native Mac should expose an appropriate app-attention capability rather than discard notification capability.
 
-## Browser
-
-`browserPrefs`; behavior belongs to desktop browser panel and opening links, not Eridani's browser or remote server's localhost.
-
-| Exact label | Field/default | Choices / effect | UI source |
-|---|---|---|---|
-| Default search engine | `searchEngine='google'` | Google / DuckDuckGo / Bing / Brave Search | Browser:13–26 |
-| Open browser panel on startup | `openOnStartup=false` | on/off; startup. Previously saved choices remain in effect | Browser:34 |
-| Start page | `defaultUrl=''` | Draft text with inline validation; only valid trimmed values persist. Empty uses Remotea page; Explicit scheme:// or about: URLs accepted; http(s) additionally requires a hostname. Custom protocols remain supported. New workspace browser before navigation | Browser:45–60 |
-| Auto-open dev servers in the browser panel | `autoOpenDevServer=true` | on/off; detection still shows ports while off | Browser:66–78 |
-| Open links in the system browser | `openLinksExternally=false` | on/off; terminal/markdown clicked links, Ctrl+click inverse; in mouse-owning apps Ctrl+click uses configured preference | Browser:87–106 |
-| DevTools icon | `devToolsIcon='default'` | Default / Compact / Hidden | Browser:114–126 |
-
-File-only `browser.dev-ports` adds detection ports (below).
-
 ## Profiles
 
 The navigation label is “Launch profiles” (internal `Profiles`); the panel heading remains “Quick-launch profiles”. Store defaults to empty array. New profile defaults generated UUID, name “New profile”, type terminal; optional values absent. Global profiles are local saved tab presets; project profiles are read separately from .remotea.json and not edited here.
@@ -296,12 +279,11 @@ The navigation label is “Launch profiles” (internal `Profiles`); the panel h
 | Import from Windows Terminal | Action merges profiles by ID | Appends fresh IDs; not same as Terminal theme import | [QuickLaunch:25–40,54](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L25) |
 | Name | name, unrestricted text | Every profile | [QuickLaunch:67–71](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L67) |
 | icon; title Optional emoji/glyph | icon, optional string, maxlength2 UTF-16 units | Every profile | [QuickLaunch:73–79](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L73) |
-| terminal / browser / markdown | type select | Raw lowercase type names, not translated | [QuickLaunch:7,81–86](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L7) |
+| terminal / markdown | type select | Raw lowercase type names, not translated | [QuickLaunch:7,81–86](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L7) |
 | Remove | Delete profile action | Every profile | [QuickLaunch:88](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L88) |
 | Execution location and Shell / Command | shell optional compatible string | Terminal only: inherit workspace/default, This computer, or a configured host; local shell and host command are edited separately. Explicit local system shell uses `local:` | [QuickLaunch:93–97](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L93) |
-| Working directory (optional) | cwd optional free text | Terminal only in UI; schema also permits browser cwd | QuickLaunch:99–103; `shared/types.ts:426` |
+| Working directory (optional) | cwd optional free text | Terminal only | QuickLaunch:99–103; `shared/types.ts:426` |
 | Startup commands (one per line) | startupCommands string array | Terminal only; handler splits, trims every line, drops empty lines on every keystroke | [QuickLaunch:105–116](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L105) |
-| URL (e.g. https://localhost:3000) | url optional free text | Browser only | [QuickLaunch:124–128](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L124) |
 | + Add profile | Adds new default row | Action | [QuickLaunch:136](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx#L136) |
 
 Markdown profiles have no path/content editor. `id` not editable; `source` is provenance (`global`/`project`) not a user preference. Switching type retains irrelevant optional fields in storage because update is a partial merge. The location editor and compatibility preview now make the host/computer choice explicit. There is still no execution test, reorder, duplicate or export action here. Shell configuration remains available for local workflows.
@@ -361,8 +343,6 @@ This reference does not inspect or edit your configuration. Values omitted from 
 | workspace.keep-awake.mode | smart; smart/always/off | Main awake manager; table spelling keep-awake only | 504–519 |
 | workspace.keep-awake.prevent-display-sleep (preventDisplaySleep) | false; bool | Keep display awake | 522–526 |
 | browser.dev-ports (devPorts) | Empty extra list; bundled ports 3000,3001,4000,4200,5000,5173,5174,8000,8080,8888 (`renderer/dev-ports.ts:11`); array integers1–65535, bad numeric entries dropped/warned | No UI; merged with bundled defaults, reset extras on reload | 540–552 |
-| browser.auto-open (autoOpen) | true; bool | Auto-open dev servers | 555–556 |
-| browser.default-url (defaultUrl) | ''; string with scheme:// or about:, empty allowed | Start page; Start-page text validates an explicit scheme:// or about: form before saving; http(s) additionally requires a hostname | 564–589 |
 | remote.upload-on-paste (uploadOnPaste) | true; bool | No UI; legacy SSH image/file transfer preference, not remote-host transport or console enablement | 593–610 |
 | remote.upload-on-drop (uploadOnDrop) | true; bool | No UI; legacy SSH dropped-file upload; Shift inverts per-drop | 593–610 |
 | keys."CHORD" | No remaps; text sequence or empty string to swallow | No Settings editor; bytes to terminal, not app action binding | 617–627 |
@@ -379,7 +359,7 @@ TOML `[keys]` accepts `ctrl+shift+key` or vim-style `<C-S-key>`, Ctrl/Control, S
 
 ### Project .remotea.json profiles
 
-`<workspace cwd>/.remotea.json`, `{profiles:[...]}` or raw array. Required nonempty trimmed name; type terminal/browser/markdown, invalid type becomes terminal; optional id (generated `project-index-name` if absent), icon, shell, cwd, startupCommands array of nonempty strings, url. `source='project'` set while loading. Invalid/missing file gives empty list. Appears in tab-add menu, not global Profiles editor (`main/config-loader.ts:263–305`; `renderer/components/SplitPane/PaneWrapper.tsx:416`). Local project file reading must not be described as remote server profile synchronization.
+`<workspace cwd>/.remotea.json`, `{profiles:[...]}` or raw array. Required nonempty trimmed name; type terminal/markdown, a missing type becomes terminal and any other type drops the profile; optional id (generated `project-index-name` if absent), icon, shell, cwd, startupCommands array of nonempty strings. `source='project'` set while loading. Invalid/missing file gives empty list. Appears in tab-add menu, not global Profiles editor (`main/config-loader.ts:263–305`; `renderer/components/SplitPane/PaneWrapper.tsx:416`). Local project file reading must not be described as remote server profile synchronization.
 
 ## Hidden metadata and adjacent persisted state
 
@@ -559,8 +539,6 @@ Same storage, scope and recorder behavior for every row: `remotea-shortcuts`, th
 | Workspaces | Rename workspace | `renameWorkspace` | Ctrl+Shift+F2 | [S:220](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L220) |
 | Panes | Split pane right | `splitRight` | Ctrl+D | [S:221](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L221) |
 | Panes | Split pane down | `splitDown` | Ctrl+Shift+D | [S:222](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L222) |
-| Panes | Split browser right | `splitBrowserRight` | Ctrl+Alt+D | [S:223](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L223) |
-| Panes | Split browser down | `splitBrowserDown` | Ctrl+Alt+Shift+D | [S:224](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L224) |
 | Panes | Toggle pane zoom | `toggleZoom` | Ctrl+Shift+Enter | [S:225](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L225) |
 | Panes | Focus pane left | `focusLeft` | Ctrl+Alt+Left | [S:226](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L226) |
 | Panes | Focus pane right | `focusRight` | Ctrl+Alt+Right | [S:227](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L227) |
@@ -573,7 +551,6 @@ Same storage, scope and recorder behavior for every row: `remotea-shortcuts`, th
 | Workspaces | Go to latest unread | `jumpToUnread` | Ctrl+Shift+U | [S:238](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L238) |
 | View | Show notifications | `showNotifications` | Ctrl+Alt+N | [S:239](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L239) |
 | View | Flash focused pane | `flashFocused` | Ctrl+Alt+F | [S:240](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L240) |
-| View | Toggle browser panel | `openBrowser` | Ctrl+Shift+I | [S:241](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L241) |
 | View | Toggle browser DevTools | `browserDevTools` | Ctrl+F12 | [S:242](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L242) |
 | View | Toggle browser console | `browserConsole` | Ctrl+Shift+J | [S:243](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L243) |
 | Terminal | Find | `find` | Ctrl+F | [S:244](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/store/settings-slice.ts#L244) |
@@ -626,7 +603,6 @@ Automated validation belongs to the alignment PRs: typechecks, behavior tests, s
 - [Terminal controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/TerminalSettings.tsx)
 - [Prompt history controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/PromptSettings.tsx)
 - [Notification controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/NotificationSettings.tsx)
-- [Browser controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/BrowserSettings.tsx)
 - [Profiles](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/QuickLaunchSettings.tsx)
 - [Keyboard controls](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/renderer/components/Settings/KeyboardSettings.tsx)
 - [Advanced TOML parser](https://github.com/rdavisdunham/remotea/blob/b31f92c4a78b064b64f467200da3be2ac8f48b9c/src/main/user-config.ts)

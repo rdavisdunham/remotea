@@ -13,7 +13,6 @@ const SECTION_SCOPE_KEYS: Record<SettingsSection, TranslationKey> = {
   Agents: 'settings.alignment.scope.Agents',
   Hosts: 'settings.alignment.scope.Hosts',
   Remote: 'settings.alignment.scope.Remote',
-  Browser: 'settings.alignment.scope.Browser',
   Notifications: 'settings.alignment.scope.Notifications',
   Shortcuts: 'settings.alignment.scope.Shortcuts',
   Help: 'settings.alignment.scope.Help',
@@ -31,7 +30,6 @@ export default function SettingsScope({ section }: { section: SettingsSection })
     Profiles: { quickLaunchProfiles: state.quickLaunchProfiles },
     Terminal: { terminalPrefs: state.terminalPrefs },
     Prompts: { promptPrefs: state.promptPrefs },
-    Browser: { browserPrefs: state.browserPrefs },
     Notifications: { notificationPrefs: state.notificationPrefs },
     Shortcuts: { keyboardPrefs: state.keyboardPrefs, shortcuts: state.shortcuts },
   };

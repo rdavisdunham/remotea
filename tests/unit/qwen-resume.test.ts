@@ -25,7 +25,7 @@ describe('qwen resume, main side', () => {
   });
 
   it('stamps, keeps on silence, and clears on release', () => {
-    const tree = leaf([{ id: 's1', type: 'terminal' }, { id: 'b1', type: 'browser' }]);
+    const tree = leaf([{ id: 's1', type: 'terminal' }, { id: 'b1', type: 'markdown' }]);
     const stamped = stampQwenSessionIds(tree, () => ID) as any;
     expect(stamped.surfaces[0].qwenSessionId).toBe(ID);
     expect(stamped.surfaces[1].qwenSessionId).toBeUndefined();

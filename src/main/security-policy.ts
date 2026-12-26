@@ -35,14 +35,53 @@ export function isInternalAppUrl(url: string): boolean {
   );
 }
 
+// "Where does a URL a page tries to reach actually go?": one policy for the two
+// hardening handlers in index.ts (hardenWebContents), so they cannot drift
+// apart. `setWindowOpenHandler` fires only for a new-window request
+// (`window.open()`, a `target="_blank"` link, shift+click) and `will-navigate`
+// only for a same-frame navigation, so one gesture reaches exactly one of them.
+
+/**
+ * A url the app should hand to the OS browser via `shell.openExternal`. Only
+ * http/https: a `javascript:`/`data:`/`file:` url reaching openExternal would be
+ * a click-triggered local execution the page was otherwise denied.
+ */
+export function isExternalWebUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url);
+}
+
+/**
+ * Decision for `setWindowOpenHandler`, on every webContents. A new window is
+ * never spawned in-app (full privileges); an http(s) target goes to the OS
+ * browser, everything else is dropped.
+ */
+export function windowOpenPolicy(url: string): {
+  openExternal: boolean;
+  response: { action: 'deny' };
+} {
+  return { openExternal: isExternalWebUrl(url), response: { action: 'deny' } };
+}
+
+/**
+ * Decision for `will-navigate`, on every webContents. Internal urls navigate
+ * in place; anything else is prevented, and an http(s) one is redirected to the
+ * OS browser so a legitimate external link still opens.
+ */
+export function willNavigatePolicy(url: string): {
+  preventDefault: boolean;
+  openExternal: boolean;
+} {
+  if (isInternalAppUrl(url)) return { preventDefault: false, openExternal: false };
+  return { preventDefault: true, openExternal: isExternalWebUrl(url) };
+}
+
 /**
  * The webPreferences every app window (WindowManager.createWindow) is built
  * with. The preload is bundled into one file and needs no Node, so the renderer
  * runs in Chromium's OS sandbox; the two host facts it used `os` for arrive
  * through `additionalArguments` (shared/host-info.ts).
  *
- * `webviewTag` stays on: the browser panel IS a <webview>. Each guest is
- * hardened again in `will-attach-webview` (webview-prefs.ts).
+ * `webviewTag` is off: the app embeds no web page.
  */
 export function mainWindowWebPreferences(preloadPath: string, hostInfo: HostInfo): Electron.WebPreferences {
   return {
@@ -54,7 +93,7 @@ export function mainWindowWebPreferences(preloadPath: string, hostInfo: HostInfo
     sandbox: true,
     webSecurity: true,
     allowRunningInsecureContent: false,
-    webviewTag: true,
+    webviewTag: false,
     additionalArguments: [encodeHostInfoArg(hostInfo)],
   };
 }
@@ -83,15 +122,15 @@ export function isSafeExternalUrl(url: unknown): url is string {
 
 /**
  * Which permissions are granted, by whom. Everything not listed is DENIED —
- * Electron's default with no handler is to grant every request, which for the
- * browser panel (arbitrary web pages on the default session) meant camera,
+ * Electron's default with no handler is to grant every request: camera,
  * microphone, geolocation, notifications under the app's name, MIDI, and
  * launching any registered protocol handler.
  *
  *  - The app's own UI uses `navigator.clipboard.writeText` (copy-on-select,
  *    Ctrl+C) and nothing else; fullscreen is harmless.
- *  - A browser-panel page keeps what Chrome grants without a prompt: writing
- *    the clipboard after a gesture, fullscreen (video), pointer lock.
+ *  - Any other content (an app window that is not showing the app's own UI)
+ *    keeps what Chrome grants without a prompt: writing the clipboard after a
+ *    gesture, fullscreen (video), pointer lock.
  *  - `openExternal` (a link to a non-web scheme) is granted for mailto: only.
  */
 export const APP_PERMISSIONS: ReadonlySet<string> = new Set(['clipboard-sanitized-write', 'fullscreen']);

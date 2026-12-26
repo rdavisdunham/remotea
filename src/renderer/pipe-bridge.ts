@@ -499,9 +499,7 @@ export function initPipeBridge(): void {
 
   /**
    * A URL an agent or CLI asked remotea to open (`link.open` -> `remotea open`).
-   *
-   * Goes through the same destination rule as a terminal link click, so
-   * `browserPrefs.openLinksExternally` still owns panel-vs-system.
+   * It opens in the system browser, like a clicked terminal link.
    */
   w.__remotea_openLink = openLinkFromBridge;
 
@@ -582,7 +580,7 @@ export function initPipeBridge(): void {
     if (!id) return { error: 'No active surface' };
     const terminal = surfaceTerminalRegistry.get(id);
     if (!terminal) {
-      return { error: `no terminal for surface ${id} (markdown/browser pane, another window, or closed)` };
+      return { error: `no terminal for surface ${id} (markdown pane, another window, or closed)` };
     }
     return readScreenReport(terminal, id, { lines: lines ?? 50, events: events === true });
   };

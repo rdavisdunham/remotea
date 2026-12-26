@@ -13,7 +13,6 @@ export const ru: Translation = {
   'settings.tab.workspace': 'Рабочая область',
   'settings.tab.terminal': 'Терминал',
   'settings.tab.notifications': 'Уведомления',
-  'settings.tab.browser': 'Браузер',
   'settings.tab.shortcuts': 'Горячие клавиши',
   // Настройки — панель «Основные»
   'settings.general.languageSection': 'Язык',
@@ -144,7 +143,6 @@ export const ru: Translation = {
   'markdown.discardAndClose': 'Отменить и закрыть',
   // SplitPane — названия вкладок по умолчанию (surface-label.ts)
   'surfaceLabel.terminal': 'Терминал',
-  'surfaceLabel.browser': 'Браузер',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Код',
@@ -176,7 +174,6 @@ export const ru: Translation = {
   'tutorial.step.splitPanes.title': 'Разделение панелей',
   'tutorial.step.surfaceTabs.body':
     'В каждой панели может быть несколько вкладок — терминалы, панели браузера или представления Markdown. Перетаскивайте вкладки между панелями, чтобы изменить порядок. Новые вкладки создаются по Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Панель браузера',
   'tutorial.step.notifications.title': 'Уведомления',
   'tutorial.step.allSet.title': 'Вы готовы',
   // Боковая панель — строка рабочей области: подписи действий по инструментам
@@ -217,19 +214,6 @@ export const ru: Translation = {
   'sessionMenu.hoursAgo': '{count} ч назад',
   'sessionMenu.daysAgo': '{count} дн назад',
   'sessionMenu.overwrite': 'Перезаписать "{name}"',
-  // Настройки — панель браузера
-  'settings.browser.searchSection': 'Поиск',
-  'settings.browser.defaultSearchEngine': 'Поисковая система по умолчанию',
-  'settings.browser.startupSection': 'Запуск',
-  'settings.browser.openOnStartup': 'Открывать панель браузера при запуске',
-  'settings.browser.linksSection': 'Ссылки',
-  'settings.browser.openLinksExternally': 'Открывать ссылки в системном браузере',
-  'settings.browser.openLinksExternallyHint': 'Ссылки, нажатые в терминалах и markdown, открываются в браузере по умолчанию вместо панели remotea. Ctrl+щелчок всегда делает наоборот.',
-  'settings.browser.devToolsSection': 'Инструменты разработчика',
-  'settings.browser.devToolsIcon': 'Значок DevTools',
-  'settings.browser.devToolsIcon.default': 'По умолчанию',
-  'settings.browser.devToolsIcon.compact': 'Компактный',
-  'settings.browser.devToolsIcon.hidden': 'Скрыт',
   // Настройки — панель уведомлений
   'settings.notifications.alertsSection': 'Оповещения',
   'settings.notifications.toast': 'Показывать всплывающие уведомления',
@@ -268,8 +252,6 @@ export const ru: Translation = {
   'shortcutAction.renameWorkspace': 'Переименовать рабочую область',
   'shortcutAction.splitRight': 'Разделить вправо',
   'shortcutAction.splitDown': 'Разделить вниз',
-  'shortcutAction.splitBrowserRight': 'Разделить браузер вправо',
-  'shortcutAction.splitBrowserDown': 'Разделить браузер вниз',
   'shortcutAction.toggleZoom': 'Переключить увеличение',
   'shortcutAction.focusLeft': 'Фокус влево',
   'shortcutAction.focusRight': 'Фокус вправо',
@@ -282,7 +264,6 @@ export const ru: Translation = {
   'shortcutAction.jumpToUnread': 'Перейти к непрочитанному',
   'shortcutAction.showNotifications': 'Показать уведомления',
   'shortcutAction.flashFocused': 'Мигнуть сфокусированной панелью',
-  'shortcutAction.openBrowser': 'Открыть браузер',
   'shortcutAction.browserDevTools': 'DevTools браузера',
   'shortcutAction.browserConsole': 'Консоль браузера',
   'shortcutAction.find': 'Найти',
@@ -356,7 +337,7 @@ export const ru: Translation = {
   'settings.quickLaunch.hintPart2':
     ' рядом с каждой панелью. Профиль терминала может выбрать shell, автоматически ',
   'settings.quickLaunch.hintPart3':
-    ' в каталог и выполнить команды запуска; профиль браузера открывает фиксированный URL. Профили для конкретного проекта могут жить в закоммиченном',
+    ' в каталог и выполнить команды запуска. Профили для конкретного проекта могут жить в закоммиченном',
   'settings.quickLaunch.hintPart4': ' в корне рабочей области.',
   'settings.quickLaunch.importFromWT': 'Импортировать из Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Профили Windows Terminal не найдены.',
@@ -371,7 +352,6 @@ export const ru: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (необязательно, например pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Рабочий каталог (необязательно)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Команды запуска (по одной на строку)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (например https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Добавить профиль',
   // Настройки — запись сочетаний
   'settings.shortcutRecorder.pressCombo': 'Нажмите сочетание клавиш (Esc — отмена)',
@@ -493,13 +473,6 @@ export const ru: Translation = {
   'confirmClose.cancel': 'Отмена',
   'confirmClose.confirmOne': 'Закрыть сеанс',
   'confirmClose.confirmMany': 'Закрыть {count} сеансов',
-  // Панель браузера — адресная строка
-  'addressBar.back': 'Назад',
-  'addressBar.forward': 'Вперёд',
-  'addressBar.stop': 'Стоп',
-  'addressBar.reload': 'Перезагрузить',
-  'addressBar.openDevTools': 'Открыть DevTools для этой страницы',
-  'addressBar.devTools': 'DevTools',
   // Палитра команд — переключение режима боковой панели (пропущенный текст)
   'palette.modeTrace': 'Режим: TRACE — боковая панель «живая схема»',
   'palette.modeClassic': 'Режим: классическая боковая панель',
@@ -535,7 +508,6 @@ export const ru: Translation = {
   'app.agentFinished': 'Агент завершил работу',
   'app.sessionSaved': 'Сеанс "{name}" сохранён',
   'app.expandSidebar': 'Развернуть боковую панель (Ctrl+B)',
-  'app.closeBrowserPanel': 'Закрыть панель браузера',
   'app.broadcastInputTooltip': 'Введённый текст отправляется во все панели терминала этой рабочей области',
   'app.broadcastInputBanner': 'Трансляция ввода ВКЛ — ввод уходит во все панели (Ctrl+Alt+B для остановки)',
   // Хранилище рабочих областей — заголовок по умолчанию при создании без имени

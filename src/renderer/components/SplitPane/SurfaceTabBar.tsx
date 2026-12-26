@@ -37,7 +37,7 @@ interface SurfaceTabBarProps {
   onNew: () => void;
   /** Open a copy of the active tab in this pane (`+` dropdown). */
   onDuplicate?: () => void;
-  onNewTyped?: (type: 'terminal' | 'browser' | 'markdown' | 'prompts' | 'git') => void;
+  onNewTyped?: (type: 'terminal' | 'markdown' | 'prompts' | 'git') => void;
   /** Detected shells surfaced in the `+` caret dropdown (PR #43). */
   shells?: ShellInfo[];
   onNewShell?: (shell: ShellInfo) => void;
@@ -67,7 +67,6 @@ function surfaceIcon(type: string, isAgent: boolean): string {
   if (isAgent) return '>_';
   switch (type) {
     case 'terminal': return '>';
-    case 'browser': return '◎';
     case 'markdown': return '¶';
     case 'diff': return '±';
     case 'code': return '{}';
@@ -109,7 +108,6 @@ export default function SurfaceTabBar({
   const t = useT();
   const splitRightBinding = useStore((s) => s.shortcuts.splitRight);
   const splitDownBinding = useStore((s) => s.shortcuts.splitDown);
-  const inAppBrowser = useStore((s) => s.browserPrefs.inAppBrowser);
   const [draggingSurfaceId, setDraggingSurfaceId] = useState<SurfaceId | null>(null);
   const [insertIndex, setInsertIndex] = useState<number | null>(null);
   const [renamingId, setRenamingId] = useState<SurfaceId | null>(null);
@@ -329,7 +327,7 @@ export default function SurfaceTabBar({
     };
   }, [openMenu]);
 
-  const pickNew = useCallback((type: 'terminal' | 'browser' | 'markdown' | 'prompts' | 'git') => {
+  const pickNew = useCallback((type: 'terminal' | 'markdown' | 'prompts' | 'git') => {
     setOpenMenu(null);
     if (onNewTyped) onNewTyped(type);
     else onNew();
@@ -452,7 +450,7 @@ export default function SurfaceTabBar({
               ].filter(Boolean).join(' ')}
               data-chat-unread={chat.unread ? "true" : undefined}
               data-agent-state={agentState ?? undefined}
-              title={[tabLabel, `${surface.type === 'browser' ? t('execution.browser') : executionLocationText(t, tabLocation, hostRecords)}${surface.currentCwd || surface.cwd ? ` · ${surface.currentCwd || surface.cwd}` : ''}`].join('\n')}
+              title={[tabLabel, `${executionLocationText(t, tabLocation, hostRecords)}${surface.currentCwd || surface.cwd ? ` · ${surface.currentCwd || surface.cwd}` : ''}`].join('\n')}
               role="tab"
               aria-selected={isActive}
               onClick={() => { if (surface.type === 'terminal') window.remotea.pty.selected(surface.id); markChatRead(surface.id); onSelect(index); }}
@@ -658,11 +656,6 @@ export default function SurfaceTabBar({
               ) : (
                 <button role="menuitem" onClick={() => pickNew('terminal')}>
                   <span className="surface-tab-menu__icon">{surfaceIcon('terminal', false)}</span> {t('surfaceLabel.terminal', 'Terminal')}
-                </button>
-              )}
-              {inAppBrowser && (
-                <button role="menuitem" onClick={() => pickNew('browser')}>
-                  <span className="surface-tab-menu__icon">{surfaceIcon('browser', false)}</span> {t('surfaceLabel.browser', 'Browser')}
                 </button>
               )}
               <button role="menuitem" onClick={() => pickNew('markdown')}>

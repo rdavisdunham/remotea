@@ -12,7 +12,6 @@ export const de: Translation = {
   'settings.tab.workspace': 'Arbeitsbereich',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Benachrichtigungen',
-  'settings.tab.browser': 'Browser',
   'settings.tab.shortcuts': 'Tastenkürzel',
   'settings.general.languageSection': 'Sprache',
   'settings.general.language': 'Oberflächensprache',
@@ -133,7 +132,6 @@ export const de: Translation = {
   'markdown.discardAndClose': 'Verwerfen und schließen',
   // SplitPane — Standard-Tab-Bezeichnungen (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Browser',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -165,7 +163,6 @@ export const de: Translation = {
   'tutorial.step.splitPanes.title': 'Geteilte Bereiche',
   'tutorial.step.surfaceTabs.body':
     'Jeder Bereich kann mehrere Tabs haben — Terminals, Browser-Panels oder Markdown-Ansichten. Tabs zwischen Bereichen ziehen, um sie neu anzuordnen. Neue Tabs mit Strg+T erstellen.',
-  'tutorial.step.browserPanel.title': 'Browser-Panel',
   'tutorial.step.notifications.title': 'Benachrichtigungen',
   'tutorial.step.allSet.title': 'Alles bereit',
   // Sidebar — Arbeitsbereichszeile: Aktivitätsbezeichnungen pro Werkzeug
@@ -206,19 +203,6 @@ export const de: Translation = {
   'sessionMenu.hoursAgo': 'vor {count} Std.',
   'sessionMenu.daysAgo': 'vor {count} Tg.',
   'sessionMenu.overwrite': '„{name}“ überschreiben',
-  // Einstellungen — Browser-Panel
-  'settings.browser.searchSection': 'Suche',
-  'settings.browser.defaultSearchEngine': 'Standard-Suchmaschine',
-  'settings.browser.startupSection': 'Start',
-  'settings.browser.openOnStartup': 'Browser-Panel beim Start öffnen',
-  'settings.browser.linksSection': 'Links',
-  'settings.browser.openLinksExternally': 'Links im Systembrowser öffnen',
-  'settings.browser.openLinksExternallyHint': 'Angeklickte Links in Terminals und Markdown werden im Standardbrowser statt im remotea-Panel geöffnet. Strg+Klick bewirkt immer das Gegenteil.',
-  'settings.browser.devToolsSection': 'Entwicklertools',
-  'settings.browser.devToolsIcon': 'DevTools-Symbol',
-  'settings.browser.devToolsIcon.default': 'Standard',
-  'settings.browser.devToolsIcon.compact': 'Kompakt',
-  'settings.browser.devToolsIcon.hidden': 'Ausgeblendet',
   // Einstellungen — Benachrichtigungs-Panel
   'settings.notifications.alertsSection': 'Warnungen',
   'settings.notifications.toast': 'Toast-Benachrichtigungen anzeigen',
@@ -257,8 +241,6 @@ export const de: Translation = {
   'shortcutAction.renameWorkspace': 'Arbeitsbereich umbenennen',
   'shortcutAction.splitRight': 'Rechts teilen',
   'shortcutAction.splitDown': 'Unten teilen',
-  'shortcutAction.splitBrowserRight': 'Browser rechts teilen',
-  'shortcutAction.splitBrowserDown': 'Browser unten teilen',
   'shortcutAction.toggleZoom': 'Vergrößerung umschalten',
   'shortcutAction.focusLeft': 'Fokus nach links',
   'shortcutAction.focusRight': 'Fokus nach rechts',
@@ -271,7 +253,6 @@ export const de: Translation = {
   'shortcutAction.jumpToUnread': 'Zu ungelesen springen',
   'shortcutAction.showNotifications': 'Benachrichtigungen anzeigen',
   'shortcutAction.flashFocused': 'Fokussierten Bereich blinken lassen',
-  'shortcutAction.openBrowser': 'Browser öffnen',
   'shortcutAction.browserDevTools': 'Browser-DevTools',
   'shortcutAction.browserConsole': 'Browser-Konsole',
   'shortcutAction.find': 'Suchen',
@@ -345,7 +326,7 @@ export const de: Translation = {
   'settings.quickLaunch.hintPart2':
     ' neben jedem Bereich. Ein Terminal-Profil kann eine Shell wählen, automatisch in ',
   'settings.quickLaunch.hintPart3':
-    ' ein Verzeichnis wechseln und Startbefehle ausführen; ein Browser-Profil öffnet eine feste URL. Projektspezifische Profile können auch in einer versionierten Datei',
+    ' ein Verzeichnis wechseln und Startbefehle ausführen. Projektspezifische Profile können auch in einer versionierten Datei',
   'settings.quickLaunch.hintPart4': ' im Stammverzeichnis eines Arbeitsbereichs liegen.',
   'settings.quickLaunch.importFromWT': 'Aus Windows Terminal importieren',
   'settings.quickLaunch.noWTProfiles': 'Keine Windows-Terminal-Profile gefunden.',
@@ -360,7 +341,6 @@ export const de: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (optional, z. B. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Arbeitsverzeichnis (optional)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Startbefehle (einer pro Zeile)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (z. B. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Profil hinzufügen',
   // Einstellungen — Tastenkürzel-Rekorder
   'settings.shortcutRecorder.pressCombo': 'Eine Tastenkombination drücken (Esc zum Abbrechen)',
@@ -482,13 +462,6 @@ export const de: Translation = {
   'confirmClose.cancel': 'Abbrechen',
   'confirmClose.confirmOne': 'Sitzung schließen',
   'confirmClose.confirmMany': '{count} Sitzungen schließen',
-  // Browser-Panel — Adressleiste
-  'addressBar.back': 'Zurück',
-  'addressBar.forward': 'Vorwärts',
-  'addressBar.stop': 'Stopp',
-  'addressBar.reload': 'Neu laden',
-  'addressBar.openDevTools': 'DevTools für diese Seite öffnen',
-  'addressBar.devTools': 'DevTools',
   // Befehlspalette — Umschalten des Seitenleisten-Modus (isolierte Ergänzung)
   'palette.modeTrace': 'Modus: TRACE — Live-Schaltkreis',
   'palette.modeClassic': 'Modus: klassische Seitenleiste',
@@ -524,7 +497,6 @@ export const de: Translation = {
   'app.agentFinished': 'Agent fertig',
   'app.sessionSaved': 'Sitzung „{name}“ gespeichert',
   'app.expandSidebar': 'Seitenleiste ausklappen (Strg+B)',
-  'app.closeBrowserPanel': 'Browser-Panel schließen',
   'app.broadcastInputTooltip': 'Eingegebener Text wird an alle Terminal-Bereiche dieses Arbeitsbereichs gesendet',
   'app.broadcastInputBanner': 'Eingabe-Übertragung AKTIV — Eingaben gehen an alle Bereiche (Strg+Alt+B zum Stoppen)',
   // Arbeitsbereichs-Store — Standardtitel für einen neuen Arbeitsbereich ohne Titel

@@ -43,6 +43,18 @@ describe('replaceAllWorkspaces leaves out tabs of a kind the app no longer has',
     expect(tree.activeSurfaceIndex).toBe(0);
   });
 
+  it('restores a session saved with an embedded browser tab without that tab', () => {
+    const store = makeStore();
+    const browserTab = { id: 'surf-web', type: 'browser', url: 'https://example.com/' } as unknown as SurfaceRef;
+    store.getState().replaceAllWorkspaces([
+      { title: 'docs', splitTree: leaf('pane-a', [term('surf-term'), browserTab], 1) },
+    ]);
+    const tree = store.getState().workspaces[0].splitTree as SplitNode & { type: 'leaf' };
+    expect(tree.surfaces).toEqual([term('surf-term')]);
+    expect(tree.activeSurfaceIndex).toBe(0);
+    expect(fire).toHaveBeenCalledTimes(1);
+  });
+
   it('removes a workspace whose every tab is left out and says once how many tabs that was', () => {
     const store = makeStore();
     store.getState().replaceAllWorkspaces([

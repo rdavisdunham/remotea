@@ -110,11 +110,8 @@ mode = "smart"                  # smart | always | off
 prevent-display-sleep = false   # also keep the screen on
 
 [browser]
-# Start page for a workspace's browser panel. Needs a scheme.
-default-url = "http://localhost:3000"
 # Extra ports that count as dev servers, merged with the built-in list.
 dev-ports = [8501, 4321]
-auto-open = true
 
 [remote]
 # In a direct SSH pane, SCP local files before inserting their remote paths.
@@ -230,19 +227,6 @@ and renamed like any other. When no tab has a name of its own — the plain
 the workspace is called `Workspace N` instead. An explicit title always wins:
 `remotea new-workspace --title`, **Open folder as workspace**, and a restored
 session keep theirs.
-
-## Browser start page
-
-```toml
-[browser]
-default-url = "http://localhost:3000"
-```
-
-Where a workspace's browser panel opens before it has been anywhere. A scheme is
-required — a bare `localhost:3000` is refused with an explanation, because a
-webview handed one loads nothing and says nothing. Leave it empty (or omit it)
-for remotea's own page. This is the start page, and is separate from the default
-search engine, which decides where a typed non-URL goes.
 
 ## Remote file upload
 

@@ -564,7 +564,7 @@ export function mergeStartupCommands(newTree: SplitNode, oldTree: SplitNode): Sp
 // Swap a pane's single default terminal tab for `newSurface`, so an agent can
 // occupy a freshly-gridded pane without leaving the idle shell behind as a
 // dead tab. Only fires when the leaf has EXACTLY one surface and it's a
-// terminal — anything else (user tabs, browser/markdown surfaces) falls back
+// terminal — anything else (user tabs, markdown surfaces) falls back
 // to append semantics. Returns the replaced surface id so the caller can kill
 // its PTY; `replacedSurfaceId: null` means the tree is unchanged.
 

@@ -16,7 +16,7 @@ import { createLeaf, findLeaf, getAllPaneIds } from '../../src/renderer/store/sp
  * focusing the minted id then would leave focus on a pane that does not exist.
  */
 function Probe({ paneId, onFocusPane }: { paneId: PaneId; onFocusPane: (id: PaneId) => void }) {
-  useKeyboardShortcuts(paneId, undefined, undefined, undefined, onFocusPane);
+  useKeyboardShortcuts(paneId, undefined, undefined, onFocusPane);
   return null;
 }
 

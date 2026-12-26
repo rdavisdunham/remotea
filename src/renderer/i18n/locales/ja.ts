@@ -13,7 +13,6 @@ export const ja: Translation = {
   'settings.tab.workspace': 'ワークスペース',
   'settings.tab.terminal': 'ターミナル',
   'settings.tab.notifications': '通知',
-  'settings.tab.browser': 'ブラウザー',
   'settings.tab.shortcuts': 'ショートカット',
   // 設定 — 一般パネル
   'settings.general.languageSection': '言語',
@@ -144,7 +143,6 @@ export const ja: Translation = {
   'markdown.discardAndClose': '破棄して閉じる',
   // SplitPane — 既定のタブラベル (surface-label.ts)
   'surfaceLabel.terminal': 'ターミナル',
-  'surfaceLabel.browser': 'ブラウザー',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'コード',
@@ -176,7 +174,6 @@ export const ja: Translation = {
   'tutorial.step.splitPanes.title': 'ペインの分割',
   'tutorial.step.surfaceTabs.body':
     '各ペインには複数のタブを置けます — ターミナル、ブラウザーパネル、markdown ビューなど。タブをペイン間でドラッグして整理できます。Ctrl+T で新しいタブを作成できます。',
-  'tutorial.step.browserPanel.title': 'ブラウザーパネル',
   'tutorial.step.notifications.title': '通知',
   'tutorial.step.allSet.title': '設定完了です',
   // サイドバー — ワークスペース行: ツール別のアクティビティラベル
@@ -217,19 +214,6 @@ export const ja: Translation = {
   'sessionMenu.hoursAgo': '{count} 時間前',
   'sessionMenu.daysAgo': '{count} 日前',
   'sessionMenu.overwrite': '「{name}」を上書き',
-  // 設定 — ブラウザーパネル
-  'settings.browser.searchSection': '検索',
-  'settings.browser.defaultSearchEngine': '既定の検索エンジン',
-  'settings.browser.startupSection': '起動',
-  'settings.browser.openOnStartup': '起動時にブラウザーパネルを開く',
-  'settings.browser.linksSection': 'リンク',
-  'settings.browser.openLinksExternally': 'リンクをシステムのブラウザーで開く',
-  'settings.browser.openLinksExternallyHint': 'ターミナルや Markdown でクリックしたリンクを remotea パネルではなく既定のブラウザーで開きます。Ctrl+クリックは常に逆の動作になります。',
-  'settings.browser.devToolsSection': '開発者ツール',
-  'settings.browser.devToolsIcon': 'DevTools アイコン',
-  'settings.browser.devToolsIcon.default': '既定',
-  'settings.browser.devToolsIcon.compact': 'コンパクト',
-  'settings.browser.devToolsIcon.hidden': '非表示',
   // 設定 — 通知パネル
   'settings.notifications.alertsSection': 'アラート',
   'settings.notifications.toast': 'トースト通知を表示',
@@ -268,8 +252,6 @@ export const ja: Translation = {
   'shortcutAction.renameWorkspace': 'ワークスペースの名前を変更',
   'shortcutAction.splitRight': '右に分割',
   'shortcutAction.splitDown': '下に分割',
-  'shortcutAction.splitBrowserRight': 'ブラウザーを右に分割',
-  'shortcutAction.splitBrowserDown': 'ブラウザーを下に分割',
   'shortcutAction.toggleZoom': 'ズームを切り替え',
   'shortcutAction.focusLeft': '左にフォーカス',
   'shortcutAction.focusRight': '右にフォーカス',
@@ -282,7 +264,6 @@ export const ja: Translation = {
   'shortcutAction.jumpToUnread': '未読に移動',
   'shortcutAction.showNotifications': '通知を表示',
   'shortcutAction.flashFocused': 'フォーカスされたペインをフラッシュ',
-  'shortcutAction.openBrowser': 'ブラウザーを開く',
   'shortcutAction.browserDevTools': 'ブラウザーの DevTools',
   'shortcutAction.browserConsole': 'ブラウザーのコンソール',
   'shortcutAction.find': '検索',
@@ -356,7 +337,7 @@ export const ja: Translation = {
   'settings.quickLaunch.hintPart2':
     ' ドロップダウンに表示されるワンクリックタブプリセット。ターミナルプロファイルではシェルを選択し、ディレクトリに自動で',
   'settings.quickLaunch.hintPart3':
-    '入って起動コマンドを実行できます。ブラウザープロファイルでは固定 URL を開きます。プロジェクト固有のプロファイルは、ワークスペースルートにあるコミットされた',
+    '入って起動コマンドを実行できます。プロジェクト固有のプロファイルは、ワークスペースルートにあるコミットされた',
   'settings.quickLaunch.hintPart4': ' に置くこともできます。',
   'settings.quickLaunch.importFromWT': 'Windows Terminal からインポート',
   'settings.quickLaunch.noWTProfiles': 'Windows Terminal のプロファイルが見つかりません。',
@@ -371,7 +352,6 @@ export const ja: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'シェル (任意、例: pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': '作業ディレクトリ (任意)',
   'settings.quickLaunch.startupCommandsPlaceholder': '起動コマンド (1行に1つ)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (例: https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ プロファイルを追加',
   // 設定 — ショートカットレコーダー
   'settings.shortcutRecorder.pressCombo': 'キーの組み合わせを押してください (キャンセルは Esc)',
@@ -493,13 +473,6 @@ export const ja: Translation = {
   'confirmClose.cancel': 'キャンセル',
   'confirmClose.confirmOne': 'セッションを閉じる',
   'confirmClose.confirmMany': '{count} 個のセッションを閉じる',
-  // ブラウザーパネル — アドレスバー
-  'addressBar.back': '戻る',
-  'addressBar.forward': '進む',
-  'addressBar.stop': '停止',
-  'addressBar.reload': '再読み込み',
-  'addressBar.openDevTools': 'このページの DevTools を開く',
-  'addressBar.devTools': 'DevTools',
   // コマンドパレット — サイドバーモードの切り替え (取りこぼし)
   'palette.modeTrace': 'モード: TRACE — ライブ回路サイドバー',
   'palette.modeClassic': 'モード: クラシックサイドバー',
@@ -535,7 +508,6 @@ export const ja: Translation = {
   'app.agentFinished': 'エージェントが完了しました',
   'app.sessionSaved': 'セッション「{name}」を保存しました',
   'app.expandSidebar': 'サイドバーを展開 (Ctrl+B)',
-  'app.closeBrowserPanel': 'ブラウザーパネルを閉じる',
   'app.broadcastInputTooltip': '入力したテキストはこのワークスペースのすべてのターミナルペインに送信されます',
   'app.broadcastInputBanner': '入力のブロードキャスト ON — 入力はすべてのペインに送信されます (停止するには Ctrl+Alt+B)',
   // ワークスペースストア — タイトルなしで新しいワークスペースを作成したときの既定タイトル

@@ -131,7 +131,7 @@ describe('Clear terminal buffer', () => {
     })); });
     act(() => {
       const state = useStore.getState();
-      state.addSurface(state.activeWorkspaceId!, paneId, 'browser');
+      state.addSurface(state.activeWorkspaceId!, paneId, 'markdown');
       useStore.setState({ shortcuts: {
         ...DEFAULT_SHORTCUTS, clearTerminalBuffer: { key: 'k', ctrl: true, alt: true },
       } });

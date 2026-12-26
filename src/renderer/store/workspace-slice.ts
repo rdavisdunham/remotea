@@ -564,9 +564,6 @@ export const createWorkspaceSlice: StateCreator<WorkspaceSlice> = (set, get) => 
       // rewritten to C:\Users\<user> by a pwsh pane, so falling back to `cwd`
       // when it is POSIX is the only place the project path can still be found.
       posixCwd: config.posixCwd ?? (config.cwd && isPosixPath(config.cwd) ? config.cwd : undefined),
-      browserUrl: config.browserUrl,
-      browserHistory: config.browserHistory,
-      browserWidth: config.browserWidth,
       explorerOpen: config.explorerOpen,
       explorerDismissed: config.explorerDismissed,
       explorerWidth: config.explorerWidth,

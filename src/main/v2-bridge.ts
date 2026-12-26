@@ -192,9 +192,8 @@ const SPECS: Record<string, BridgeSpec> = {
   /**
    * A URL an agent or CLI asked remotea to open (`remotea open`).
    *
-   * Deliberately not `callerScoped`: the window is resolved from the caller,
-   * but `openInRemoteaBrowser` uses that window's active workspace, exactly like a
-   * terminal link click. `requireResult` catches an old renderer with no bridge
+   * Deliberately not `callerScoped`: the URL goes to the system browser, which
+   * no workspace owns. `requireResult` catches an old renderer with no bridge
    * instead of silently answering ok.
    */
   'link.open': {

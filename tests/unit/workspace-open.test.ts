@@ -43,7 +43,6 @@ const BASIC = {
     { id: 'db', run: ['docker compose up db'] },
     { id: 'api', cwd: 'apps/api', run: ['npm install', 'npm run dev'], runOnce: ['npm install'], after: ['db'], env: { PORT: '4000' } },
   ],
-  browser: { tabs: ['http://localhost:4000'] },
 };
 
 interface Fake {
@@ -170,7 +169,7 @@ describe('opening (#284)', () => {
     expect(f.prompts).toEqual([]);
   });
 
-  it('builds one pane per manifest pane, with folders, env and browser tabs — and no commands in the store', async () => {
+  it('builds one pane per manifest pane, with folders and env — and no commands in the store', async () => {
     writeManifest(BASIC);
     const f = fake();
     await openManifest({ path: repo }, f.deps);
@@ -182,7 +181,6 @@ describe('opening (#284)', () => {
         { key: 'db', title: 'db', cwd: repo, env: {} },
         { key: 'api', title: 'api', cwd: path.join(repo, 'apps', 'api'), env: { PORT: '4000' } },
       ],
-      browser: { tabs: ['http://localhost:4000/'], active: 0 },
     });
   });
 

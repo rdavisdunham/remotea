@@ -21,7 +21,7 @@ Settings → Remote hosts connects this desktop to a Remotea session server usin
 
 <a id="workspace"></a>
 
-A workspace groups panes and tabs; a pane can contain terminals, browsers or documents. Each device keeps its arrangement. Launch profiles supply location, shell, directory and startup commands; startup commands execute when a terminal starts.
+A workspace groups panes and tabs; a pane can contain terminals or documents. Each device keeps its arrangement. Launch profiles supply location, shell, directory and startup commands; startup commands execute when a terminal starts.
 
 ## Work with coding agents
 
@@ -78,11 +78,11 @@ Managed planners and reviewers use Claude Plan mode with source-edit tools denie
 
 The run approval card handles exceptional requests, including explicit permission rules and recovered unapproved actions. After a recovered action is explicitly allowed and the harness confirms consuming that decision, the session returns to its configured role mode. The separate plan approval card controls when implementation starts.
 
-## Use files, Git and browser tools
+## Use files and Git
 
 <a id="files"></a>
 
-File and Git operations belong to a location and directory. Host filesystem access does not imply desktop worktree or Git feature parity. Git review is read-only; editing files can detect concurrent changes. Links open in your system browser unless Settings → Browser → Use the in-app browser is on; that switch also shows the browser panel's menu entries and shortcuts. The in-app browser runs on this computer: localhost refers here, so use a reachable host URL or a configured tunnel.
+File and Git operations belong to a location and directory. Host filesystem access does not imply desktop worktree or Git feature parity. Git review is read-only; editing files can detect concurrent changes. Links open in your system browser, which runs on this computer: localhost refers here, so use a reachable host URL or a configured tunnel.
 
 ## Leave and return safely
 

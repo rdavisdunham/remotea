@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { openInRemoteaBrowser } = vi.hoisted(() => ({
-  openInRemoteaBrowser: vi.fn(),
+const { openInSystemBrowser } = vi.hoisted(() => ({
+  openInSystemBrowser: vi.fn(),
 }));
 
 vi.mock('../../src/renderer/utils/open-in-browser', () => ({
-  openInRemoteaBrowser,
+  openInSystemBrowser,
 }));
 
 import {
@@ -118,7 +118,7 @@ describe('createFileLinkProvider', () => {
 
 describe('file link activation', () => {
   beforeEach(() => {
-    openInRemoteaBrowser.mockReset();
+    openInSystemBrowser.mockReset();
   });
 
   it('opens the path on Ctrl+click and Cmd+click only', () => {
@@ -131,13 +131,13 @@ describe('file link activation', () => {
     links.fileLinkHandlers.activate(click({ ctrlKey: true }), `${FILE_LINK_PREFIX}docs/a.md`);
     links.fileLinkHandlers.activate(click({ metaKey: true }), `${FILE_LINK_PREFIX}docs/b.md`);
     expect(openFile.mock.calls).toEqual([['docs/a.md'], ['docs/b.md']]);
-    expect(openInRemoteaBrowser).not.toHaveBeenCalled();
+    expect(openInSystemBrowser).not.toHaveBeenCalled();
   });
 
   it('does nothing when the terminal has no surface to resolve against', () => {
     const links = createTerminalLinkActivation(() => 'none');
     expect(() => links.activate(click({ ctrlKey: true }), `${FILE_LINK_PREFIX}docs/a.md`)).not.toThrow();
-    expect(openInRemoteaBrowser).not.toHaveBeenCalled();
+    expect(openInSystemBrowser).not.toHaveBeenCalled();
   });
 
   it('claims a Ctrl+click on a file link from a mouse-tracking app', () => {

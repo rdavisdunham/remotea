@@ -5,9 +5,7 @@ import { IPC_CHANNELS, type InsertionResult, type NotificationSoundPickResult, t
   type KeepAwakeMode, type KeepAwakeState,
   type WorktreeCloseMode, type WorktreeInspectResult, type WorktreeRemoveResult,
 } from '../shared/types';
-import type { BrowserHistory } from '../shared/browser-history';
 import type { HostDTO, HostSaveRequest, HostStatus, HostTestRequest, HostTestResult, PtyExitInfo, RegistryPayload, RemoteSize, RemoteRegistryView, TerminalSnapshot } from '../shared/remote-hosts-types';
-import type { GuestKey } from '../shared/guest-key';
 import type {
   RemoteConsoleBridge,
   RemoteConsoleStatus,
@@ -238,23 +236,6 @@ contextBridge.exposeInMainWorld('remotea', {
       const handler = () => callback();
       ipcRenderer.on('notification:play-sound', handler);
       return () => ipcRenderer.removeListener('notification:play-sound', handler);
-    },
-  },
-  browser: {
-    navigate: (surfaceId: string, url: string) => {
-      // Dispatch a custom event that BrowserPane listens for
-      window.dispatchEvent(new CustomEvent('remotea:browser-navigate', { detail: { url, surfaceId: surfaceId || undefined } }));
-    },
-    /** The webview's back/forward stack, to persist it (#315). Null for a guest this window does not host. */
-    getHistory: (webContentsId: number): Promise<BrowserHistory | null> =>
-      ipcRenderer.invoke(IPC_CHANNELS.BROWSER_GET_HISTORY, webContentsId),
-    focusDevTools: (webContentsId: number): Promise<boolean> =>
-      ipcRenderer.invoke(IPC_CHANNELS.BROWSER_FOCUS_DEVTOOLS, webContentsId),
-    /** Shortcut-shaped keys pressed inside a browser pane's page. See webview-guest-keys.ts. */
-    onGuestKey: (cb: (webContentsId: number, key: GuestKey) => void) => {
-      const handler = (_event: unknown, webContentsId: number, key: GuestKey) => cb(webContentsId, key);
-      ipcRenderer.on(IPC_CHANNELS.BROWSER_GUEST_KEY, handler);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.BROWSER_GUEST_KEY, handler);
     },
   },
   agent: {

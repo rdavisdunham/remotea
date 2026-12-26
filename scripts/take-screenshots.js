@@ -54,10 +54,7 @@ app.whenReady().then(async () => {
   // 3. Terminal area
   await capture(win, 'remotea-terminals', { x: 260, y: 0, width: 720, height: 900 });
 
-  // 4. Browser panel
-  await capture(win, 'remotea-browser', { x: 960, y: 0, width: 440, height: 900 });
-
-  // 5. Now show tutorial
+  // 4. Now show tutorial
   await win.webContents.executeJavaScript("localStorage.removeItem('remotea-tutorial-seen')");
   win.reload();
   await new Promise(r => setTimeout(r, 5000));

@@ -1,6 +1,6 @@
 // Project-local workspace manifests (#284): `remotea.workspace.json` (or
 // `.remotea/workspace.json`) — panes, their folders, what each runs, extra env,
-// ordering, browser tabs — committed next to the code it brings up.
+// ordering — committed next to the code it brings up.
 //
 // Pure: reading the file, asking for trust, creating panes and typing commands
 // are workspace-open.ts. Everything here is a decision that can be tested
@@ -24,7 +24,6 @@ import { ENV_KEY_RE, isReservedEnvKey } from './surface-env';
 export const MANIFEST_FILENAMES = ['remotea.workspace.json', path.join('.remotea', 'workspace.json')] as const;
 export const MAX_MANIFEST_BYTES = 256 * 1024;
 export const MAX_PANES = 8;
-export const MAX_BROWSER_TABS = 10;
 export const MAX_COMMAND_LENGTH = 2000;
 export const DEFAULT_WAIT_TIMEOUT_MS = 60_000;
 export const MAX_WAIT_MS = 10 * 60_000;
@@ -53,7 +52,6 @@ export interface WorkspaceManifest {
   name?: string;
   layout?: ManifestLayout;
   panes: ManifestPane[];
-  browser?: { tabs: string[]; active: number };
 }
 
 export interface ParseResult {
@@ -130,7 +128,7 @@ function removeTrailingCommas(text: string): string {
 // ─── Validation ─────────────────────────────────────────────────────────────
 
 const PANE_ID_RE = /^[\w.-]{1,40}$/;
-const KNOWN_TOP = new Set(['version', 'name', 'root', 'layout', 'panes', 'browser', '$schema']);
+const KNOWN_TOP = new Set(['version', 'name', 'root', 'layout', 'panes', '$schema']);
 const KNOWN_PANE = new Set(['id', 'title', 'name', 'type', 'cwd', 'run', 'runOnce', 'env', 'after', 'waitFor', 'when']);
 const SECRET_KEY_RE = /(token|secret|passw(or)?d|api_?key|private_?key|credential)/i;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
@@ -234,7 +232,7 @@ function parsePane(raw: unknown, index: number, errors: string[], warnings: stri
   for (const key of Object.keys(raw)) if (!KNOWN_PANE.has(key)) warnings.push(`${where}.${key}: unknown field, ignored`);
   const id = raw.id === undefined ? `pane-${index + 1}` : raw.id;
   if (typeof id !== 'string' || !PANE_ID_RE.test(id)) { errors.push(`${where}.id: letters, digits, '.', '_' or '-' (max 40)`); return null; }
-  if (raw.type !== undefined && raw.type !== 'terminal' && raw.type !== 'agent') errors.push(`${where}.type: "terminal" or "agent" (browser pages go in "browser.tabs")`);
+  if (raw.type !== undefined && raw.type !== 'terminal' && raw.type !== 'agent') errors.push(`${where}.type: "terminal" or "agent"`);
   if (raw.when !== undefined && raw.when !== 'always') warnings.push(`${where}.when: only "always" is supported; use runOnce for first-open steps`);
   const cwdRaw = raw.cwd === undefined ? '.' : raw.cwd;
   const cwd = typeof cwdRaw === 'string' ? containedCwd(cwdRaw) : null;
@@ -250,21 +248,6 @@ function parsePane(raw: unknown, index: number, errors: string[], warnings: stri
     after: stringList(raw.after, `${where}.after`, errors),
     waitFor: parseWaitFor(raw.waitFor, `${where}.waitFor`, errors),
   };
-}
-
-function parseBrowser(raw: unknown, errors: string[]): WorkspaceManifest['browser'] {
-  if (raw === undefined) return undefined;
-  if (!isObject(raw)) { errors.push('browser: expected { "tabs": [...] }'); return undefined; }
-  const tabs: string[] = [];
-  for (const tab of stringList(raw.tabs, 'browser.tabs', errors)) {
-    let url: URL;
-    try { url = new URL(tab); } catch { errors.push(`browser.tabs: "${tab}" is not a URL`); continue; }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') { errors.push(`browser.tabs: "${tab}" — http(s) only`); continue; }
-    tabs.push(url.href);
-  }
-  if (tabs.length > MAX_BROWSER_TABS) errors.push(`browser.tabs: at most ${MAX_BROWSER_TABS}`);
-  const active = typeof raw.active === 'number' && Number.isInteger(raw.active) && raw.active >= 0 && raw.active < tabs.length ? raw.active : 0;
-  return tabs.length ? { tabs: tabs.slice(0, MAX_BROWSER_TABS), active } : undefined;
 }
 
 /** Order panes so every `after` runs first; null on a cycle. Stable otherwise. */
@@ -329,11 +312,9 @@ export function parseManifest(raw: unknown): ParseResult {
   const layout = parseLayout(raw.layout, warnings);
   const panes = parsePanes(raw.panes, errors, warnings);
   checkGraph(panes, errors);
-  const browser = parseBrowser(raw.browser, errors);
-  if (panes.length + (browser ? 1 : 0) > MAX_PANES) errors.push(`panes + browser: at most ${MAX_PANES} panes in a workspace`);
   const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 80) : undefined;
   if (errors.length) return { manifest: null, errors, warnings };
-  return { manifest: { version: 1, name, layout, panes, browser }, errors, warnings };
+  return { manifest: { version: 1, name, layout, panes }, errors, warnings };
 }
 
 // ─── The resolved plan ──────────────────────────────────────────────────────
@@ -358,8 +339,6 @@ export interface WorkspacePlan {
   root: string;
   layout?: ManifestLayout;
   panes: PlannedPane[];
-  browserTabs: string[];
-  browserActive: number;
 }
 
 /** The repo root a manifest describes: its folder, or the parent of `.remotea`. */
@@ -395,8 +374,6 @@ export function buildPlan(manifest: WorkspaceManifest, manifestPath: string, alr
         waitFor: p.waitFor,
       };
     }),
-    browserTabs: manifest.browser?.tabs ?? [],
-    browserActive: manifest.browser?.active ?? 0,
   };
 }
 
@@ -434,10 +411,6 @@ export function formatPlan(plan: WorkspacePlan): string {
     const pane = plan.panes.find((x) => x.id === id);
     if (pane) lines.push(...formatPane(pane, plan.root));
   }
-  if (plan.browserTabs.length) {
-    lines.push('', 'Browser:');
-    for (const tab of plan.browserTabs) lines.push(`    ${tab}`);
-  }
   return lines.join('\n');
 }
 
@@ -468,7 +441,6 @@ export function diffCommandLines(before: string[], after: string[]): { added: st
 export interface LiveWorkspaceDescription {
   title?: string;
   panes: { title?: string; cwd?: string; startupCommands?: string[]; env?: Record<string, string> }[];
-  browserTabs: string[];
 }
 
 /**
@@ -495,8 +467,6 @@ export function manifestFromWorkspace(desc: LiveWorkspaceDescription, root: stri
   });
   if (desc.panes.length > MAX_PANES) warnings.push(`only the first ${MAX_PANES} panes were written`);
   const manifest: Record<string, unknown> = { version: 1, name: name ?? desc.title ?? path.basename(root), panes };
-  const tabs = desc.browserTabs.slice(0, MAX_BROWSER_TABS);
-  if (tabs.length) manifest.browser = { tabs };
   if (!panes.some((p) => p.run)) warnings.push('no pane has a startup command yet — add "run" entries, or set one with a tab\'s right-click → Startup command…');
   return { manifest, warnings };
 }

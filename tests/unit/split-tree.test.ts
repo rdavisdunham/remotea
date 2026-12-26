@@ -7,7 +7,7 @@ describe('activeTerminalShell', () => {
     { name: 'explicit spec before resolved executable', source: { type: 'terminal' as const, shell: 'wsl.exe -d Ubuntu', resolvedShell: 'C:\\Windows\\System32\\wsl.exe' }, expected: 'wsl.exe -d Ubuntu' },
     { name: 'default fallback, never the display-only resolved executable', source: { type: 'terminal' as const, resolvedShell: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' }, expected: undefined },
     { name: 'default fallback without shell metadata', source: { type: 'terminal' as const }, expected: undefined },
-    { name: 'default fallback for a non-terminal', source: { type: 'browser' as const, launchShell: 'cmd.exe' }, expected: undefined },
+    { name: 'default fallback for a non-terminal', source: { type: 'markdown' as const, launchShell: 'cmd.exe' }, expected: undefined },
   ])('$name', ({ source, expected }) => {
     const leaf = createLeaf();
     leaf.surfaces[0] = { ...leaf.surfaces[0], ...source };
@@ -70,10 +70,10 @@ describe('split-tree', () => {
     expect(findLeaf(result, 'pane-2' as any)!.surfaces[0].shell).toBeUndefined();
   });
 
-  it('does not copy a terminal shell into a browser split', () => {
+  it('does not copy a terminal shell into a markdown split', () => {
     const leaf = createLeaf('pane-1' as any);
     leaf.surfaces[0].shell = 'wsl.exe';
-    const result = splitNode(leaf, leaf.paneId, 'pane-2' as any, 'browser', 'horizontal', activeTerminalShell(leaf));
+    const result = splitNode(leaf, leaf.paneId, 'pane-2' as any, 'markdown', 'horizontal', activeTerminalShell(leaf));
     expect(findLeaf(result, 'pane-2' as any)!.surfaces[0].shell).toBeUndefined();
   });
 
@@ -163,7 +163,7 @@ describe('buildGridLayout', () => {
     let tree: any = createLeaf('pane-1' as any, 'terminal');
     tree = splitNode(tree, 'pane-1' as any, 'pane-2' as any, 'terminal', 'horizontal');
     tree = splitNode(tree, 'pane-2' as any, 'pane-3' as any, 'terminal', 'vertical');
-    tree = splitNode(tree, 'pane-3' as any, 'pane-4' as any, 'browser', 'horizontal');
+    tree = splitNode(tree, 'pane-3' as any, 'pane-4' as any, 'markdown', 'horizontal');
 
     // Capture every original surface ID
     const originalSurfaceIds = new Set<string>();
@@ -233,7 +233,7 @@ describe('replaceSoleTerminalSurface (agent spawn --replace-tab)', () => {
   });
 
   it('refuses when the sole surface is not a terminal', () => {
-    const tree = createLeaf('pane-1' as any, 'browser');
+    const tree = createLeaf('pane-1' as any, 'markdown');
     const result = replaceSoleTerminalSurface(tree, 'pane-1' as any, agentSurface);
     expect(result.replacedSurfaceId).toBeNull();
     expect(result.tree).toBe(tree);
@@ -312,7 +312,7 @@ describe('freezeSurfaceCwds', () => {
   });
 
   it('leaves a surface that never reported a directory exactly as it was', () => {
-    // No shell integration (or a browser/markdown tab) — the workspace-level
+    // No shell integration (or a markdown tab) — the workspace-level
     // fallback still applies on restore, which is the pre-#134 behaviour.
     const surface = { id: 'surf-1', type: 'terminal', cwd: 'C:\explicit' };
     const tree = leafWith('pane-1', [surface]);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_DEV_PORTS, mergeDevPorts, matchDevPorts, firstNewDevPort } from '../../src/renderer/dev-ports';
+import { DEFAULT_DEV_PORTS, mergeDevPorts, matchDevPorts } from '../../src/renderer/dev-ports';
 
 describe('mergeDevPorts', () => {
   it('returns the defaults unchanged when no config is given', () => {
@@ -42,26 +42,5 @@ describe('matchDevPorts', () => {
 
   it('returns empty when nothing matches', () => {
     expect(matchDevPorts([22, 443, 61000], DEFAULT_DEV_PORTS)).toEqual([]);
-  });
-});
-
-describe('firstNewDevPort', () => {
-  it('returns the first recognized port the workspace has not seen yet', () => {
-    expect(firstNewDevPort([3000, 3001, 8501], [3000, 3001])).toBe(8501);
-  });
-
-  // Regression: on a busy machine several recognized ports are already listening,
-  // so netstat lists a pre-existing one first. Blindly using index 0 meant a
-  // freshly-started server (8501) never opened. It must still be picked.
-  it('opens a newly-appeared port even when other dev ports already listen', () => {
-    expect(firstNewDevPort([3001, 3000, 8000, 8501], [3001, 3000, 8000])).toBe(8501);
-  });
-
-  it('returns undefined when every detected port is already known (no re-navigation)', () => {
-    expect(firstNewDevPort([3000, 8501], [3000, 8501])).toBeUndefined();
-  });
-
-  it('on a cold workspace (nothing known yet) returns the first detected port', () => {
-    expect(firstNewDevPort([5173, 8501], [])).toBe(5173);
   });
 });

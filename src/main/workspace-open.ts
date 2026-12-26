@@ -182,11 +182,10 @@ async function launch(manifestPath: string, plan: WorkspacePlan, run: boolean, d
     cwd: plan.root,
     layout: plan.layout,
     panes: plan.panes.map((p) => ({ key: p.id, title: p.title, cwd: p.cwd, env: p.env })),
-    browser: plan.browserTabs.length ? { tabs: plan.browserTabs, active: plan.browserActive } : undefined,
   });
   if (!created) return null;
   for (const [id, text] of notices) if (created.surfaces[id]) deps.io.notice(created.surfaces[id], text);
-  deps.log('workspace-manifest-open', { panes: plan.panes.length, run, tabs: plan.browserTabs.length });
+  deps.log('workspace-manifest-open', { panes: plan.panes.length, run });
   if (!run) {
     showSkippedCommands(plan, created.surfaces, deps);
     return created.workspaceId;

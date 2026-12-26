@@ -71,7 +71,6 @@ export interface SurfaceSlice {
       shell?: string;
       cwd?: string;
       startupCommands?: string[];
-      url?: string;
       /**
        * This open was triggered by an event, not by the user (the Edit/Write
        * hook auto-opening a diff tab). Such an open must respect an earlier
@@ -172,7 +171,7 @@ export interface SurfaceSlice {
 
   /**
    * Re-create the most-recently-closed surface (issue #64, Ctrl+Shift+T) into the
-   * given pane. Restores tab metadata (type/title/shell/cwd/url/startup commands);
+   * given pane. Restores tab metadata (type/title/shell/cwd/startup commands);
    * a terminal restarts fresh since its PTY is gone. Returns null if the
    * reopen-stack is empty.
    */
@@ -315,7 +314,6 @@ interface ClosedSurface {
   shell?: string;
   cwd?: string;
   startupCommands?: string[];
-  url?: string;
   // What a `code` tab actually is. Carried so Ctrl+Shift+T reopens the FILE
   // rather than an empty code surface — see pushClosedSurface.
   codeFilePath?: string;
@@ -424,7 +422,6 @@ function pushClosedSurface(workspaceId: WorkspaceId, surface: SurfaceRef, get: (
     shell: surface.shell,
     cwd: surface.cwd,
     startupCommands: surface.startupCommands,
-    url: surface.url,
     // A code tab IS its file. Without these it reopens as a code surface with
     // nothing to read and reports `invalid_path` — which reads as a bug rather
     // than as the empty tab it is. `codeContent` is deliberately absent: the
@@ -480,7 +477,6 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       ...(options?.shell ? { shell: options.shell } : {}),
       ...(options?.cwd ? { cwd: options.cwd } : {}),
       ...(options?.startupCommands?.length ? { startupCommands: options.startupCommands } : {}),
-      ...(options?.url ? { url: options.url } : {}),
       ...(options?.ephemeral ? { ephemeral: true } : {}),
     };
     const newSurfaces = [...leaf.surfaces, newSurface];
@@ -514,7 +510,6 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       shell: src.shell,
       cwd: src.currentCwd || src.cwd,
       colorScheme: src.colorScheme,
-      url: src.url,
     });
   },
 
@@ -786,7 +781,6 @@ export const createSurfaceSlice: StateCreator<SliceState, [], [], SurfaceSlice> 
       ...(restored.shell ? { shell: restored.shell } : {}),
       ...(restored.cwd ? { cwd: restored.cwd } : {}),
       ...(restored.startupCommands ? { startupCommands: restored.startupCommands } : {}),
-      ...(restored.url ? { url: restored.url } : {}),
     });
     // Applied AFTER creation, the way open-preview.ts fills a code tab in:
     // addSurface's options are the fields a NEW surface is spawned from, and a

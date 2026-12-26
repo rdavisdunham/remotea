@@ -32,7 +32,6 @@ const STORAGE_KEYS = {
   terminalPrefs:     'remotea-terminal-prefs',
   sidebarPrefs:      'remotea-sidebar-prefs',
   notificationPrefs: 'remotea-notification-prefs',
-  browserPrefs:      'remotea-browser-prefs',
   shortcuts:         'remotea-shortcuts',
   shortcutDefaults:  'remotea-shortcut-defaults',
   quickLaunchProfiles: 'remotea-quick-launch-profiles',
@@ -158,8 +157,6 @@ export type ShortcutAction =
   | 'renameWorkspace'
   | 'splitRight'
   | 'splitDown'
-  | 'splitBrowserRight'
-  | 'splitBrowserDown'
   | 'toggleZoom'
   | 'focusLeft'
   | 'focusRight'
@@ -175,7 +172,6 @@ export type ShortcutAction =
   | 'openHub'
   | 'showNotifications'
   | 'flashFocused'
-  | 'openBrowser'
   | 'browserDevTools'
   | 'browserConsole'
   | 'find'
@@ -231,8 +227,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   renameWorkspace:   { key: 'F2', ctrl: true, shift: true },
   splitRight:        { key: 'd', ctrl: true },
   splitDown:         { key: 'd', ctrl: true, shift: true },
-  splitBrowserRight: { key: 'd', ctrl: true, alt: true },
-  splitBrowserDown:  { key: 'd', ctrl: true, alt: true, shift: true },
   toggleZoom:        { key: 'Enter', ctrl: true, shift: true },
   focusLeft:         { key: 'ArrowLeft', ctrl: true, alt: true },
   focusRight:        { key: 'ArrowRight', ctrl: true, alt: true },
@@ -249,7 +243,6 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, ShortcutBinding> = {
   jumpToUnread:     { key: 'u', ctrl: true, shift: true },
   showNotifications: { key: 'n', ctrl: true, alt: true },
   flashFocused:      { key: 'f', ctrl: true, alt: true },
-  openBrowser:       { key: 'i', ctrl: true, shift: true },
   browserDevTools:   { key: 'F12', ctrl: true },
   browserConsole:    { key: 'j', ctrl: true, shift: true },
   find:              { key: 'f', ctrl: true },
@@ -818,85 +811,6 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   bellNotify: true,
 };
 
-// ─── Browser settings ─────────────────────────────────────────────────────────
-
-export interface BrowserPrefs {
-  /**
-   * Use remotea's own browser panel. Off by default (2026-11-18): links open in
-   * the system browser, and the panel's entry points (its split and toggle
-   * shortcuts, the new-tab menu entry, the palette entries, the Quick launch
-   * type, dev-server auto-open and open-on-startup) stay out of the way. Browser
-   * tabs already in a saved layout still load.
-   *
-   * A new field, so every stored prefs block picks up the default.
-   */
-  inAppBrowser: boolean;
-  searchEngine: 'google' | 'duckduckgo' | 'bing' | 'brave';
-  devToolsIcon: 'default' | 'compact' | 'hidden';
-  /** Open the browser panel automatically on startup (issue #22). */
-  openOnStartup: boolean;
-  /**
-   * Send clicked terminal/markdown links to the system default browser instead
-   * of the remotea panel (issue #201). Ctrl/Cmd+click inverts whichever way this
-   * is set, so the other destination is always one modifier away.
-   *
-   * Only consulted while `inAppBrowser` is on; with the panel off every link
-   * goes to the system browser.
-   */
-  openLinksExternally: boolean;
-  /**
-   * The page a workspace's browser panel opens on when the workspace has not
-   * been anywhere yet (issue #212). Distinct from `searchEngine`, which decides
-   * where a TYPED non-URL goes; this is the start page.
-   *
-   * Empty means "remotea's own" — the repo page BrowserPane already falls back to.
-   * That fallback existed all along and a restored workspace never reached it:
-   * the panel is handed `workspace.browserUrl`, the save path writes `|| ''`
-   * for a workspace whose browser was never opened, and `''` is not `undefined`
-   * so a default parameter does not fire on it. So a NEW workspace showed the
-   * repo page and a RESTORED one showed a blank panel, which is the "the
-   * browser panel opens blank" half of #212 — a bug wearing a feature request's
-   * clothes.
-   */
-  defaultUrl: string;
-  /**
-   * Automatically navigate the workspace's browser panel to a dev server the
-   * moment one is detected on a known port (Vite 5173, Next 3000, …).
-   *
-   * Default TRUE, and not for the reason the shape of the pref suggests. A
-   * panel navigating on its own with no click does read as the app acting
-   * behind the user's back — but this behaviour PREDATES the pref, so the
-   * default is not picking a policy for a new feature, it is picking whether
-   * to REVOKE one every existing install already has. Same argument as
-   * `openLinksExternally` above. Prefs persist as whole blocks and a NEW
-   * field is filled from DEFAULTS (`{...DEFAULTS, ...stored}`), which is what
-   * makes this free mechanically and expensive socially: defaulting false
-   * switches it off for everyone on upgrade, silently, with no note attached
-   * — which is how a pref meant to give people a choice ends up taking one
-   * away. Turn it off here or via `~/.remotea/config.toml` `[browser]
-   * auto-open`. Detected ports are tracked and shown either way; this governs
-   * only the unprompted navigation.
-   */
-  autoOpenDevServer: boolean;
-}
-
-/** Actions that open or show the browser panel; inert while `inAppBrowser` is off. */
-export const IN_APP_BROWSER_ACTIONS: ReadonlySet<ShortcutAction> = new Set<ShortcutAction>([
-  'splitBrowserRight',
-  'splitBrowserDown',
-  'openBrowser',
-]);
-
-export const DEFAULT_BROWSER_PREFS: BrowserPrefs = {
-  inAppBrowser: false,
-  searchEngine: 'google',
-  devToolsIcon: 'default',
-  openOnStartup: false,
-  openLinksExternally: false,
-  defaultUrl: '',
-  autoOpenDevServer: true,
-};
-
 // ─── Prompt settings (issue #207) ─────────────────────────────────────────────
 
 /**
@@ -1389,7 +1303,6 @@ export interface SettingsSlice {
   workspacePrefs: WorkspacePrefs;
   terminalPrefs: TerminalPrefs;
   notificationPrefs: NotificationPrefs;
-  browserPrefs: BrowserPrefs;
   /** Numeric index-shortcut modifiers, one choice per family (issue #202). */
   keyboardPrefs: KeyboardPrefs;
   /** App UI theme — sidebar/tabbar/titlebar/pane chrome (issue #67). */
@@ -1442,7 +1355,6 @@ export interface SettingsSlice {
   setWorkspacePrefs(prefs: Partial<WorkspacePrefs>): void;
   setTerminalPrefs(prefs: Partial<TerminalPrefs>): void;
   setNotificationPrefs(prefs: Partial<NotificationPrefs>): void;
-  setBrowserPrefs(prefs: Partial<BrowserPrefs>): void;
   setKeyboardPrefs(prefs: Partial<KeyboardPrefs>): void;
   setAppearancePrefs(prefs: Partial<AppearancePrefs>): void;
   setPromptPrefs(prefs: Partial<PromptPrefs>): void;
@@ -1487,7 +1399,6 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   workspacePrefs:    loadWorkspacePrefs(),
   terminalPrefs:     { ...DEFAULT_TERMINAL_PREFS,     ...loadPersisted<TerminalPrefs>(STORAGE_KEYS.terminalPrefs) },
   notificationPrefs: { ...DEFAULT_NOTIFICATION_PREFS, ...loadPersisted<NotificationPrefs>(STORAGE_KEYS.notificationPrefs) },
-  browserPrefs:      { ...DEFAULT_BROWSER_PREFS,      ...loadPersisted<BrowserPrefs>(STORAGE_KEYS.browserPrefs) },
   // Reconciled on load as well as on write: settings.json is user-editable, and
   // two families holding the same combo would leave one of them dead.
   keyboardPrefs:     loadKeyboardPrefs(),
@@ -1548,14 +1459,6 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
       const merged = { ...state.notificationPrefs, ...prefs };
       persist(STORAGE_KEYS.notificationPrefs, merged);
       return { notificationPrefs: merged };
-    });
-  },
-
-  setBrowserPrefs(prefs: Partial<BrowserPrefs>): void {
-    set((state) => {
-      const merged = { ...state.browserPrefs, ...prefs };
-      persist(STORAGE_KEYS.browserPrefs, merged);
-      return { browserPrefs: merged };
     });
   },
 

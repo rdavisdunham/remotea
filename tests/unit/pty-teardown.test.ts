@@ -7,7 +7,7 @@ import { SplitNode, SurfaceRef, SurfaceId, PaneId } from '../../src/shared/types
 // actions call. They read window.remotea.pty.kill, which we mock here.
 
 const term = (id: string): SurfaceRef => ({ id: id as SurfaceId, type: 'terminal' });
-const browser = (id: string): SurfaceRef => ({ id: id as SurfaceId, type: 'browser' });
+const markdown = (id: string): SurfaceRef => ({ id: id as SurfaceId, type: 'markdown' });
 const leaf = (paneId: string, surfaces: SurfaceRef[]): SplitNode => ({
   type: 'leaf',
   paneId: paneId as PaneId,
@@ -34,7 +34,7 @@ describe('pty-teardown', () => {
   });
 
   it('does NOT kill non-terminal surfaces (no PTY to reap)', () => {
-    killSurfacePty(browser('surf-b'));
+    killSurfacePty(markdown('surf-b'));
     killSurfacePty({ id: 'surf-d' as SurfaceId, type: 'diff' });
     killSurfacePty({ id: 'surf-m' as SurfaceId, type: 'markdown' });
     expect(kill).not.toHaveBeenCalled();
@@ -46,7 +46,7 @@ describe('pty-teardown', () => {
       direction: 'horizontal',
       ratio: 0.5,
       children: [
-        leaf('pane-1', [term('surf-1'), browser('surf-b'), term('surf-2')]),
+        leaf('pane-1', [term('surf-1'), markdown('surf-b'), term('surf-2')]),
         {
           type: 'branch',
           direction: 'vertical',

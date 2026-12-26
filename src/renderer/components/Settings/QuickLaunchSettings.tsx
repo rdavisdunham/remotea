@@ -15,7 +15,6 @@ export default function QuickLaunchSettings() {
   const t = useT();
   const profiles = useStore((s) => s.quickLaunchProfiles);
   const setProfiles = useStore((s) => s.setQuickLaunchProfiles);
-  const inAppBrowser = useStore((s) => s.browserPrefs.inAppBrowser);
   const [importNote, setImportNote] = useState<string>('');
 
   const update = (id: string, patch: Partial<QuickLaunchProfile>) => {
@@ -48,7 +47,7 @@ export default function QuickLaunchSettings() {
       <p className="settings-hint">
         {t('settings.quickLaunch.hintPart1', 'One-click tab presets shown in the ')}<strong>+</strong>
         {t('settings.quickLaunch.hintPart2', ' dropdown next to each pane. A terminal profile can pick a shell, auto-')}<code>cd</code>
-        {t('settings.quickLaunch.hintPart3', ' into a directory and run startup commands; a browser profile opens a fixed URL. Project-specific profiles can also live in a committed')}
+        {t('settings.quickLaunch.hintPart3', ' into a directory and run startup commands. Project-specific profiles can also live in a committed')}
         <code> .remotea.json</code>{t('settings.quickLaunch.hintPart4', ' at a workspace root.')}
       </p>
 
@@ -85,7 +84,7 @@ export default function QuickLaunchSettings() {
               value={p.type}
               onChange={(e) => update(p.id, { type: e.target.value as SurfaceType })}
             >
-              {TYPES.filter((type) => type !== 'browser' || inAppBrowser || p.type === 'browser').map((type) => <option key={type} value={type}>{type}</option>)}
+              {TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
             </select>
             <button className="settings-button settings-button--danger" onClick={() => remove(p.id)}>{t('settings.quickLaunch.remove', 'Remove')}</button>
           </div>
@@ -112,18 +111,6 @@ export default function QuickLaunchSettings() {
                       .filter((s) => s.length > 0),
                   })
                 }
-              />
-            </div>
-          )}
-
-          {p.type === 'browser' && (
-            <div className="ql-profile__fields">
-              <p className="settings-hint">{t('execution.browser')}</p>
-              <input
-                className="settings-input"
-                value={p.url ?? ''}
-                placeholder={t('settings.quickLaunch.urlPlaceholder', 'URL (e.g. https://localhost:3000)')}
-                onChange={(e) => update(p.id, { url: e.target.value || undefined })}
               />
             </div>
           )}

@@ -12,7 +12,6 @@ export const nl: Translation = {
   'settings.tab.workspace': 'Werkruimte',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Meldingen',
-  'settings.tab.browser': 'Browser',
   'settings.tab.shortcuts': 'Sneltoetsen',
   'settings.general.languageSection': 'Taal',
   'settings.general.language': 'Interfacetaal',
@@ -133,7 +132,6 @@ export const nl: Translation = {
   'markdown.discardAndClose': 'Verwerpen en sluiten',
   // SplitPane — standaard tabbladlabels (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Browser',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -165,7 +163,6 @@ export const nl: Translation = {
   'tutorial.step.splitPanes.title': 'Gesplitste panelen',
   'tutorial.step.surfaceTabs.body':
     'Elk paneel kan meerdere tabbladen hebben — terminals, browserpanelen of markdown-weergaven. Sleep tabbladen tussen panelen om ze te reorganiseren. Maak nieuwe tabbladen met Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Browserpaneel',
   'tutorial.step.notifications.title': 'Meldingen',
   'tutorial.step.allSet.title': 'Helemaal klaar',
   // Zijbalk — werkruimterij: activiteitslabels per tool
@@ -206,19 +203,6 @@ export const nl: Translation = {
   'sessionMenu.hoursAgo': '{count}u geleden',
   'sessionMenu.daysAgo': '{count}d geleden',
   'sessionMenu.overwrite': 'Overschrijf "{name}"',
-  // Instellingen — browserpaneel
-  'settings.browser.searchSection': 'Zoeken',
-  'settings.browser.defaultSearchEngine': 'Standaardzoekmachine',
-  'settings.browser.startupSection': 'Opstarten',
-  'settings.browser.openOnStartup': 'Browserpaneel openen bij opstarten',
-  'settings.browser.linksSection': 'Links',
-  'settings.browser.openLinksExternally': 'Links openen in de systeembrowser',
-  'settings.browser.openLinksExternallyHint': 'Aangeklikte links in terminals en markdown openen in je standaardbrowser in plaats van het remotea-paneel. Ctrl+klik doet altijd het omgekeerde.',
-  'settings.browser.devToolsSection': 'Ontwikkelaarstools',
-  'settings.browser.devToolsIcon': 'DevTools-pictogram',
-  'settings.browser.devToolsIcon.default': 'Standaard',
-  'settings.browser.devToolsIcon.compact': 'Compact',
-  'settings.browser.devToolsIcon.hidden': 'Verborgen',
   // Instellingen — meldingenpaneel
   'settings.notifications.alertsSection': 'Waarschuwingen',
   'settings.notifications.toast': 'Toastmeldingen tonen',
@@ -257,8 +241,6 @@ export const nl: Translation = {
   'shortcutAction.renameWorkspace': 'Werkruimte hernoemen',
   'shortcutAction.splitRight': 'Rechts splitsen',
   'shortcutAction.splitDown': 'Onder splitsen',
-  'shortcutAction.splitBrowserRight': 'Browser rechts splitsen',
-  'shortcutAction.splitBrowserDown': 'Browser onder splitsen',
   'shortcutAction.toggleZoom': 'Zoomen in-/uitschakelen',
   'shortcutAction.focusLeft': 'Focus naar links',
   'shortcutAction.focusRight': 'Focus naar rechts',
@@ -271,7 +253,6 @@ export const nl: Translation = {
   'shortcutAction.jumpToUnread': 'Naar ongelezen springen',
   'shortcutAction.showNotifications': 'Meldingen tonen',
   'shortcutAction.flashFocused': 'Gefocust paneel laten flitsen',
-  'shortcutAction.openBrowser': 'Browser openen',
   'shortcutAction.browserDevTools': 'Browser-DevTools',
   'shortcutAction.browserConsole': 'Browserconsole',
   'shortcutAction.find': 'Zoeken',
@@ -345,7 +326,7 @@ export const nl: Translation = {
   'settings.quickLaunch.hintPart2':
     ' menu naast elk paneel. Een terminalprofiel kan een shell kiezen, automatisch ',
   'settings.quickLaunch.hintPart3':
-    ' naar een map gaan en opstartopdrachten uitvoeren; een browserprofiel opent een vaste URL. Projectspecifieke profielen kunnen ook in een ingecheckt bestand',
+    ' naar een map gaan en opstartopdrachten uitvoeren. Projectspecifieke profielen kunnen ook in een ingecheckt bestand',
   'settings.quickLaunch.hintPart4': ' in de hoofdmap van een werkruimte staan.',
   'settings.quickLaunch.importFromWT': 'Importeren vanuit Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Geen Windows Terminal-profielen gevonden.',
@@ -360,7 +341,6 @@ export const nl: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (optioneel, bijv. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Werkmap (optioneel)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Opstartopdrachten (één per regel)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (bijv. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Profiel toevoegen',
   // Instellingen — sneltoetsrecorder
   'settings.shortcutRecorder.pressCombo': 'Druk op een toetscombinatie (Escape om te annuleren)',
@@ -482,13 +462,6 @@ export const nl: Translation = {
   'confirmClose.cancel': 'Annuleren',
   'confirmClose.confirmOne': 'Sessie sluiten',
   'confirmClose.confirmMany': '{count} sessies sluiten',
-  // Browserpaneel — adresbalk
-  'addressBar.back': 'Terug',
-  'addressBar.forward': 'Vooruit',
-  'addressBar.stop': 'Stoppen',
-  'addressBar.reload': 'Vernieuwen',
-  'addressBar.openDevTools': 'DevTools openen voor deze pagina',
-  'addressBar.devTools': 'DevTools',
   // Opdrachtenpalet — zijbalkmodus omschakelen (losse toevoeging)
   'palette.modeTrace': 'Modus: TRACE — live circuit-zijbalk',
   'palette.modeClassic': 'Modus: klassieke zijbalk',
@@ -524,7 +497,6 @@ export const nl: Translation = {
   'app.agentFinished': 'Agent klaar',
   'app.sessionSaved': 'Sessie "{name}" opgeslagen',
   'app.expandSidebar': 'Zijbalk uitklappen (Ctrl+B)',
-  'app.closeBrowserPanel': 'Browserpaneel sluiten',
   'app.broadcastInputTooltip': 'Getypte invoer wordt naar elk terminalpaneel in deze werkruimte gestuurd',
   'app.broadcastInputBanner': 'Invoer uitzenden AAN — typen gaat naar alle panelen (Ctrl+Alt+B om te stoppen)',
   // Werkruimte-store — standaardtitel voor een nieuwe werkruimte zonder titel

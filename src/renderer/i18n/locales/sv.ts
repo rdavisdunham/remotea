@@ -12,7 +12,6 @@ export const sv: Translation = {
   'settings.tab.workspace': 'Arbetsyta',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Aviseringar',
-  'settings.tab.browser': 'Webbläsare',
   'settings.tab.shortcuts': 'Genvägar',
   'settings.general.languageSection': 'Språk',
   'settings.general.language': 'Gränssnittsspråk',
@@ -133,7 +132,6 @@ export const sv: Translation = {
   'markdown.discardAndClose': 'Förkasta och stäng',
   // SplitPane — standardnamn för flikar (surface-label.ts)
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Webbläsare',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -165,7 +163,6 @@ export const sv: Translation = {
   'tutorial.step.splitPanes.title': 'Delade rutor',
   'tutorial.step.surfaceTabs.body':
     'Varje ruta kan ha flera flikar — terminaler, webbläsarpaneler eller markdown-vyer. Dra flikar mellan rutor för att organisera om dem. Skapa nya flikar med Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Webbläsarpanel',
   'tutorial.step.notifications.title': 'Aviseringar',
   'tutorial.step.allSet.title': 'Du är redo',
   // Sidopanel — arbetsyterad: aktivitetsetiketter per verktyg
@@ -206,19 +203,6 @@ export const sv: Translation = {
   'sessionMenu.hoursAgo': '{count} tim sedan',
   'sessionMenu.daysAgo': '{count} dagar sedan',
   'sessionMenu.overwrite': 'Skriv över "{name}"',
-  // Inställningar — webbläsarpanel
-  'settings.browser.searchSection': 'Sök',
-  'settings.browser.defaultSearchEngine': 'Standardsökmotor',
-  'settings.browser.startupSection': 'Uppstart',
-  'settings.browser.openOnStartup': 'Öppna webbläsarpanelen vid uppstart',
-  'settings.browser.linksSection': 'Länkar',
-  'settings.browser.openLinksExternally': 'Öppna länkar i systemwebbläsaren',
-  'settings.browser.openLinksExternallyHint': 'Klickade länkar i terminaler och markdown öppnas i din standardwebbläsare i stället för remotea-panelen. Ctrl+klick gör alltid tvärtom.',
-  'settings.browser.devToolsSection': 'Utvecklarverktyg',
-  'settings.browser.devToolsIcon': 'DevTools-ikon',
-  'settings.browser.devToolsIcon.default': 'Standard',
-  'settings.browser.devToolsIcon.compact': 'Kompakt',
-  'settings.browser.devToolsIcon.hidden': 'Dold',
   // Inställningar — aviseringspanel
   'settings.notifications.alertsSection': 'Varningar',
   'settings.notifications.toast': 'Visa popupaviseringar',
@@ -257,8 +241,6 @@ export const sv: Translation = {
   'shortcutAction.renameWorkspace': 'Byt namn på arbetsyta',
   'shortcutAction.splitRight': 'Dela till höger',
   'shortcutAction.splitDown': 'Dela nedåt',
-  'shortcutAction.splitBrowserRight': 'Dela webbläsaren till höger',
-  'shortcutAction.splitBrowserDown': 'Dela webbläsaren nedåt',
   'shortcutAction.toggleZoom': 'Växla zoom',
   'shortcutAction.focusLeft': 'Fokusera vänster',
   'shortcutAction.focusRight': 'Fokusera höger',
@@ -271,7 +253,6 @@ export const sv: Translation = {
   'shortcutAction.jumpToUnread': 'Hoppa till oläst',
   'shortcutAction.showNotifications': 'Visa aviseringar',
   'shortcutAction.flashFocused': 'Blinka fokuserad ruta',
-  'shortcutAction.openBrowser': 'Öppna webbläsare',
   'shortcutAction.browserDevTools': 'Webbläsarens DevTools',
   'shortcutAction.browserConsole': 'Webbläsarkonsol',
   'shortcutAction.find': 'Sök',
@@ -345,7 +326,7 @@ export const sv: Translation = {
   'settings.quickLaunch.hintPart2':
     ' bredvid varje ruta. En terminalprofil kan välja ett skal, automatiskt ',
   'settings.quickLaunch.hintPart3':
-    ' till en katalog och köra startkommandon; en webbläsarprofil öppnar en fast URL. Projektspecifika profiler kan också ligga i en incheckad',
+    ' till en katalog och köra startkommandon. Projektspecifika profiler kan också ligga i en incheckad',
   'settings.quickLaunch.hintPart4': ' i en arbetsytas rot.',
   'settings.quickLaunch.importFromWT': 'Importera från Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'Inga Windows Terminal-profiler hittades.',
@@ -360,7 +341,6 @@ export const sv: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Skal (valfritt, t.ex. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Arbetskatalog (valfritt)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Startkommandon (ett per rad)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (t.ex. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Lägg till profil',
   // Inställningar — kortkommandoinspelare
   'settings.shortcutRecorder.pressCombo': 'Tryck en tangentkombination (Esc för att avbryta)',
@@ -482,13 +462,6 @@ export const sv: Translation = {
   'confirmClose.cancel': 'Avbryt',
   'confirmClose.confirmOne': 'Stäng session',
   'confirmClose.confirmMany': 'Stäng {count} sessioner',
-  // Webbläsarpanel — adressfält
-  'addressBar.back': 'Bakåt',
-  'addressBar.forward': 'Framåt',
-  'addressBar.stop': 'Stoppa',
-  'addressBar.reload': 'Läs in igen',
-  'addressBar.openDevTools': 'Öppna DevTools för den här sidan',
-  'addressBar.devTools': 'DevTools',
   // Kommandopalett — växling av sidopanelläge (missad sträng)
   'palette.modeTrace': 'Läge: TRACE — sidopanel med levande krets',
   'palette.modeClassic': 'Läge: klassisk sidopanel',
@@ -524,7 +497,6 @@ export const sv: Translation = {
   'app.agentFinished': 'Agenten blev klar',
   'app.sessionSaved': 'Session "{name}" sparad',
   'app.expandSidebar': 'Expandera sidopanelen (Ctrl+B)',
-  'app.closeBrowserPanel': 'Stäng webbläsarpanelen',
   'app.broadcastInputTooltip': 'Text du skriver skickas till alla terminalrutor i den här arbetsytan',
   'app.broadcastInputBanner': 'Sänd indata PÅ — det du skriver går till alla rutor (Ctrl+Alt+B för att stoppa)',
   // Arbetsyte-store — standardtitel när en ny arbetsyta skapas utan namn

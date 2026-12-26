@@ -101,14 +101,6 @@
       "reason": "old-name state the host move migrates"
     },
     {
-      "path": "src/renderer/utils/browser-start-page.ts",
-      "reason": "recognises the upstream repository page the browser panel used to open (#232)"
-    },
-    {
-      "path": "tests/unit/browser-start-page.test.ts",
-      "reason": "variants of the upstream repository URL the start page must recognise"
-    },
-    {
       "path": "resources/icons/icon.svg",
       "reason": "notes which parts of the mark come from wmux's"
     },

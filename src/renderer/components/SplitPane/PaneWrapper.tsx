@@ -7,7 +7,6 @@ import { workspaceFallbackCwd } from '../../../shared/paths';
 import { listenAppActions } from '../../utils/app-action';
 import { activeTerminalShell, findLeaf, getAllPaneIds, splitNode } from '../../store/split-utils';
 import KeptAliveTerminal from '../Terminal/KeptAliveTerminal';
-import BrowserPane from '../Browser/BrowserPane';
 import MarkdownPane from '../Markdown/MarkdownPane';
 import DiffPane from '../Diff/DiffPane';
 import { worktreeDiffBase } from '../Diff/diff-base';
@@ -18,8 +17,6 @@ import { gitRootFor } from '../Git/open-git';
 import NotificationRing from '../Terminal/NotificationRing';
 import SurfaceTabBar from './SurfaceTabBar';
 import { useStore } from '../../store';
-import { shouldRememberUrl } from '../../utils/browser-start-page';
-import { activeHistoryUrl } from '../../../shared/browser-history';
 import { keyDismissesAttention } from './attention-dismiss';
 import { dismissTerminalHighlight, useTerminalHighlight } from '../../utils/terminal-highlight';
 import type { SurfaceDragCommitOptions, SurfaceDragPayload, SurfaceDragPreviewTarget } from './drag-preview-types';
@@ -81,7 +78,6 @@ export default function PaneWrapper({
   const duplicateSurface = useStore((s) => s.duplicateSurface);
   const closeOtherSurfaces = useStore((s) => s.closeOtherSurfaces);
   const closeSurfacesToRight = useStore((s) => s.closeSurfacesToRight);
-  const browserPrefs = useStore((s) => s.browserPrefs);
   const selectSurface = useStore((s) => s.selectSurface);
   const moveSurface = useStore((s) => s.moveSurface);
   const splitAndMoveSurface = useStore((s) => s.splitAndMoveSurface);
@@ -315,43 +311,6 @@ export default function PaneWrapper({
               fontZoom={paneZoom}
             />
           )}
-          {surface.type === 'browser' && (
-            <BrowserPane
-              surfaceId={surface.id}
-              onActivate={onActivate}
-              focused={isFocused && isActive}
-              // Remembered page, then the configured Start page, then blank.
-              // The Start page link is new in #232: a browser TAB used to skip
-              // `browserPrefs.defaultUrl` entirely and go straight to
-              // BrowserPane's default, so a user who had set a start page still
-              // got the vendor's GitHub repo in every tab they opened.
-              //
-              // No vendor filtering here, unlike the panel — see
-              // utils/browser-start-page.ts. A tab's url is written directly by
-              // openInRemoteaBrowser when the user clicks a link, so filtering it
-              // would blank a pane opened on remotea's own issue tracker on purpose.
-              {...(surface.url || browserPrefs.defaultUrl
-                ? { initialUrl: surface.url || browserPrefs.defaultUrl }
-                : {})}
-              // Persist the live URL into the surface so a split-tree
-              // restructure (which remounts this pane) restores the page the
-              // user was on instead of resetting to the default (issue #40).
-              onUrlChange={(u) => {
-                if (shouldRememberUrl(u)) {
-                  updateSurface(workspaceId, paneId, surface.id, { url: u });
-                }
-              }}
-              // Back/Forward across that same remount, and across a restart
-              // (#315). Same guard as the URL: a stack whose page would not be
-              // remembered is not remembered either.
-              initialHistory={surface.browserHistory}
-              onHistoryChange={(history) => {
-                if (shouldRememberUrl(activeHistoryUrl(history))) {
-                  updateSurface(workspaceId, paneId, surface.id, { browserHistory: history });
-                }
-              }}
-            />
-          )}
           {surface.type === 'markdown' && (
             <MarkdownPane
               surfaceId={surface.id}
@@ -422,7 +381,7 @@ export default function PaneWrapper({
     }
   };
 
-  const handleNewSurfaceTyped = (type: 'terminal' | 'browser' | 'markdown' | 'prompts' | 'git') => {
+  const handleNewSurfaceTyped = (type: 'terminal' | 'markdown' | 'prompts' | 'git') => {
     if (activeWorkspaceId) {
       // A Git tab pins the folder it opens on (#362) — this pane's terminal.
       const gitRoot = type === 'git' && workspace ? gitRootFor(workspace, paneId) : undefined;
@@ -467,7 +426,6 @@ export default function PaneWrapper({
       shell: profile.shell,
       cwd: resolveCwd(profile.cwd),
       startupCommands: profile.startupCommands,
-      url: profile.url,
     });
   };
 

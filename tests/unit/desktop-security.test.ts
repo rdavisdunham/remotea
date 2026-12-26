@@ -13,7 +13,6 @@ import {
   mainWindowWebPreferences,
   isInternalAppUrl,
 } from '../../src/main/security-policy';
-import { hardenWebviewPreferences } from '../../src/main/webview-prefs';
 import { HOST_INFO_ARG_PREFIX, decodeHostInfoArg, encodeHostInfoArg } from '../../src/shared/host-info';
 import { IPC_CHANNELS } from '../../src/shared/types';
 
@@ -33,7 +32,7 @@ describe('main window webPreferences', () => {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      webviewTag: true,
+      webviewTag: false,
       additionalArguments: [encodeHostInfoArg({ homeDir: 'C:\\Users\\me', osRelease: '10.0.26200' })],
     });
   });
@@ -149,7 +148,7 @@ describe('decidePermission', () => {
     }
   });
 
-  it('gives a browser-panel page only what Chrome grants without a prompt', () => {
+  it('gives any other content only what Chrome grants without a prompt', () => {
     expect(decidePermission({ ...site, permission: 'clipboard-sanitized-write' })).toBe(true);
     expect(decidePermission({ ...site, permission: 'fullscreen' })).toBe(true);
     expect(decidePermission({ ...site, permission: 'pointerLock' })).toBe(true);
@@ -184,24 +183,6 @@ describe('decidePermission', () => {
     expect(src).toMatch(/setPermissionCheckHandler\(/);
     expect(src).toMatch(/setDevicePermissionHandler\(\(\) => false\)/);
     expect(src).toMatch(/restrictPermissions\(\);/);
-  });
-});
-
-describe('webview hardening', () => {
-  it('forces a sandboxed, isolated, same-origin guest whatever the DOM asked for', () => {
-    const prefs: Record<string, unknown> = {
-      preload: 'C:\\evil.js', preloadURL: 'file:///evil.js', nodeIntegration: true, nodeIntegrationInSubFrames: true,
-      contextIsolation: false, sandbox: false, webSecurity: false, allowRunningInsecureContent: true,
-    };
-    const params: Record<string, unknown> = { nodeintegration: 'true', nodeintegrationinsubframes: 'true', disablewebsecurity: 'true', allowpopups: 'true' };
-    hardenWebviewPreferences(prefs, params);
-    expect(prefs).toMatchObject({
-      nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true,
-      sandbox: true, webSecurity: true, allowRunningInsecureContent: false,
-    });
-    expect(prefs).not.toHaveProperty('preload');
-    expect(prefs).not.toHaveProperty('preloadURL');
-    expect(params).toEqual({ nodeintegration: 'false', allowpopups: 'true' });
   });
 });
 

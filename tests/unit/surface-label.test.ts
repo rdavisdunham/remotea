@@ -70,7 +70,6 @@ describe('surface labels', () => {
   });
 
   it('uses stable labels for non-terminal surface types', () => {
-    expect(getSurfaceLabel(surface('surf-browser', { type: 'browser' }))).toBe('Browser');
     expect(getSurfaceLabel(surface('surf-markdown', { type: 'markdown' }))).toBe('Markdown');
     expect(getSurfaceLabel(surface('surf-diff', { type: 'diff' }))).toBe('Diff');
   });
@@ -158,12 +157,12 @@ describe('window titles as tab labels (issue #221)', () => {
   });
 
   it('ignores a title on a surface that is not a terminal', () => {
-    // Only a terminal has a program that could have set one; a browser or
-    // markdown tab reaching this code means something is confused, and the
-    // static label is the answer that cannot be wrong.
+    // Only a terminal has a program that could have set one; a markdown tab
+    // reaching this code means something is confused, and the static label is
+    // the answer that cannot be wrong.
     expect(
-      getSurfaceLabel(surface('surf-b', { type: 'browser' }), undefined, undefined, undefined, 'evil'),
-    ).toBe('Browser');
+      getSurfaceLabel(surface('surf-b', { type: 'markdown' }), undefined, undefined, undefined, 'evil'),
+    ).toBe('Markdown');
   });
 });
 
@@ -187,6 +186,6 @@ describe('template names yield to the program (issue #291)', () => {
   });
 
   it('keeps a profile name on a non-terminal tab', () => {
-    expect(getSurfaceLabel(surface('surf-b', { type: 'browser', defaultTitle: 'Docs' }))).toBe('Docs');
+    expect(getSurfaceLabel(surface('surf-b', { type: 'markdown', defaultTitle: 'Docs' }))).toBe('Docs');
   });
 });

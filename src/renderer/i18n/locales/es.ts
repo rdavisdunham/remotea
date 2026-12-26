@@ -12,7 +12,6 @@ export const es: Translation = {
   'settings.tab.workspace': 'Espacio de trabajo',
   'settings.tab.terminal': 'Terminal',
   'settings.tab.notifications': 'Notificaciones',
-  'settings.tab.browser': 'Navegador',
   'settings.tab.shortcuts': 'Atajos',
   'settings.general.languageSection': 'Idioma',
   'settings.general.language': 'Idioma de la interfaz',
@@ -134,7 +133,6 @@ export const es: Translation = {
   'markdown.discardAndClose': 'Descartar y cerrar',
   // SplitPane — etiquetas de pestaña por defecto
   'surfaceLabel.terminal': 'Terminal',
-  'surfaceLabel.browser': 'Navegador',
   'surfaceLabel.markdown': 'Markdown',
   'surfaceLabel.diff': 'Diff',
   'surfaceLabel.code': 'Code',
@@ -166,7 +164,6 @@ export const es: Translation = {
   'tutorial.step.splitPanes.title': 'Paneles divididos',
   'tutorial.step.surfaceTabs.body':
     'Cada panel puede tener varias pestañas: terminales, paneles de navegador o vistas markdown. Arrastra las pestañas entre paneles para reorganizarlas. Crea nuevas pestañas con Ctrl+T.',
-  'tutorial.step.browserPanel.title': 'Panel del navegador',
   'tutorial.step.notifications.title': 'Notificaciones',
   'tutorial.step.allSet.title': 'Todo listo',
   // Sidebar — fila de espacio de trabajo: etiquetas de actividad por herramienta
@@ -207,19 +204,6 @@ export const es: Translation = {
   'sessionMenu.hoursAgo': 'hace {count} h',
   'sessionMenu.daysAgo': 'hace {count} d',
   'sessionMenu.overwrite': 'Sobrescribir «{name}»',
-  // Ajustes — Panel Navegador
-  'settings.browser.searchSection': 'Búsqueda',
-  'settings.browser.defaultSearchEngine': 'Motor de búsqueda predeterminado',
-  'settings.browser.startupSection': 'Inicio',
-  'settings.browser.openOnStartup': 'Abrir el panel del navegador al iniciar',
-  'settings.browser.linksSection': 'Enlaces',
-  'settings.browser.openLinksExternally': 'Abrir enlaces en el navegador del sistema',
-  'settings.browser.openLinksExternallyHint': 'Los enlaces pulsados en terminales y markdown se abren en tu navegador predeterminado en lugar del panel de remotea. Ctrl+clic siempre hace lo contrario.',
-  'settings.browser.devToolsSection': 'Herramientas de desarrollo',
-  'settings.browser.devToolsIcon': 'Icono de DevTools',
-  'settings.browser.devToolsIcon.default': 'Predeterminado',
-  'settings.browser.devToolsIcon.compact': 'Compacto',
-  'settings.browser.devToolsIcon.hidden': 'Oculto',
   // Ajustes — Panel Notificaciones
   'settings.notifications.alertsSection': 'Alertas',
   'settings.notifications.toast': 'Mostrar notificaciones toast',
@@ -258,8 +242,6 @@ export const es: Translation = {
   'shortcutAction.renameWorkspace': 'Renombrar espacio de trabajo',
   'shortcutAction.splitRight': 'Dividir a la derecha',
   'shortcutAction.splitDown': 'Dividir abajo',
-  'shortcutAction.splitBrowserRight': 'Dividir navegador a la derecha',
-  'shortcutAction.splitBrowserDown': 'Dividir navegador abajo',
   'shortcutAction.toggleZoom': 'Alternar ampliación',
   'shortcutAction.focusLeft': 'Foco a la izquierda',
   'shortcutAction.focusRight': 'Foco a la derecha',
@@ -272,7 +254,6 @@ export const es: Translation = {
   'shortcutAction.jumpToUnread': 'Ir a lo no leído',
   'shortcutAction.showNotifications': 'Mostrar notificaciones',
   'shortcutAction.flashFocused': 'Destellar panel activo',
-  'shortcutAction.openBrowser': 'Abrir navegador',
   'shortcutAction.browserDevTools': 'DevTools del navegador',
   'shortcutAction.browserConsole': 'Consola del navegador',
   'shortcutAction.find': 'Buscar',
@@ -346,7 +327,7 @@ export const es: Translation = {
   'settings.quickLaunch.hintPart2':
     ' junto a cada panel. Un perfil de terminal puede elegir un shell, entrar automáticamente con ',
   'settings.quickLaunch.hintPart3':
-    ' en un directorio y ejecutar comandos de inicio; un perfil de navegador abre una URL fija. Los perfiles específicos de proyecto también pueden vivir en un archivo',
+    ' en un directorio y ejecutar comandos de inicio. Los perfiles específicos de proyecto también pueden vivir en un archivo',
   'settings.quickLaunch.hintPart4': ' confirmado en la raíz de un espacio de trabajo.',
   'settings.quickLaunch.importFromWT': 'Importar desde Windows Terminal',
   'settings.quickLaunch.noWTProfiles': 'No se encontraron perfiles de Windows Terminal.',
@@ -361,7 +342,6 @@ export const es: Translation = {
   'settings.quickLaunch.shellPlaceholder': 'Shell (opcional, ej. pwsh.exe)',
   'settings.quickLaunch.cwdPlaceholder': 'Directorio de trabajo (opcional)',
   'settings.quickLaunch.startupCommandsPlaceholder': 'Comandos de inicio (uno por línea)',
-  'settings.quickLaunch.urlPlaceholder': 'URL (ej. https://localhost:3000)',
   'settings.quickLaunch.addProfile': '+ Añadir perfil',
   // Ajustes — Grabador de atajos
   'settings.shortcutRecorder.pressCombo': 'Pulsa una combinación de teclas (Esc para cancelar)',
@@ -483,13 +463,6 @@ export const es: Translation = {
   'confirmClose.cancel': 'Cancelar',
   'confirmClose.confirmOne': 'Cerrar sesión',
   'confirmClose.confirmMany': 'Cerrar {count} sesiones',
-  // Panel del navegador — barra de direcciones
-  'addressBar.back': 'Atrás',
-  'addressBar.forward': 'Adelante',
-  'addressBar.stop': 'Detener',
-  'addressBar.reload': 'Recargar',
-  'addressBar.openDevTools': 'Abrir DevTools para esta página',
-  'addressBar.devTools': 'DevTools',
   // Paleta de comandos — alternar modo de barra lateral (hueco aislado)
   'palette.modeTrace': 'Modo: TRACE — circuito en vivo',
   'palette.modeClassic': 'Modo: barra lateral clásica',
@@ -525,7 +498,6 @@ export const es: Translation = {
   'app.agentFinished': 'Agente terminado',
   'app.sessionSaved': 'Sesión "{name}" guardada',
   'app.expandSidebar': 'Expandir la barra lateral (Ctrl+B)',
-  'app.closeBrowserPanel': 'Cerrar el panel del navegador',
   'app.broadcastInputTooltip': 'El texto escrito se envía a todos los paneles de terminal de este espacio de trabajo',
   'app.broadcastInputBanner': 'Difusión de entrada ACTIVADA — lo que escribas va a todos los paneles (Ctrl+Alt+B para detener)',
   // Almacén de espacios de trabajo — título por defecto de un espacio nuevo sin título

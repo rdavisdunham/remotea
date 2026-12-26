@@ -6,19 +6,27 @@ export const SETTINGS_GROUPS = [
   { label: 'Terminal & input', sections: ['Terminal', 'Prompts'] },
   { label: 'Agents & Eridani', sections: ['Agents', 'Tea'] },
   { label: 'Connections', sections: ['Hosts', 'Remote'] },
-  { label: 'Browser & files', sections: ['Browser'] },
   { label: 'Notifications & attention', sections: ['Notifications'] },
   { label: 'Keyboard shortcuts', sections: ['Shortcuts'] },
   { label: 'Help & about', sections: ['Help', 'Changelog'] },
 ] as const;
 export type SettingsSection = typeof SETTINGS_GROUPS[number]['sections'][number];
+
+/**
+ * The section Settings opens on for a requested ID. An ID this build does not
+ * have (a section that was removed, such as `Browser`) opens the default
+ * section instead of an empty window.
+ */
+export function resolveSettingsSection(id: string | undefined): SettingsSection {
+  const section = SETTINGS_GROUPS.flatMap(group => [...group.sections]).find(candidate => candidate === id);
+  return section ?? 'Terminal';
+}
 const fieldSections: Record<keyof typeof PREFERENCE_FIELDS, SettingsSection> = {
   AppearancePrefs: 'General',
   SidebarPrefs: 'Sidebar',
   WorkspacePrefs: 'Workspace',
   TerminalPrefs: 'Terminal',
   NotificationPrefs: 'Notifications',
-  BrowserPrefs: 'Browser',
   PromptPrefs: 'Prompts',
   KeyboardPrefs: 'Shortcuts',
 };

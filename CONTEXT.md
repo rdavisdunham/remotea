@@ -13,7 +13,7 @@ A rectangular region in a workspace's split tree that holds one or more surfaces
 _Avoid_: Console window, tab
 
 **Surface**:
-A single terminal, browser, markdown or diff instance shown as a tab inside a pane. A surface is dragged by its tab title.
+A single terminal, markdown or diff instance shown as a tab inside a pane. A surface is dragged by its tab title.
 _Avoid_: Console window, terminal window, panel
 
 **Live Layout Preview**:

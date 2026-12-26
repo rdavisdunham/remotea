@@ -1,5 +1,4 @@
-/* File explorer panel. Sits adjacent to the terminals, before the browser
-   panel in DOM order — see App.tsx's mount comment. */
+/* File explorer panel. Sits adjacent to the terminals. */
 
 .explorer-panel {
   display: flex;
