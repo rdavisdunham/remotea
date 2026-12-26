@@ -1,40 +1,31 @@
-// `--smoke`: a release smoke test the PACKAGED app runs on itself (the Windows
-// smoke workflow, .github/workflows/smoke.yml; README "Releases").
+// `--smoke`: a release smoke test the PACKAGED app runs on itself (the smoke
+// workflow, .github/workflows/smoke.yml; README "Releases").
 //
 //   remotea.exe --smoke [--smoke-out=<result.json>] [--smoke-timeout=<ms>]
 //
-// Opens the normal main window, waits for the renderer and its preload bridge,
-// waits for the renderer's own first local terminal (renderer → preload → IPC →
-// PtyManager → shell), types `echo smoke-ok` into it from main, and reads the
-// result back out of the renderer's xterm buffer (the `surface.read_text`
-// probe) — so a pass means the whole chain works in the shipped binary. Writes
-// a JSON result and exits 0 (pass) or 1 (fail) within the timeout.
+// Terminals run on remote hosts only, and a CI runner has no session server.
+// So the run seeds one host at an address on this computer that nothing
+// answers (smoke-env.ts sets REMOTEA_SEED_HOST), opens the normal main window,
+// and waits for the renderer to open its first terminal on that host and show
+// the offline banner over it (RemoteOverlay's `data-state` / `data-host-id`).
+// A pass means window, sandboxed preload, renderer, host list and the
+// remote-pane path all work in the shipped binary. Writes a JSON result and
+// exits 0 (pass) or 1 (fail) within the timeout.
 //
-// This file is the pure part (argument parsing, the step runner, the output
-// check), unit-tested with fakes in tests/unit/smoke.test.ts. The Electron glue
-// is runSmokeMode in index.ts; the env isolation (own instance, no updater) is
-// smoke-env.ts, imported first by index.ts.
-
-import { planQuit } from './quit-sequence';
+// This file is the pure part (argument parsing, the pass/fail decision, the
+// step runner), unit-tested with fakes in tests/unit/smoke.test.ts. The
+// Electron glue is runSmokeMode in index.ts; the env isolation (own instance,
+// no updater, the seeded host) is smoke-env.ts, imported first by index.ts.
 
 export const SMOKE_FLAG = '--smoke';
-export const SMOKE_TOKEN = 'smoke-ok';
 export const DEFAULT_SMOKE_TIMEOUT_MS = 90_000;
 
-/** Smoke uses app.exit(), which bypasses will-quit and its normal PTY drain. */
-export function shutdownSmoke(deps: {
-  ptyCount(): number;
-  killAll(): void;
-  defer(exit: () => void, ms: number): void;
-  exit(code: number): void;
-}, code: number): void {
-  const ptysAtQuit = deps.ptyCount();
-  try { deps.killAll(); } catch { /* preserve the smoke result even if cleanup fails */ }
-  // The hard timeout remains an immediate emergency exit; normal pass/fail reuses the established drain.
-  const drainMs = code === 2 ? 0 : planQuit({ ptysAtQuit, alreadyDeferred: false }).drainMs;
-  if (drainMs > 0) deps.defer(() => deps.exit(code), drainMs);
-  else deps.exit(code);
-}
+/**
+ * The host a smoke run seeds. Port 1 on this computer: nothing listens there,
+ * so the connection is refused and the host stays connecting / reconnecting.
+ * The URL is already in the form the host store saves, so it finds the host again.
+ */
+export const SMOKE_HOST = { name: 'smoke-offline', url: 'ws://127.0.0.1:1', token: 'smoke' } as const;
 
 export interface SmokeOptions {
   /** Where the JSON result goes; null = the caller's default (app data dir). */
@@ -60,14 +51,79 @@ export function parseSmokeArgs(argv: readonly string[], env: Record<string, stri
   return { outFile, timeoutMs };
 }
 
+export interface RendererProbe {
+  /** `window.remotea` exists with its remote-host API — the preload ran. */
+  bridge: boolean;
+  /** The preload reports `process.sandboxed` — the window really is sandboxed. */
+  sandboxed: boolean;
+  /** The connect screen is up: the renderer found no host to open a terminal on. */
+  connectScreen: boolean;
+  /** How many panes the window shows. */
+  panes: number;
+  /** Every offline banner on the page, with the pane it sits in. */
+  overlays: { paneId: string | null; hostId: string | null; state: string | null }[];
+}
+
 /**
- * Whether the screen shows the command's OUTPUT, not just the typed command.
- * The command line itself reads `… echo smoke-ok`, so only a line that is the
- * token alone counts — true for pwsh, powershell, cmd, bash and sh alike.
+ * Run in the page (Electron's executeJavaScript); answers a RendererProbe. It
+ * reads the DOM and the preload API only, so it works before the renderer app
+ * has booted and needs nothing the app exposes for automation.
  */
-export function screenShowsToken(text: string | null | undefined, token = SMOKE_TOKEN): boolean {
-  if (!text) return false;
-  return text.split(/\r?\n|\r/).some((line) => line.trim() === token);
+export const SMOKE_PROBE_SCRIPT = `({
+  bridge: typeof window.remotea === 'object' && window.remotea !== null && typeof window.remotea.remoteHosts?.list === 'function',
+  sandboxed: window.remotea?.system?.sandboxed === true,
+  connectScreen: document.querySelector('.connect-screen') !== null,
+  panes: document.querySelectorAll('[data-pane-id]').length,
+  overlays: Array.from(document.querySelectorAll('.remote-overlay'), (el) => ({
+    paneId: el.closest('[data-pane-id]')?.getAttribute('data-pane-id') ?? null,
+    hostId: el.getAttribute('data-host-id'),
+    state: el.getAttribute('data-state'),
+  })),
+})`;
+
+/** The states a host that refuses connections moves between. */
+const OFFLINE_STATES: readonly string[] = ['connecting', 'reconnecting'];
+
+export type SmokeFailReason = 'renderer-crashed' | 'preload-api-missing' | 'preload-not-sandboxed' | 'no-offline-pane';
+
+export type SmokeVerdict =
+  | { kind: 'pass'; paneId: string; state: string }
+  | { kind: 'fail'; reason: SmokeFailReason; detail: string }
+  | { kind: 'wait'; seen: string };
+
+export interface SmokeObservation {
+  /** A load failure or renderer crash main saw, or null. */
+  failure: string | null;
+  /** What the page answered, or null when it did not answer this time. */
+  probe: RendererProbe | null;
+  /** The id the seeded host was saved under, or null when it was not saved. */
+  hostId: string | null;
+}
+
+/**
+ * The whole pass/fail decision, from one look at the app. Pass: a pane shows
+ * the seeded host's offline banner. Fail: the renderer is gone, or the preload
+ * API is absent or unsandboxed (both settled once the page has loaded, so no
+ * waiting helps). Anything else is `wait`, with what the window showed, which
+ * becomes the timeout's message.
+ */
+export function judgeSmoke(obs: SmokeObservation): SmokeVerdict {
+  if (obs.failure) return { kind: 'fail', reason: 'renderer-crashed', detail: obs.failure };
+  const p = obs.probe;
+  if (!p) return { kind: 'wait', seen: 'the page did not answer' };
+  if (!p.bridge) return { kind: 'fail', reason: 'preload-api-missing', detail: 'window.remotea.remoteHosts is not there: the preload did not run or did not expose its API' };
+  // The window is built with sandbox: true (security-policy.ts). A preload
+  // that is not sandboxed means that setting regressed in the shipped app.
+  if (!p.sandboxed) return { kind: 'fail', reason: 'preload-not-sandboxed', detail: 'process.sandboxed !== true in the preload' };
+  const hit = obs.hostId === null ? undefined : p.overlays.find((o) => o.hostId === obs.hostId && o.paneId !== null && o.state !== null && OFFLINE_STATES.includes(o.state));
+  if (hit) return { kind: 'pass', paneId: hit.paneId as string, state: hit.state as string };
+  const seen = [
+    ...(obs.hostId === null ? ['the seeded host was not saved'] : []),
+    ...(p.connectScreen ? ['connect screen'] : []),
+    `${p.panes} ${p.panes === 1 ? 'pane' : 'panes'}`,
+    p.overlays.length ? `overlays: ${p.overlays.map((o) => `${o.hostId}=${o.state}`).join(', ')}` : 'no offline overlay',
+  ];
+  return { kind: 'wait', seen: seen.join(', ') };
 }
 
 export interface SmokeStep {
@@ -77,26 +133,17 @@ export interface SmokeStep {
   detail?: string;
 }
 
-export interface RendererProbe {
-  /** `window.remotea` exists with its pty API — the (sandboxed) preload ran. */
-  bridge: boolean;
-  /** `window.__remotea_readScreen` exists — the renderer app booted. */
-  readScreen: boolean;
-  /** The preload reports `process.sandboxed` — the window really is sandboxed. */
-  sandboxed: boolean;
-  activeSurfaceId: string | null;
-}
-
 export interface SmokeDeps {
   now(): number;
   sleep(ms: number): Promise<void>;
   /** Resolves when the main window finished loading; rejects on a load/preload failure. */
   waitForWindowLoad(): Promise<void>;
+  /** A load failure or renderer crash seen so far, or null. */
+  rendererFailure(): string | null;
+  /** The id the seeded host was saved under, or null when it was not saved. */
+  seededHostId(): string | null;
+  /** Runs SMOKE_PROBE_SCRIPT in the page. */
   probeRenderer(): Promise<RendererProbe>;
-  hasPty(surfaceId: string): boolean;
-  writePty(surfaceId: string, data: string): void;
-  /** The terminal's screen text, or null if the renderer cannot read it. */
-  readScreen(surfaceId: string): Promise<string | null>;
 }
 
 export interface SmokeRunResult {
@@ -104,25 +151,29 @@ export interface SmokeRunResult {
   durationMs: number;
   steps: SmokeStep[];
   error?: string;
-  surfaceId?: string;
-  /** The last lines the terminal showed — what to look at when `echo` failed. */
-  screenTail?: string;
+  /** Why it failed, when the decision (not the window load) failed it. */
+  reason?: SmokeFailReason;
+  hostId?: string;
+  /** The pane that showed the seeded host offline, and the state it showed. */
+  paneId?: string;
+  state?: string;
 }
 
 const POLL_MS = 250;
-/** How long to wait for a first prompt before typing anyway. */
-const SHELL_READY_MS = 20_000;
-/** Type the command again once if nothing came back in this long. */
-const RETYPE_AFTER_MS = 15_000;
 
-class StepFailed extends Error {}
+class StepFailed extends Error {
+  constructor(step: string, readonly reason?: SmokeFailReason) { super(step); }
+}
+
+/** A failed decision: the message is what the step reports. */
+class SmokeFailure extends Error {
+  constructor(readonly reason: SmokeFailReason, detail: string) { super(`${reason}: ${detail}`); }
+}
 
 export async function runSmoke(deps: SmokeDeps, opts: { timeoutMs: number }): Promise<SmokeRunResult> {
   const start = deps.now();
   const deadline = start + opts.timeoutMs;
   const steps: SmokeStep[] = [];
-  let surfaceId: string | undefined;
-  let lastScreen: string | null = null;
 
   const step = async <T>(name: string, fn: () => Promise<{ value: T; detail?: string }>): Promise<T> => {
     const t0 = deps.now();
@@ -132,23 +183,20 @@ export async function runSmoke(deps: SmokeDeps, opts: { timeoutMs: number }): Pr
       return value;
     } catch (err) {
       steps.push({ name, ok: false, ms: deps.now() - t0, detail: err instanceof Error ? err.message : String(err) });
-      throw new StepFailed(name);
+      throw new StepFailed(name, err instanceof SmokeFailure ? err.reason : undefined);
     }
   };
 
-  /** Poll `fn` until it returns a non-undefined value, or fail at `until`. */
-  const poll = async <T>(what: string, fn: () => Promise<T | undefined>, until = deadline, seen?: () => string): Promise<T> => {
-    let lastError = '';
+  /** Look until `done` accepts what was seen; a `fail` verdict or the deadline fails the step. */
+  const until = async <T>(done: (v: SmokeVerdict, answered: boolean) => T | undefined): Promise<T> => {
     for (;;) {
-      try {
-        const v = await fn();
-        if (v !== undefined) return v;
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
-      }
-      if (deps.now() >= Math.min(until, deadline)) {
-        const state = seen?.();
-        throw new Error(`timed out waiting for ${what}${state ? ` (last seen: ${state})` : ''}${lastError ? ` (last error: ${lastError})` : ''}`);
+      const probe = deps.rendererFailure() ? null : await deps.probeRenderer().catch(() => null);
+      const v = judgeSmoke({ failure: deps.rendererFailure(), probe, hostId: deps.seededHostId() });
+      if (v.kind === 'fail') throw new SmokeFailure(v.reason, v.detail);
+      const value = done(v, probe !== null);
+      if (value !== undefined) return value;
+      if (deps.now() >= deadline) {
+        throw new SmokeFailure('no-offline-pane', `timed out after ${opts.timeoutMs} ms (last seen: ${v.kind === 'wait' ? v.seen : 'the offline pane'})`);
       }
       await deps.sleep(POLL_MS);
     }
@@ -168,60 +216,18 @@ export async function runSmoke(deps: SmokeDeps, opts: { timeoutMs: number }): Pr
       return { value: undefined };
     });
 
+    // The page answered and its preload API is there and sandboxed.
     await step('renderer-bridge', async () => {
-      const probe = await poll('the preload bridge and renderer', async () => {
-        const p = await deps.probeRenderer();
-        return p.bridge && p.readScreen ? p : undefined;
-      });
-      // The window is built with sandbox: true (security-policy.ts). A preload
-      // that is not sandboxed means that setting regressed in the shipped app.
-      if (!probe.sandboxed) throw new Error('the preload is not sandboxed (process.sandboxed !== true)');
-      return { value: probe, detail: 'sandboxed' };
+      await until((_v, answered) => (answered ? true : undefined));
+      return { value: undefined, detail: 'sandboxed' };
     });
 
-    surfaceId = await step('local-terminal', async () => {
-      let last = 'no probe answered';
-      const id = await poll('the renderer\'s first terminal to get a PTY', async () => {
-        const p = await deps.probeRenderer();
-        const has = !!p.activeSurfaceId && deps.hasPty(p.activeSurfaceId);
-        last = `active surface ${p.activeSurfaceId ?? 'none'}, pty ${has ? 'live' : 'none'}`;
-        if (p.activeSurfaceId && !has) lastScreen = await deps.readScreen(p.activeSurfaceId).catch(() => lastScreen);
-        return has ? p.activeSurfaceId ?? undefined : undefined;
-      }, deadline, () => last);
-      return { value: id, detail: id };
-    });
-    const id = surfaceId;
-
-    await step('shell-ready', async () => {
-      try {
-        await poll('a first prompt', async () => {
-          lastScreen = await deps.readScreen(id);
-          return lastScreen && lastScreen.trim() !== '' ? true : undefined;
-        }, deps.now() + SHELL_READY_MS);
-        return { value: undefined };
-      } catch {
-        // Not fatal: some shells draw nothing until a key arrives. Type anyway.
-        return { value: undefined, detail: 'no prompt seen; typing anyway' };
-      }
+    const hit = await step('offline-pane', async () => {
+      const pass = await until((v) => (v.kind === 'pass' ? v : undefined));
+      return { value: pass, detail: `pane ${pass.paneId}, host ${deps.seededHostId()} ${pass.state}` };
     });
 
-    await step('echo', async () => {
-      deps.writePty(id, `echo ${SMOKE_TOKEN}\r`);
-      const typedAt = deps.now();
-      let retyped = false;
-      await poll(`"${SMOKE_TOKEN}" on the terminal screen`, async () => {
-        lastScreen = await deps.readScreen(id);
-        if (screenShowsToken(lastScreen)) return true;
-        if (!retyped && deps.now() - typedAt >= RETYPE_AFTER_MS) {
-          retyped = true;
-          deps.writePty(id, `echo ${SMOKE_TOKEN}\r`);
-        }
-        return undefined;
-      });
-      return { value: undefined, ...(retyped ? { detail: 'needed a second try' } : {}) };
-    });
-
-    return { ok: true, durationMs: deps.now() - start, steps, surfaceId, ...(lastScreen ? { screenTail: tail(lastScreen) } : {}) };
+    return { ok: true, durationMs: deps.now() - start, steps, hostId: deps.seededHostId() ?? undefined, paneId: hit.paneId, state: hit.state };
   } catch (err) {
     const failed = err instanceof StepFailed ? steps[steps.length - 1] : undefined;
     return {
@@ -229,12 +235,7 @@ export async function runSmoke(deps: SmokeDeps, opts: { timeoutMs: number }): Pr
       durationMs: deps.now() - start,
       steps,
       error: failed ? `${failed.name}: ${failed.detail ?? 'failed'}` : (err instanceof Error ? err.message : String(err)),
-      ...(surfaceId ? { surfaceId } : {}),
-      ...(lastScreen ? { screenTail: tail(lastScreen) } : {}),
+      ...(err instanceof StepFailed && err.reason ? { reason: err.reason } : {}),
     };
   }
-}
-
-function tail(text: string, lines = 20): string {
-  return text.split(/\r?\n/).filter((l) => l.trim() !== '').slice(-lines).join('\n');
 }

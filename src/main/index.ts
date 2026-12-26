@@ -11,7 +11,7 @@ import { logDiagnostic, getDiagnosticsPath } from './crash-diagnostics';
 import { armExitWatchdog } from './exit-watchdog';
 import { planQuit } from './quit-sequence';
 import { decidePermission, windowOpenPolicy, willNavigatePolicy } from './security-policy';
-import { parseSmokeArgs, runSmoke, shutdownSmoke, type SmokeOptions } from './smoke';
+import { SMOKE_HOST, SMOKE_PROBE_SCRIPT, parseSmokeArgs, runSmoke, type RendererProbe, type SmokeOptions } from './smoke';
 import { isMoveRun, runMoveMode } from './move-mode';
 import { withDeadline } from './with-deadline';
 import { verifyRestoredWorktrees } from './git-worktree';
@@ -807,12 +807,10 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
       console.error('[smoke] could not write the result:', err);
     }
     console.log(`[smoke] ${code === 0 ? 'PASS' : 'FAIL'} -> ${outFile}`);
-    shutdownSmoke({
-      ptyCount: () => ptyManager.count(),
-      killAll: () => ptyManager.killAll(),
-      defer: (leave, ms) => { logDiagnostic('smoke-exit-drain', { code, ms }); setTimeout(leave, ms); },
-      exit: (exitCode) => { logDiagnostic('exit', { via: 'app.exit', reason: 'smoke', code: exitCode }); app.exit(exitCode); },
-    }, code);
+    // No terminal runs on this computer and the seeded host never connected,
+    // so there is nothing to drain: leave at once.
+    logDiagnostic('exit', { via: 'app.exit', reason: 'smoke', code });
+    app.exit(code);
   };
   const hardStop = setTimeout(() => finish({ ok: false, error: `smoke run exceeded ${opts.timeoutMs + 15_000} ms` }, 2), opts.timeoutMs + 15_000);
   hardStop.unref?.();
@@ -839,22 +837,9 @@ async function runSmokeMode(opts: SmokeOptions): Promise<void> {
       if (!wc.isLoading() && wc.getURL()) { resolve(); return; }
       wc.once('did-finish-load', () => resolve());
     }),
-    probeRenderer: async () => {
-      if (loadFailure) throw new Error(loadFailure);
-      const r = await wc.executeJavaScript(
-        `({ bridge: typeof window.remotea === 'object' && typeof window.remotea?.pty?.create === 'function',
-            readScreen: typeof window.__remotea_readScreen === 'function',
-            sandboxed: window.remotea?.system?.sandboxed === true,
-            activeSurfaceId: window.__remotea_getActiveSurfaceId?.() ?? null })`,
-      );
-      return { bridge: !!r?.bridge, readScreen: !!r?.readScreen, sandboxed: r?.sandboxed === true, activeSurfaceId: typeof r?.activeSurfaceId === 'string' ? r.activeSurfaceId : null };
-    },
-    hasPty: (id) => ptyManager.has(id as SurfaceId),
-    writePty: (id, data) => { log(`write ${JSON.stringify(data)} -> ${id}`); ptyManager.write(id as SurfaceId, data); },
-    readScreen: async (id) => {
-      const r = await wc.executeJavaScript(`window.__remotea_readScreen?.(${JSON.stringify(id)}, 200)`);
-      return typeof r?.text === 'string' ? r.text : null;
-    },
+    rendererFailure: () => loadFailure,
+    seededHostId: () => remoteHosts.list().find((h) => h.url === SMOKE_HOST.url)?.id ?? null,
+    probeRenderer: () => wc.executeJavaScript(SMOKE_PROBE_SCRIPT) as Promise<RendererProbe>,
   }, { timeoutMs: opts.timeoutMs });
 
   clearTimeout(hardStop);

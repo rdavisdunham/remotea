@@ -7,7 +7,8 @@
 #   scripts/smoke-mac.sh release/mac-arm64/remotea.app/Contents/MacOS/remotea smoke/mac.json smoke-mac
 #
 # The binary is run directly, never through `open`, so its exit code and output
-# come back here.
+# come back here. It needs no session server: the app seeds a host that refuses
+# connections and passes when its first terminal shows that host offline.
 set -uo pipefail
 
 exe="${1:?usage: smoke-mac.sh <exe> <out.json> [instance] [timeout-ms]}"
@@ -53,10 +54,7 @@ const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 const rows = (r.steps || []).map((s) =>
   `  ${s.ok ? "ok    " : "FAILED"} ${String(s.name).padEnd(16)} ${String(s.ms).padStart(6)} ms  ${s.detail || ""}`);
 console.log(rows.join("\n"));
-if (r.screenTail) {
-  console.log("  screen tail:");
-  for (const line of String(r.screenTail).split("\n")) console.log(`    | ${line}`);
-}
+if (!r.ok) console.log(`  error: ${r.error || "see steps"}`);
 const summary = process.env.GITHUB_STEP_SUMMARY;
 if (summary) {
   const md = ["### macOS smoke", "", "| Step | Result | ms | Detail |", "|---|---|---|---|",

@@ -2,12 +2,13 @@ name: Packaged smoke
 
 # Builds the app the way release.yml does (electron-builder, NSIS), then runs the
 # PACKAGED binary's `--smoke` self-test (src/main/smoke.ts): main window opens,
-# the sandboxed preload bridge answers, the renderer's first local terminal gets
-# a PTY, `echo smoke-ok` comes back through the xterm buffer. Twice: the unpacked
-# build, and the NSIS installer installed silently into a temp dir (then
-# uninstalled). Unit tests cannot see any of this — a preload that fails to load
-# in the sandbox, a file missing from the asar, a renderer that throws on first
-# paint all pass `npm test`. README "Releases" describes it.
+# the sandboxed preload bridge answers, the renderer opens its first terminal on
+# a seeded host that refuses connections (no session server runs here) and shows
+# it offline. Twice: the unpacked build, and the NSIS installer installed
+# silently into a temp dir (then uninstalled). Unit tests cannot see any of
+# this — a preload that fails to load in the sandbox, a file missing from the
+# asar, a renderer that throws on first paint all pass `npm test`. README
+# "Releases" describes it.
 on:
   pull_request:
     paths:
